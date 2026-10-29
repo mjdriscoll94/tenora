@@ -42,3 +42,26 @@ struct UnconfiguredHouseholdService: HouseholdService {
     func leaveHousehold() async throws { throw HouseholdServiceError.notConfigured }
     func closeHousehold() async throws { throw HouseholdServiceError.notConfigured }
 }
+
+protocol HouseholdTaskService: Sendable {
+    var isConfigured: Bool { get }
+    func fetchHouseholdTasks(householdID: UUID) async throws -> [HouseholdTask]
+    func createHouseholdTask(_ task: NewHouseholdTask) async throws -> HouseholdTask
+    func setHouseholdTaskCompleted(_ task: HouseholdTask, completed: Bool) async throws -> HouseholdTask
+    func archiveHouseholdTask(_ task: HouseholdTask) async throws
+}
+
+struct UnconfiguredHouseholdTaskService: HouseholdTaskService {
+    let isConfigured = false
+
+    func fetchHouseholdTasks(householdID: UUID) async throws -> [HouseholdTask] { [] }
+    func createHouseholdTask(_ task: NewHouseholdTask) async throws -> HouseholdTask {
+        throw HouseholdTaskServiceError.notConfigured
+    }
+    func setHouseholdTaskCompleted(_ task: HouseholdTask, completed: Bool) async throws -> HouseholdTask {
+        throw HouseholdTaskServiceError.notConfigured
+    }
+    func archiveHouseholdTask(_ task: HouseholdTask) async throws {
+        throw HouseholdTaskServiceError.notConfigured
+    }
+}

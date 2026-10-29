@@ -20,10 +20,11 @@ struct SupabaseAccountConfiguration: Equatable {
     }
 }
 
-final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, HouseholdService {
+final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, HouseholdService, HouseholdTaskService {
     let isConfigured = true
     private let client: SupabaseClient
     var householdService: any HouseholdService { self }
+    var householdTaskService: any HouseholdTaskService { self }
 
     init(configuration: SupabaseAccountConfiguration) {
         // Supabase's supported Apple-platform default stores the session in Keychain.
@@ -351,6 +352,92 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
     }
 
+    func fetchHouseholdTasks(householdID: UUID) async throws -> [HouseholdTask] {
+        do {
+            let tasks: [HouseholdTask] = try await client
+                .from("household_tasks")
+                .select(Self.householdTaskColumns)
+                .eq("household_id", value: householdID)
+                .is("deleted_at", value: nil)
+                .order("created_at", ascending: false)
+                .execute()
+                .value
+            return tasks
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't load household tasks. Please try again.")
+        }
+    }
+
+    func createHouseholdTask(_ task: NewHouseholdTask) async throws -> HouseholdTask {
+        let title = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...200).contains(title.count) else { throw HouseholdTaskServiceError.invalidTitle }
+        do {
+            let rows: [HouseholdTask] = try await client
+                .from("household_tasks")
+                .insert(CreateHouseholdTaskPayload(
+                    householdID: task.householdID,
+                    title: title,
+                    notes: task.notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                    status: HouseholdTaskStatus.inbox,
+                    priority: task.priority,
+                    dueAt: task.dueAt,
+                    assignedTo: task.assignedTo
+                ), returning: .representation)
+                .select(Self.householdTaskColumns)
+                .execute()
+                .value
+            guard let created = rows.first else {
+                throw HouseholdTaskServiceError.service("The shared task was created, but Tenora couldn't reload it.")
+            }
+            return created
+        } catch let error as HouseholdTaskServiceError {
+            throw error
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't create that household task. Please try again.")
+        }
+    }
+
+    func setHouseholdTaskCompleted(_ task: HouseholdTask, completed: Bool) async throws -> HouseholdTask {
+        do {
+            let rows: [HouseholdTask] = try await client
+                .from("household_tasks")
+                .update(UpdateHouseholdTaskStatusPayload(status: completed ? .completed : .inbox))
+                .eq("id", value: task.id)
+                .eq("household_id", value: task.householdID)
+                .eq("version", value: task.version)
+                .select(Self.householdTaskColumns)
+                .execute()
+                .value
+            guard let updated = rows.first else { throw HouseholdTaskServiceError.changedElsewhere }
+            return updated
+        } catch let error as HouseholdTaskServiceError {
+            throw error
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't update that household task. Please try again.")
+        }
+    }
+
+    func archiveHouseholdTask(_ task: HouseholdTask) async throws {
+        do {
+            let rows: [HouseholdTaskIDRow] = try await client
+                .from("household_tasks")
+                .update(ArchiveHouseholdTaskPayload(deletedAt: Date()))
+                .eq("id", value: task.id)
+                .eq("household_id", value: task.householdID)
+                .eq("version", value: task.version)
+                .select("id")
+                .execute()
+                .value
+            guard !rows.isEmpty else { throw HouseholdTaskServiceError.changedElsewhere }
+        } catch let error as HouseholdTaskServiceError {
+            throw error
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't remove that household task. Please try again.")
+        }
+    }
+
+    private static let householdTaskColumns = "id,household_id,title,notes,status,priority,due_at,scheduled_at,estimated_duration_minutes,assigned_to,created_by,updated_by,completed_by,completed_at,version,created_at,updated_at,deleted_at"
+
     private func providerSession(_ session: Session) -> ProviderSession {
         ProviderSession(providerSubject: session.user.id.uuidString, email: session.user.email)
     }
@@ -416,6 +503,17 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
         if detail.contains("pending_email") || detail.contains("duplicate key") {
             return .service("There is already an active invitation for that email address.")
+        }
+        return .service(fallback)
+    }
+
+    private func householdTaskError(_ error: Error, fallback: String) -> HouseholdTaskServiceError {
+        let detail = "\(error)".lowercased()
+        if detail.contains("row-level security") || detail.contains("42501") {
+            return .service("Tenora couldn't verify your access to that household task. Refresh your household and try again.")
+        }
+        if detail.contains("assignee must be an active household member") {
+            return .service("That person is no longer an active household member. Choose someone else.")
         }
         return .service(fallback)
     }
@@ -517,6 +615,36 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
             case name
             case createdBy = "created_by"
         }
+    }
+
+    private struct CreateHouseholdTaskPayload: Encodable {
+        let householdID: UUID
+        let title: String
+        let notes: String
+        let status: HouseholdTaskStatus
+        let priority: HouseholdTaskPriority
+        let dueAt: Date?
+        let assignedTo: UUID?
+
+        enum CodingKeys: String, CodingKey {
+            case title, notes, status, priority
+            case householdID = "household_id"
+            case dueAt = "due_at"
+            case assignedTo = "assigned_to"
+        }
+    }
+
+    private struct HouseholdTaskIDRow: Decodable {
+        let id: UUID
+    }
+
+    private struct UpdateHouseholdTaskStatusPayload: Encodable {
+        let status: HouseholdTaskStatus
+    }
+
+    private struct ArchiveHouseholdTaskPayload: Encodable {
+        let deletedAt: Date
+        enum CodingKeys: String, CodingKey { case deletedAt = "deleted_at" }
     }
 
     private struct CreateInvitationParameters: Encodable {

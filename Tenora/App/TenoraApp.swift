@@ -13,6 +13,7 @@ struct TenoraApp: App {
     @StateObject private var appSettings: AppSettingsStore
     @StateObject private var accountStore: AccountStore
     @StateObject private var householdStore: HouseholdStore
+    @StateObject private var householdTaskStore: HouseholdTaskStore
 
     init() {
         let runtime = AppRuntime.shared
@@ -26,6 +27,7 @@ struct TenoraApp: App {
         let accountProvider = AccountProviderFactory.make()
         _accountStore = StateObject(wrappedValue: AccountStore(provider: accountProvider))
         _householdStore = StateObject(wrappedValue: HouseholdStore(service: accountProvider.householdService))
+        _householdTaskStore = StateObject(wrappedValue: HouseholdTaskStore(service: accountProvider.householdTaskService))
     }
 
     var body: some Scene {
@@ -38,6 +40,7 @@ struct TenoraApp: App {
                 .environmentObject(appSettings)
                 .environmentObject(accountStore)
                 .environmentObject(householdStore)
+                .environmentObject(householdTaskStore)
                 .task { await accountStore.restore() }
         }
         .modelContainer(modelContainer)

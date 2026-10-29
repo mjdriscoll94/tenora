@@ -344,6 +344,15 @@ grants prevent household reassignment, database triggers assign actors and versi
 task events retain the accepted change history. Hard deletion and direct history writes
 are not exposed to clients.
 
+The first iOS client slice preserves the same boundary. `HouseholdTaskService` is exposed
+by the authenticated provider separately from `HouseholdService` and the local
+`TaskRepository`. `HouseholdTaskStore` holds only active household rows. The Household
+Tasks screen explicitly names the household scope and supports create, assignment,
+completion/reopen, refresh, and soft removal. Mutations include the last server version;
+a stale write is rejected and followed by a list refresh. No personal SwiftData task is
+read, converted, or uploaded by this flow. Realtime subscriptions, durable offline writes,
+and merge/conflict UI are not yet implemented.
+
 Planned shared-record and synchronization work after the permission gate:
 
 - `task_participants(task_id, user_id, permission)` only when selected-member sharing is introduced
@@ -503,7 +512,7 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 
 - Unsigned generic iPhone build: passed, including Tenora and TenoraWidgets.
-- iOS unit tests: 140/140 passed after the ownership-transfer slice (the Phase 2 baseline was 105/105).
+- iOS unit tests: 145/145 passed after the first household-task client slice (the Phase 2 baseline was 105/105).
 - iOS UI tests: 9/9 passed.
 - Agent Bridge TypeScript build: passed.
 - Agent Bridge tests: 6/6 passed.

@@ -304,3 +304,9 @@ The database sets creator, updater, completion actor, timestamps, and monotonica
 increasing version values. Clients cannot change household identity, hard-delete tasks,
 forge history, assign work to an outsider, or retain access after leaving. Owners and
 admins receive no access to an adult's existing personal task store.
+
+**Client boundary:** The iOS app uses a separate `HouseholdTaskService`, store, model, and
+screen reached from Household settings. Creation is deliberately labeled as shared with
+the named household. Personal Today and Inbox task repositories do not import, query, or
+write these rows. Household task updates use the server version for optimistic conflict
+detection; realtime and offline reconciliation remain later work.

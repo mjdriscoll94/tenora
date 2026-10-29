@@ -13,7 +13,7 @@ in the numbered order defined in [ROADMAP.md](ROADMAP.md).
 
 ## Current product
 
-The app is a local-first iPhone app with four tabs: Today, Inbox, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The current development branch adds an optional adult-account foundation, but no productivity data is uploaded or synchronized.
+The app is a local-first iPhone app with four tabs: Today, Inbox, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The current development branch adds an optional adult-account foundation and an explicitly separate household-task screen. Personal productivity data is still never uploaded or synchronized.
 
 The product's strongest differentiator is not generic task storage. It is continuity support for executive-function failure points:
 
@@ -81,7 +81,7 @@ Can manage membership and household-level configuration. Administrative status d
 
 | Area | Current state | Household readiness |
 |---|---|---|
-| SwiftUI app and navigation | Implemented | Optional Account settings exist; no household navigation |
+| SwiftUI app and navigation | Implemented | Account, Household, and explicitly shared Household Tasks destinations exist |
 | Tasks and ADHD workflows | Implemented | Preserve; add ownership/scope without changing behavior |
 | Habits | Implemented | Personal-only data model; legacy game columns remain |
 | Gamification | Retired from the current UI; legacy persistence remains | Preserve stored progress/unlocks during all migrations |
@@ -92,7 +92,7 @@ Can manage membership and household-level configuration. Administrative status d
 | Widgets and App Intents | Implemented | Need account/scope-safe snapshots and shared-record deep links later |
 | Authentication | Optional Apple/Supabase client foundation is implemented and device-verified; Agent Bridge auth remains separate and disabled | Development gate complete; production operations and disclosures remain release gates |
 | Backend | Read-only Agent Bridge prototype with one snapshot per Auth0 subject | Not a collaboration backend |
-| Household model and sync | Step 03 identity lifecycle and the first Step 04 shared-task authorization boundary are implemented; personal sync remains disabled | Complete signed-device membership verification, then add explicit shared-task client UI and reconciliation |
+| Household model and sync | Step 03 identity lifecycle, Step 04 shared-task authorization, and the first shared-task client are implemented; personal sync remains disabled | Complete signed-device membership verification, then add realtime/offline reconciliation and conflict UX |
 | Financial integrations | Missing | Deliberately defer behind a hardened server boundary |
 
 The detailed evidence is in [ARCHITECTURE.md](ARCHITECTURE.md). Decisions are in [DECISIONS.md](DECISIONS.md), sequencing is in [ROADMAP.md](ROADMAP.md), and verified results are in [PROGRESS.md](PROGRESS.md).

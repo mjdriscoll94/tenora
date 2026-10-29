@@ -30,6 +30,68 @@ enum HouseholdOwnershipTransferStatus: String, Codable, Sendable {
     case expired
 }
 
+enum HouseholdTaskStatus: String, Codable, CaseIterable, Sendable {
+    case inbox
+    case active
+    case scheduled
+    case waiting
+    case completed
+}
+
+enum HouseholdTaskPriority: String, Codable, CaseIterable, Sendable {
+    case normal
+    case important
+    case critical
+
+    var displayName: String { rawValue.capitalized }
+}
+
+struct HouseholdTask: Identifiable, Codable, Equatable, Sendable {
+    let id: UUID
+    let householdID: UUID
+    var title: String
+    var notes: String
+    var status: HouseholdTaskStatus
+    var priority: HouseholdTaskPriority
+    var dueAt: Date?
+    var scheduledAt: Date?
+    var estimatedDurationMinutes: Int?
+    var assignedTo: UUID?
+    let createdBy: UUID
+    var updatedBy: UUID
+    var completedBy: UUID?
+    var completedAt: Date?
+    var version: Int
+    let createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, notes, status, priority, version
+        case householdID = "household_id"
+        case dueAt = "due_at"
+        case scheduledAt = "scheduled_at"
+        case estimatedDurationMinutes = "estimated_duration_minutes"
+        case assignedTo = "assigned_to"
+        case createdBy = "created_by"
+        case updatedBy = "updated_by"
+        case completedBy = "completed_by"
+        case completedAt = "completed_at"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case deletedAt = "deleted_at"
+    }
+}
+
+struct NewHouseholdTask: Equatable, Sendable {
+    let householdID: UUID
+    let title: String
+    let notes: String
+    let priority: HouseholdTaskPriority
+    let dueAt: Date?
+    let assignedTo: UUID?
+}
+
 struct HouseholdMembership: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let userID: UUID
@@ -119,6 +181,26 @@ enum HouseholdServiceError: LocalizedError, Equatable, Sendable {
             return "Add your name using 1 to 100 characters."
         case .invalidInvitation:
             return "That invitation code or link is not valid."
+        case .service(let message):
+            return message
+        }
+    }
+}
+
+enum HouseholdTaskServiceError: LocalizedError, Equatable, Sendable {
+    case notConfigured
+    case invalidTitle
+    case changedElsewhere
+    case service(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            return "Household task sharing is not configured in this build."
+        case .invalidTitle:
+            return "Add a task title between 1 and 200 characters."
+        case .changedElsewhere:
+            return "This task changed on another device. Tenora refreshed the list so you can try again."
         case .service(let message):
             return message
         }

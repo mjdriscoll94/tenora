@@ -5,12 +5,35 @@
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
 supports leaving, protected household closure, and consensual ownership transfer without
-exposing or deleting personal data. Private sync remains disabled and no shared
-productivity data is enabled. Step 03 still requires a signed-device, two-adult lifecycle
+exposing or deleting personal data. An explicitly separate household-task client now
+supports shared creation, assignment, completion, reopening, refresh, and soft removal.
+Personal sync remains disabled, and household realtime/offline sync is not enabled. Step 03 still requires a signed-device, two-adult lifecycle
 check before it is closed. Historical-data gates were waived for the initial pre-release
 rollout because current development data may be discarded.
 
 ## Work completed
+
+### Step 04 household task client
+
+- Added a dedicated household-task domain model and service rather than adding a sharing
+  flag to personal SwiftData tasks.
+- Added an authenticated Supabase client for fetching, creating, completing/reopening,
+  and soft-removing household tasks through the previously tested RLS boundary.
+- Added optimistic version checks. A stale mutation is rejected and the household list is
+  refreshed instead of silently overwriting another adult's update.
+- Added a Household Tasks destination that clearly says which household receives the
+  task and explicitly states that Today and Inbox tasks remain private.
+- Added assignment to active named adults, optional notes, priority, and due dates.
+- Added direct completion controls plus leading/trailing swipe actions for completion,
+  reopening, and soft removal.
+- Added five store tests covering scoped refresh, sign-out clearing, normalized creation,
+  server-version replacement, and removal.
+
+**Verification:** The simulator build succeeded and all 145 iOS unit tests passed on the
+configured simulator, including all five new household-task tests. Result bundle:
+`/tmp/TenoraHouseholdTasksBuild/Logs/Test/Test-Tenora-2026.10.29_16-39-12--0500.xcresult`.
+The live database authorization suite for this schema remains 30/30 passing from the
+preceding slice. This client slice did not add or alter database objects.
 
 ### Product backlog additions
 
@@ -439,6 +462,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [x] Add Task App Intent and deep links
 - [x] Versioned, checksummed local backup; validated restore; destructive reset
 - [x] Disabled, opt-in, read-only Agent Bridge prototype
+- [x] Adult household creation, invitations, membership exit/closure, and ownership transfer
+- [x] Explicitly separate household-task authorization and first iOS shared-task client
 
 ### Partial
 
@@ -448,14 +473,12 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 96 unit and 9 UI tests green
+- [x] Automated test gate: 145 unit tests green; existing 9-test UI baseline remains green
 
 ### Missing
 
 - [ ] Production verification, deletion/export, and operations for Tenora accounts
-- [ ] Household/membership/invitation/role model
-- [ ] Personal versus household record scope
-- [ ] Shared assignments/activity/comments/routines
+- [~] Shared task collaboration: create, assign, complete/reopen, and soft-remove are implemented; activity presentation, comments, and routines are missing
 - [ ] Bidirectional offline collaboration sync
 - [ ] Server push for remote changes
 - [ ] Multi-device restore/account switching

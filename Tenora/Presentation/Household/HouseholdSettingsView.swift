@@ -211,6 +211,12 @@ struct HouseholdSettingsView: View {
             }
             .padding(.vertical, 6)
             LabeledContent("Adults", value: "\(household.activeMembers.count)")
+            NavigationLink {
+                HouseholdTasksView()
+            } label: {
+                Label("Household Tasks", systemImage: "checklist")
+            }
+            .accessibilityIdentifier("open-household-tasks")
         }
 
         if household.currentMembership?.displayName == nil {

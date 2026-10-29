@@ -33,7 +33,7 @@ personal data remains private.
 
 ### Step 04 — Household permissions
 
-**Status:** In progress, with shared productivity data still gated. The first isolated
+**Status:** In progress. The first isolated
 membership-permissions slice allows an adult or administrator to leave while preserving
 the household and its history. A sole remaining owner can close the household without
 deleting its membership, invitation, or audit history; closure is blocked while another
@@ -43,8 +43,11 @@ and the former owner becomes an adult member. The owner can cancel and the recip
 decline; only those two adults can see the pending request.
 The first shared-record authorization boundary is also implemented: household tasks and
 immutable task history are visible and mutable only to active members, while existing
-personal tasks remain local-only and structurally separate. Shared-task UI and sync remain
-gated until the signed-device household lifecycle check is complete.
+personal tasks remain local-only and structurally separate. The first iOS household-task
+screen now supports explicitly shared creation, assignment, completion/reopen, refresh,
+and soft removal with optimistic version checks. Realtime delivery, durable offline
+mutations, activity presentation, and conflict resolution remain gated until the
+signed-device household lifecycle check is complete.
 
 ### Step 05 — Parent-managed child profiles
 
@@ -58,8 +61,8 @@ The detailed phases below are engineering workstreams that support the five prod
 steps; they are not additional user-facing roadmap stages. Private sync work remains
 behind disabled feature flags and must not delay the Step 03 household identity work.
 
-**Rule:** Do not start shared household task UI until the Step 03 membership lifecycle
-and Step 04 authorization gates pass.
+**Rule:** Do not enable realtime or offline household task synchronization until the Step
+03 membership lifecycle and Step 04 authorization gates pass.
 
 ## Delivery principles
 
