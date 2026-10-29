@@ -310,3 +310,27 @@ screen reached from Household settings. Creation is deliberately labeled as shar
 the named household. Personal Today and Inbox task repositories do not import, query, or
 write these rows. Household task updates use the server version for optimistic conflict
 detection; realtime and offline reconciliation remain later work.
+
+## D-026 — Keep personal habits separate from household routines
+
+**Decision:** Household routines use dedicated `household_routines` and
+`household_routine_completions` tables plus a separate iOS service, store, and screen.
+Existing personal habits and check-ins remain local-only and are never automatically
+uploaded, converted, or exposed when an adult joins a household.
+
+**Why:** Personal habits can reveal health-adjacent routines, executive-function
+patterns, and private history. Treating every habit as shareable or adding a mutable
+scope flag would make accidental disclosure too easy. A distinct collaborative type
+makes household visibility intentional and obvious.
+
+**Authorization:** Active household membership is required for all routine-definition
+and dated-completion reads and writes. The database assigns creators, updaters, and
+completion actors; normalizes schedules; validates assignees; prevents duplicate dated
+check-ins; retains household history when a member leaves; and blocks hard deletion of
+routine definitions from the client.
+
+**Client boundary:** Household routines are created only from the named household screen,
+which explicitly states that personal habits remain private. Completion and reopening are
+recorded against a local calendar date. Routine definition mutations use a server version
+for optimistic conflict detection; realtime delivery and durable offline reconciliation
+remain later work.

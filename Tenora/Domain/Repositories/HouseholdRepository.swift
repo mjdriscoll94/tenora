@@ -77,3 +77,56 @@ struct UnconfiguredHouseholdTaskService: HouseholdTaskService {
         throw HouseholdTaskServiceError.notConfigured
     }
 }
+
+protocol HouseholdRoutineService: Sendable {
+    var isConfigured: Bool { get }
+    func fetchHouseholdRoutines(householdID: UUID) async throws -> [HouseholdRoutine]
+    func fetchHouseholdRoutineCompletions(
+        householdID: UUID,
+        from occurrenceDate: String,
+        through endOccurrenceDate: String
+    ) async throws -> [HouseholdRoutineCompletion]
+    func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine
+    func setHouseholdRoutineStatus(
+        _ routine: HouseholdRoutine,
+        status: HouseholdRoutineStatus
+    ) async throws -> HouseholdRoutine
+    func completeHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        occurrenceDate: String
+    ) async throws -> HouseholdRoutineCompletion
+    func reopenHouseholdRoutine(_ routine: HouseholdRoutine, occurrenceDate: String) async throws
+    func archiveHouseholdRoutine(_ routine: HouseholdRoutine) async throws
+}
+
+struct UnconfiguredHouseholdRoutineService: HouseholdRoutineService {
+    let isConfigured = false
+
+    func fetchHouseholdRoutines(householdID: UUID) async throws -> [HouseholdRoutine] { [] }
+    func fetchHouseholdRoutineCompletions(
+        householdID: UUID,
+        from occurrenceDate: String,
+        through endOccurrenceDate: String
+    ) async throws -> [HouseholdRoutineCompletion] { [] }
+    func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine {
+        throw HouseholdRoutineServiceError.notConfigured
+    }
+    func setHouseholdRoutineStatus(
+        _ routine: HouseholdRoutine,
+        status: HouseholdRoutineStatus
+    ) async throws -> HouseholdRoutine {
+        throw HouseholdRoutineServiceError.notConfigured
+    }
+    func completeHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        occurrenceDate: String
+    ) async throws -> HouseholdRoutineCompletion {
+        throw HouseholdRoutineServiceError.notConfigured
+    }
+    func reopenHouseholdRoutine(_ routine: HouseholdRoutine, occurrenceDate: String) async throws {
+        throw HouseholdRoutineServiceError.notConfigured
+    }
+    func archiveHouseholdRoutine(_ routine: HouseholdRoutine) async throws {
+        throw HouseholdRoutineServiceError.notConfigured
+    }
+}

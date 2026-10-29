@@ -20,11 +20,12 @@ struct SupabaseAccountConfiguration: Equatable {
     }
 }
 
-final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, HouseholdService, HouseholdTaskService {
+final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, HouseholdService, HouseholdTaskService, HouseholdRoutineService {
     let isConfigured = true
     private let client: SupabaseClient
     var householdService: any HouseholdService { self }
     var householdTaskService: any HouseholdTaskService { self }
+    var householdRoutineService: any HouseholdRoutineService { self }
 
     init(configuration: SupabaseAccountConfiguration) {
         // Supabase's supported Apple-platform default stores the session in Keychain.
@@ -523,9 +524,166 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
     }
 
+    func fetchHouseholdRoutines(householdID: UUID) async throws -> [HouseholdRoutine] {
+        do {
+            let routines: [HouseholdRoutine] = try await client
+                .from("household_routines")
+                .select(Self.householdRoutineColumns)
+                .eq("household_id", value: householdID)
+                .is("archived_at", value: nil)
+                .order("created_at", ascending: false)
+                .execute()
+                .value
+            return routines
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't load household routines. Please try again.")
+        }
+    }
+
+    func fetchHouseholdRoutineCompletions(
+        householdID: UUID,
+        from occurrenceDate: String,
+        through endOccurrenceDate: String
+    ) async throws -> [HouseholdRoutineCompletion] {
+        do {
+            let completions: [HouseholdRoutineCompletion] = try await client
+                .from("household_routine_completions")
+                .select(Self.householdRoutineCompletionColumns)
+                .eq("household_id", value: householdID)
+                .gte("occurrence_date", value: occurrenceDate)
+                .lte("occurrence_date", value: endOccurrenceDate)
+                .order("completed_at", ascending: false)
+                .execute()
+                .value
+            return completions
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't load routine history. Please try again.")
+        }
+    }
+
+    func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine {
+        let title = routine.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let weekdays = Array(Set(routine.weekdays.filter { (1...7).contains($0) })).sorted()
+        guard (1...200).contains(title.count) else { throw HouseholdRoutineServiceError.invalidTitle }
+        guard !weekdays.isEmpty else { throw HouseholdRoutineServiceError.invalidSchedule }
+        do {
+            let rows: [HouseholdRoutine] = try await client
+                .from("household_routines")
+                .insert(CreateHouseholdRoutinePayload(
+                    householdID: routine.householdID,
+                    title: title,
+                    notes: routine.notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                    weekdays: weekdays,
+                    assignedTo: routine.assignedTo
+                ), returning: .representation)
+                .select(Self.householdRoutineColumns)
+                .execute()
+                .value
+            guard let created = rows.first else {
+                throw HouseholdRoutineServiceError.service("The routine was created, but Tenora couldn't reload it.")
+            }
+            return created
+        } catch let error as HouseholdRoutineServiceError {
+            throw error
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't create that household routine. Please try again.")
+        }
+    }
+
+    func setHouseholdRoutineStatus(
+        _ routine: HouseholdRoutine,
+        status: HouseholdRoutineStatus
+    ) async throws -> HouseholdRoutine {
+        do {
+            let rows: [HouseholdRoutine] = try await client
+                .from("household_routines")
+                .update(UpdateHouseholdRoutineStatusPayload(status: status))
+                .eq("id", value: routine.id)
+                .eq("household_id", value: routine.householdID)
+                .eq("version", value: routine.version)
+                .select(Self.householdRoutineColumns)
+                .execute()
+                .value
+            guard let updated = rows.first else { throw HouseholdRoutineServiceError.changedElsewhere }
+            return updated
+        } catch let error as HouseholdRoutineServiceError {
+            throw error
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't update that routine. Please try again.")
+        }
+    }
+
+    func completeHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        occurrenceDate: String
+    ) async throws -> HouseholdRoutineCompletion {
+        do {
+            let rows: [HouseholdRoutineCompletion] = try await client
+                .from("household_routine_completions")
+                .insert(CreateHouseholdRoutineCompletionPayload(
+                    routineID: routine.id,
+                    householdID: routine.householdID,
+                    occurrenceDate: occurrenceDate
+                ), returning: .representation)
+                .select(Self.householdRoutineCompletionColumns)
+                .execute()
+                .value
+            guard let completion = rows.first else {
+                throw HouseholdRoutineServiceError.service("The routine was completed, but Tenora couldn't reload it.")
+            }
+            return completion
+        } catch let error as HouseholdRoutineServiceError {
+            throw error
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't complete that routine. Please try again.")
+        }
+    }
+
+    func reopenHouseholdRoutine(_ routine: HouseholdRoutine, occurrenceDate: String) async throws {
+        do {
+            let rows: [HouseholdRoutineCompletionIDRow] = try await client
+                .from("household_routine_completions")
+                .delete()
+                .eq("routine_id", value: routine.id)
+                .eq("household_id", value: routine.householdID)
+                .eq("occurrence_date", value: occurrenceDate)
+                .select("id")
+                .execute()
+                .value
+            guard !rows.isEmpty else {
+                throw HouseholdRoutineServiceError.service("That routine was already reopened. Refresh to see the latest status.")
+            }
+        } catch let error as HouseholdRoutineServiceError {
+            throw error
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't reopen that routine. Please try again.")
+        }
+    }
+
+    func archiveHouseholdRoutine(_ routine: HouseholdRoutine) async throws {
+        do {
+            let rows: [HouseholdRoutineCompletionIDRow] = try await client
+                .from("household_routines")
+                .update(ArchiveHouseholdRoutinePayload(archivedAt: Date()))
+                .eq("id", value: routine.id)
+                .eq("household_id", value: routine.householdID)
+                .eq("version", value: routine.version)
+                .select("id")
+                .execute()
+                .value
+            guard !rows.isEmpty else { throw HouseholdRoutineServiceError.changedElsewhere }
+        } catch let error as HouseholdRoutineServiceError {
+            throw error
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't archive that routine. Please try again.")
+        }
+    }
+
     private static let householdTaskColumns = "id,household_id,title,notes,status,priority,due_at,scheduled_at,estimated_duration_minutes,assigned_to,created_by,updated_by,completed_by,completed_at,version,created_at,updated_at,deleted_at"
     private static let householdTaskEventColumns = "id,task_id,household_id,actor_user_id,event_type,task_version,occurred_at"
     private static let householdTaskCommentColumns = "id,task_id,household_id,author_user_id,body,created_at"
+    private static let householdRoutineColumns = "id,household_id,title,notes,status,weekdays,assigned_to,created_by,updated_by,version,created_at,updated_at,archived_at"
+    private static let householdRoutineCompletionColumns = "id,routine_id,household_id,occurrence_date,completed_by,completed_at"
 
     private func providerSession(_ session: Session) -> ProviderSession {
         ProviderSession(providerSubject: session.user.id.uuidString, email: session.user.email)
@@ -603,6 +761,23 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
         if detail.contains("assignee must be an active household member") {
             return .service("That person is no longer an active household member. Choose someone else.")
+        }
+        return .service(fallback)
+    }
+
+    private func householdRoutineError(_ error: Error, fallback: String) -> HouseholdRoutineServiceError {
+        let detail = "\(error)".lowercased()
+        if detail.contains("row-level security") || detail.contains("42501") {
+            return .service("Tenora couldn't verify your access to that household routine. Refresh your household and try again.")
+        }
+        if detail.contains("assignee must be an active household member") {
+            return .service("That person is no longer an active household member. Choose someone else.")
+        }
+        if detail.contains("duplicate key") || detail.contains("23505") {
+            return .service("That routine is already marked complete for this day.")
+        }
+        if detail.contains("routine is not scheduled") {
+            return .service("This routine is not scheduled for that day.")
         }
         return .service(fallback)
     }
@@ -777,6 +952,45 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
     private struct ArchiveHouseholdTaskPayload: Encodable {
         let deletedAt: Date
         enum CodingKeys: String, CodingKey { case deletedAt = "deleted_at" }
+    }
+
+    private struct CreateHouseholdRoutinePayload: Encodable {
+        let householdID: UUID
+        let title: String
+        let notes: String
+        let weekdays: [Int]
+        let assignedTo: UUID?
+
+        enum CodingKeys: String, CodingKey {
+            case title, notes, weekdays
+            case householdID = "household_id"
+            case assignedTo = "assigned_to"
+        }
+    }
+
+    private struct UpdateHouseholdRoutineStatusPayload: Encodable {
+        let status: HouseholdRoutineStatus
+    }
+
+    private struct ArchiveHouseholdRoutinePayload: Encodable {
+        let archivedAt: Date
+        enum CodingKeys: String, CodingKey { case archivedAt = "archived_at" }
+    }
+
+    private struct CreateHouseholdRoutineCompletionPayload: Encodable {
+        let routineID: UUID
+        let householdID: UUID
+        let occurrenceDate: String
+
+        enum CodingKeys: String, CodingKey {
+            case routineID = "routine_id"
+            case householdID = "household_id"
+            case occurrenceDate = "occurrence_date"
+        }
+    }
+
+    private struct HouseholdRoutineCompletionIDRow: Decodable {
+        let id: UUID
     }
 
     private struct CreateInvitationParameters: Encodable {

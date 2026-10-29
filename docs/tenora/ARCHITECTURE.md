@@ -1,7 +1,7 @@
 # Tenora Family Transition — Architecture Audit and Recommendation
 
 **Audit date:** October 23, 2026
-**Scope:** Repository through the Step 04 household-task comments slice.
+**Scope:** Repository through the Step 04 household-routines foundation slice.
 
 ## Executive recommendation
 
@@ -326,6 +326,8 @@ Implemented identity and Step 03 foundation:
 - `household_tasks(id, household_id, title, notes, status, priority, due_at, scheduled_at, estimated_duration_minutes, assigned_to, created_by, updated_by, completed_by, completed_at, version, created_at, updated_at, deleted_at)`
 - `household_task_events(id, task_id, household_id, actor_user_id, event_type, task_version, occurred_at)`
 - `household_task_comments(id, task_id, household_id, author_user_id, body, created_at)`
+- `household_routines(id, household_id, title, notes, status, weekdays, assigned_to, created_by, updated_by, version, created_at, updated_at, archived_at)`
+- `household_routine_completions(id, routine_id, household_id, occurrence_date, completed_by, completed_at)`
 
 The database enforces one active household per adult for this release. Household creation
 atomically creates an owner membership. Clients receive no direct mutation privilege for
@@ -346,7 +348,12 @@ task events retain the accepted change history. Hard deletion and direct history
 are not exposed to clients. Household task comments are append-only. A guarded insert
 derives the author from the authenticated Tenora identity, while active-membership RLS
 controls both insertion and visibility. Authenticated clients receive no comment update
-or delete privilege.
+or delete privilege. Household routines are structurally separate from personal habits.
+Routine definitions carry their weekday schedule, optional household assignee, lifecycle
+status, and optimistic version. Dated completion rows are append-only check-ins whose
+actor is derived by the database; reopening deletes only that dated check-in. Active
+membership RLS applies to both tables, and former-member completion history is retained
+for the household without remaining visible to the former member.
 
 The first iOS client slice preserves the same boundary. `HouseholdTaskService` is exposed
 by the authenticated provider separately from `HouseholdService` and the local
@@ -519,7 +526,7 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 
 - Unsigned generic iPhone build: passed, including Tenora and TenoraWidgets.
-- iOS unit tests: 149/149 passed after the household-task comments slice (the Phase 2 baseline was 105/105).
+- iOS unit tests: 154/154 passed after the household-routines foundation slice (the Phase 2 baseline was 105/105).
 - iOS UI tests: 9/9 passed.
 - Agent Bridge TypeScript build: passed.
 - Agent Bridge tests: 6/6 passed.
@@ -532,7 +539,9 @@ See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 3. Cloud foundation: stable Tenora identity, Postgres schema, RLS, audit, API, CI security tests.
 4. Personal sync pilot: idempotent outbox/cursor protocol and reversible private import.
 5. Household identity: create/join/invite/revoke/transfer ownership.
-6. Shared tasks/routines: explicit scope, assignment, activity, remote notifications, conflict UX.
+6. Shared tasks/routines: explicit task and routine types, assignment, and initial
+   activity are implemented; remote notifications, offline reconciliation, and full
+   conflict UX remain.
 7. Privacy-safe scheduling: derived availability and household calendar views.
 8. Hardening and staged beta: migration metrics, backup/restore drills, accessibility, threat model, support/admin tools.
 9. Finance discovery only after the household platform passes security and reliability gates.

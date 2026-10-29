@@ -295,3 +295,244 @@ private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked S
         return comment
     }
 }
+
+@MainActor
+final class HouseholdRoutineStoreTests: XCTestCase {
+    func testRefreshSeparatesDueActiveAndPausedRoutines() async {
+        let service = FakeHouseholdRoutineService(routines: [dueRoutine, otherRoutine, pausedRoutine])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+
+        await store.refresh(household: household, on: referenceDate)
+
+        XCTAssertEqual(store.dueRoutines.map(\.id), [dueRoutine.id])
+        XCTAssertEqual(store.otherActiveRoutines.map(\.id), [otherRoutine.id])
+        XCTAssertEqual(store.pausedRoutines.map(\.id), [pausedRoutine.id])
+        XCTAssertEqual(service.fetchedHouseholdID, householdID)
+    }
+
+    func testCreateNormalizesTitleAndWeekdays() async {
+        let service = FakeHouseholdRoutineService(routines: [])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+        await store.refresh(household: household, on: referenceDate)
+
+        let didCreate = await store.create(
+            title: "  Empty dishwasher  ",
+            notes: "After dinner",
+            weekdays: [5, 2, 5],
+            assignedTo: memberID
+        )
+
+        XCTAssertTrue(didCreate)
+        XCTAssertEqual(service.createdRoutine?.title, "Empty dishwasher")
+        XCTAssertEqual(service.createdRoutine?.weekdays, [2, 5])
+        XCTAssertEqual(store.routines.first?.assignedTo, memberID)
+    }
+
+    func testCompletionAndReopenUseTheSelectedLocalDay() async {
+        let service = FakeHouseholdRoutineService(routines: [dueRoutine])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+        await store.refresh(household: household, on: referenceDate)
+
+        await store.toggleCompletion(for: dueRoutine)
+
+        XCTAssertEqual(service.completedOccurrenceDate, "2026-10-29")
+        XCTAssertNotNil(store.completion(for: dueRoutine))
+
+        await store.toggleCompletion(for: dueRoutine)
+
+        XCTAssertEqual(service.reopenedOccurrenceDate, "2026-10-29")
+        XCTAssertNil(store.completion(for: dueRoutine))
+    }
+
+    func testPauseReplacesRoutineWithServerVersion() async {
+        let service = FakeHouseholdRoutineService(routines: [dueRoutine])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+        await store.refresh(household: household, on: referenceDate)
+
+        await store.setPaused(dueRoutine, paused: true)
+
+        XCTAssertEqual(store.routines.first?.status, .paused)
+        XCTAssertEqual(store.routines.first?.version, dueRoutine.version + 1)
+    }
+
+    func testSignedOutRefreshClearsRoutineData() async {
+        let completion = sampleCompletion
+        let service = FakeHouseholdRoutineService(routines: [dueRoutine], completions: [completion])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+        await store.refresh(household: household, on: referenceDate)
+
+        await store.refresh(household: nil, on: referenceDate)
+
+        XCTAssertTrue(store.routines.isEmpty)
+        XCTAssertTrue(store.completions.isEmpty)
+    }
+
+    private let memberID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+    private let householdID = UUID(uuidString: "22222222-2222-2222-2222-222222222222")!
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.firstWeekday = 1
+        return calendar
+    }
+
+    private var referenceDate: Date {
+        calendar.date(from: DateComponents(year: 2026, month: 10, day: 29, hour: 12))!
+    }
+
+    private var household: HouseholdSnapshot {
+        HouseholdSnapshot(
+            id: householdID,
+            name: "Driscoll Home",
+            currentUserID: memberID,
+            memberships: [
+                HouseholdMembership(
+                    id: UUID(),
+                    userID: memberID,
+                    role: .owner,
+                    status: .active,
+                    joinedAt: Date(timeIntervalSince1970: 10),
+                    displayName: "Mackenzie"
+                )
+            ],
+            invitations: [],
+            ownershipTransfer: nil
+        )
+    }
+
+    private var dueRoutine: HouseholdRoutine {
+        routine(id: "33333333-3333-3333-3333-333333333333", title: "Empty dishwasher", status: .active, weekdays: [5])
+    }
+
+    private var otherRoutine: HouseholdRoutine {
+        routine(id: "44444444-4444-4444-4444-444444444444", title: "Water plants", status: .active, weekdays: [6])
+    }
+
+    private var pausedRoutine: HouseholdRoutine {
+        routine(id: "55555555-5555-5555-5555-555555555555", title: "Take bins out", status: .paused, weekdays: [5])
+    }
+
+    private func routine(
+        id: String,
+        title: String,
+        status: HouseholdRoutineStatus,
+        weekdays: [Int]
+    ) -> HouseholdRoutine {
+        HouseholdRoutine(
+            id: UUID(uuidString: id)!,
+            householdID: householdID,
+            title: title,
+            notes: "",
+            status: status,
+            weekdays: weekdays,
+            assignedTo: nil,
+            createdBy: memberID,
+            updatedBy: memberID,
+            version: 1,
+            createdAt: Date(timeIntervalSince1970: 100),
+            updatedAt: Date(timeIntervalSince1970: 100),
+            archivedAt: nil
+        )
+    }
+
+    private var sampleCompletion: HouseholdRoutineCompletion {
+        HouseholdRoutineCompletion(
+            id: UUID(),
+            routineID: dueRoutine.id,
+            householdID: householdID,
+            occurrenceDate: "2026-10-29",
+            completedBy: memberID,
+            completedAt: referenceDate
+        )
+    }
+}
+
+private final class FakeHouseholdRoutineService: HouseholdRoutineService, @unchecked Sendable {
+    let isConfigured = true
+    var routines: [HouseholdRoutine]
+    var completions: [HouseholdRoutineCompletion]
+    var fetchedHouseholdID: UUID?
+    var createdRoutine: NewHouseholdRoutine?
+    var completedOccurrenceDate: String?
+    var reopenedOccurrenceDate: String?
+
+    init(
+        routines: [HouseholdRoutine],
+        completions: [HouseholdRoutineCompletion] = []
+    ) {
+        self.routines = routines
+        self.completions = completions
+    }
+
+    func fetchHouseholdRoutines(householdID: UUID) async throws -> [HouseholdRoutine] {
+        fetchedHouseholdID = householdID
+        return routines
+    }
+
+    func fetchHouseholdRoutineCompletions(
+        householdID: UUID,
+        from occurrenceDate: String,
+        through endOccurrenceDate: String
+    ) async throws -> [HouseholdRoutineCompletion] {
+        completions
+    }
+
+    func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine {
+        createdRoutine = routine
+        let created = HouseholdRoutine(
+            id: UUID(),
+            householdID: routine.householdID,
+            title: routine.title,
+            notes: routine.notes,
+            status: .active,
+            weekdays: routine.weekdays,
+            assignedTo: routine.assignedTo,
+            createdBy: UUID(),
+            updatedBy: UUID(),
+            version: 1,
+            createdAt: Date(),
+            updatedAt: Date(),
+            archivedAt: nil
+        )
+        routines.insert(created, at: 0)
+        return created
+    }
+
+    func setHouseholdRoutineStatus(
+        _ routine: HouseholdRoutine,
+        status: HouseholdRoutineStatus
+    ) async throws -> HouseholdRoutine {
+        var updated = routine
+        updated.status = status
+        updated.version += 1
+        if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = updated }
+        return updated
+    }
+
+    func completeHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        occurrenceDate: String
+    ) async throws -> HouseholdRoutineCompletion {
+        completedOccurrenceDate = occurrenceDate
+        let completion = HouseholdRoutineCompletion(
+            id: UUID(),
+            routineID: routine.id,
+            householdID: routine.householdID,
+            occurrenceDate: occurrenceDate,
+            completedBy: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,
+            completedAt: Date()
+        )
+        completions.append(completion)
+        return completion
+    }
+
+    func reopenHouseholdRoutine(_ routine: HouseholdRoutine, occurrenceDate: String) async throws {
+        reopenedOccurrenceDate = occurrenceDate
+        completions.removeAll { $0.routineID == routine.id && $0.occurrenceDate == occurrenceDate }
+    }
+
+    func archiveHouseholdRoutine(_ routine: HouseholdRoutine) async throws {
+        routines.removeAll { $0.id == routine.id }
+    }
+}

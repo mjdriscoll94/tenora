@@ -7,7 +7,10 @@ foundation and iOS create, invite, preview, join, and revoke experience. Step 04
 supports leaving, protected household closure, and consensual ownership transfer without
 exposing or deleting personal data. An explicitly separate household-task client now
 supports shared creation, assignment, completion, reopening, refresh, soft removal,
-detail editing, immutable activity, and named task comments.
+detail editing, immutable activity, and named task comments. A separate household-routine
+client now supports weekday schedules, assignment, dated completion and reopening,
+pause/resume, soft archive, and recent named completion history without exposing personal
+habits.
 Personal sync remains disabled, and household realtime/offline sync is not enabled. Step 03 still requires a signed-device, two-adult lifecycle
 check before it is closed. Historical-data gates were waived for the initial pre-release
 rollout because current development data may be discarded.
@@ -77,6 +80,29 @@ The additive migration was applied to the development project. A rolled-back liv
 authorization transaction passed all comment checks, including member visibility,
 outsider read/write denial, author enforcement, trimming, access revocation after
 leaving, and retained history.
+
+### Step 04 household routines foundation
+
+- Added a dedicated household-routine model, service, store, and screen instead of adding
+  sharing fields to personal habits.
+- Added weekday scheduling, optional notes and assignment, dated completion/reopen,
+  pause/resume, soft archive, and recent named completion history.
+- Kept routine definitions and dated check-ins in separate relational tables. The server
+  derives creators, updaters, and completion actors and advances routine versions.
+- Limited all routine and completion access to active household members. Anonymous users,
+  outsiders, and former members cannot read or mutate either table, and the client cannot
+  forge actors or hard-delete routine history.
+- Added five focused iOS store tests and a 26-check pgTAP authorization suite covering
+  grants, RLS, actor enforcement, normalization, duplicate completion prevention,
+  revocation after leaving, history retention, pause/version behavior, and reopening.
+
+**Verification:** The unsigned simulator build succeeded and all 154 iOS unit tests
+passed with zero failures. Result bundle:
+`/tmp/TenoraCommentsBuild/Logs/Test/Test-Tenora-2026.10.29_17-05-32--0500.xcresult`.
+Migration `20261029220413_household_routines_foundation` is applied to the development
+project. The live rolled-back pgTAP transaction completed all 26 checks successfully.
+Post-migration advisors found no new security warnings or missing-index findings from
+this slice.
 
 ### Product backlog additions
 
@@ -506,7 +532,7 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [x] Versioned, checksummed local backup; validated restore; destructive reset
 - [x] Disabled, opt-in, read-only Agent Bridge prototype
 - [x] Adult household creation, invitations, membership exit/closure, and ownership transfer
-- [x] Explicitly separate household-task authorization and first iOS shared-task client
+- [x] Explicitly separate household-task and household-routine authorization plus initial iOS clients
 
 ### Partial
 
@@ -516,12 +542,15 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 149 unit tests green; existing 9-test UI baseline remains green
+- [x] Automated test gate: 154 unit tests green; existing 9-test UI baseline remains green
 
 ### Missing
 
 - [ ] Production verification, deletion/export, and operations for Tenora accounts
-- [~] Shared task collaboration: create, edit, assign, complete/reopen, soft-remove, named activity, and append-only comments are implemented; routines are missing
+- [~] Shared collaboration: tasks support create, edit, assign, complete/reopen,
+  soft-remove, named activity, and append-only comments; routines support weekday
+  scheduling, assignment, dated completion/reopen, pause/resume, archive, and recent
+  history. Realtime/offline reconciliation and full conflict UX remain.
 - [ ] Bidirectional offline collaboration sync
 - [ ] Server push for remote changes
 - [ ] Multi-device restore/account switching

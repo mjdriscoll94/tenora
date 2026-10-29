@@ -217,6 +217,12 @@ struct HouseholdSettingsView: View {
                 Label("Household Tasks", systemImage: "checklist")
             }
             .accessibilityIdentifier("open-household-tasks")
+            NavigationLink {
+                HouseholdRoutinesView()
+            } label: {
+                Label("Household Routines", systemImage: "repeat.circle")
+            }
+            .accessibilityIdentifier("open-household-routines")
         }
 
         if household.currentMembership?.displayName == nil {

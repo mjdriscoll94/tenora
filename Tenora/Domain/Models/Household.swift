@@ -171,6 +171,100 @@ struct HouseholdTaskComment: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+enum HouseholdRoutineStatus: String, Codable, CaseIterable, Sendable {
+    case active
+    case paused
+
+    var displayName: String { rawValue.capitalized }
+}
+
+struct HouseholdRoutine: Identifiable, Codable, Equatable, Sendable {
+    let id: UUID
+    let householdID: UUID
+    var title: String
+    var notes: String
+    var status: HouseholdRoutineStatus
+    var weekdays: [Int]
+    var assignedTo: UUID?
+    let createdBy: UUID
+    var updatedBy: UUID
+    var version: Int
+    let createdAt: Date
+    var updatedAt: Date
+    var archivedAt: Date?
+
+    func isDue(on date: Date, calendar: Calendar = .current) -> Bool {
+        status == .active
+            && archivedAt == nil
+            && weekdays.contains(calendar.component(.weekday, from: date))
+    }
+
+    func scheduleDescription(calendar: Calendar = .current) -> String {
+        let normalized = Set(weekdays)
+        if normalized.count == 7 { return "Every day" }
+        let ordered = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
+        return ordered.compactMap { weekday in
+            normalized.contains(weekday) ? calendar.shortWeekdaySymbols[weekday - 1] : nil
+        }.joined(separator: ", ")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, notes, status, weekdays, version
+        case householdID = "household_id"
+        case assignedTo = "assigned_to"
+        case createdBy = "created_by"
+        case updatedBy = "updated_by"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case archivedAt = "archived_at"
+    }
+}
+
+struct NewHouseholdRoutine: Equatable, Sendable {
+    let householdID: UUID
+    let title: String
+    let notes: String
+    let weekdays: [Int]
+    let assignedTo: UUID?
+}
+
+struct HouseholdRoutineCompletion: Identifiable, Codable, Equatable, Sendable {
+    let id: UUID
+    let routineID: UUID
+    let householdID: UUID
+    let occurrenceDate: String
+    let completedBy: UUID
+    let completedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case routineID = "routine_id"
+        case householdID = "household_id"
+        case occurrenceDate = "occurrence_date"
+        case completedBy = "completed_by"
+        case completedAt = "completed_at"
+    }
+}
+
+enum HouseholdRoutineDay {
+    static func key(for date: Date, calendar: Calendar = .current) -> String {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(
+            format: "%04d-%02d-%02d",
+            locale: Locale(identifier: "en_US_POSIX"),
+            components.year ?? 0,
+            components.month ?? 0,
+            components.day ?? 0
+        )
+    }
+
+    static func date(from key: String, calendar: Calendar = .current) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+}
+
 struct HouseholdMembership: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let userID: UUID
@@ -283,6 +377,29 @@ enum HouseholdTaskServiceError: LocalizedError, Equatable, Sendable {
             return "Add a comment between 1 and 2,000 characters."
         case .changedElsewhere:
             return "This task changed on another device. Tenora refreshed the list so you can try again."
+        case .service(let message):
+            return message
+        }
+    }
+}
+
+enum HouseholdRoutineServiceError: LocalizedError, Equatable, Sendable {
+    case notConfigured
+    case invalidTitle
+    case invalidSchedule
+    case changedElsewhere
+    case service(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notConfigured:
+            return "Household routines are not configured in this build."
+        case .invalidTitle:
+            return "Add a routine name between 1 and 200 characters."
+        case .invalidSchedule:
+            return "Choose at least one day for this routine."
+        case .changedElsewhere:
+            return "This routine changed on another device. Tenora refreshed the list so you can try again."
         case .service(let message):
             return message
         }

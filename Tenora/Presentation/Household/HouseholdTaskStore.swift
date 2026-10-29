@@ -186,3 +186,186 @@ final class HouseholdTaskStore: ObservableObject {
         tasks = (try? await service.fetchHouseholdTasks(householdID: householdID)) ?? tasks
     }
 }
+
+@MainActor
+final class HouseholdRoutineStore: ObservableObject {
+    @Published private(set) var routines: [HouseholdRoutine] = []
+    @Published private(set) var completions: [HouseholdRoutineCompletion] = []
+    @Published private(set) var referenceDate = Date()
+    @Published private(set) var isWorking = false
+    @Published var message: String?
+
+    let isConfigured: Bool
+    private let service: any HouseholdRoutineService
+    private let calendar: Calendar
+    private var householdID: UUID?
+
+    init(service: any HouseholdRoutineService, calendar: Calendar = .current) {
+        self.service = service
+        self.calendar = calendar
+        isConfigured = service.isConfigured
+    }
+
+    func refresh(household: HouseholdSnapshot?, on date: Date = Date()) async {
+        householdID = household?.id
+        referenceDate = date
+        guard let householdID else {
+            routines = []
+            completions = []
+            message = nil
+            return
+        }
+        let startDate = calendar.date(byAdding: .day, value: -13, to: date) ?? date
+        let startKey = HouseholdRoutineDay.key(for: startDate, calendar: calendar)
+        let endKey = HouseholdRoutineDay.key(for: date, calendar: calendar)
+        await perform {
+            async let loadedRoutines = service.fetchHouseholdRoutines(householdID: householdID)
+            async let loadedCompletions = service.fetchHouseholdRoutineCompletions(
+                householdID: householdID,
+                from: startKey,
+                through: endKey
+            )
+            routines = try await loadedRoutines
+            completions = try await loadedCompletions
+        }
+    }
+
+    var dueRoutines: [HouseholdRoutine] {
+        routines
+            .filter { $0.isDue(on: referenceDate, calendar: calendar) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var otherActiveRoutines: [HouseholdRoutine] {
+        routines
+            .filter { $0.status == .active && !$0.isDue(on: referenceDate, calendar: calendar) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var pausedRoutines: [HouseholdRoutine] {
+        routines
+            .filter { $0.status == .paused }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var recentCompletions: [HouseholdRoutineCompletion] {
+        completions.sorted { $0.completedAt > $1.completedAt }
+    }
+
+    func completion(for routine: HouseholdRoutine) -> HouseholdRoutineCompletion? {
+        let day = HouseholdRoutineDay.key(for: referenceDate, calendar: calendar)
+        return completions.first { $0.routineID == routine.id && $0.occurrenceDate == day }
+    }
+
+    func create(
+        title: String,
+        notes: String,
+        weekdays: Set<Int>,
+        assignedTo: UUID?
+    ) async -> Bool {
+        guard let householdID else {
+            message = "Join or create a household before adding a shared routine."
+            return false
+        }
+        let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...200).contains(normalizedTitle.count) else {
+            message = HouseholdRoutineServiceError.invalidTitle.localizedDescription
+            return false
+        }
+        let normalizedWeekdays = weekdays.filter { (1...7).contains($0) }.sorted()
+        guard !normalizedWeekdays.isEmpty else {
+            message = HouseholdRoutineServiceError.invalidSchedule.localizedDescription
+            return false
+        }
+
+        var didCreate = false
+        await perform {
+            let routine = try await service.createHouseholdRoutine(NewHouseholdRoutine(
+                householdID: householdID,
+                title: normalizedTitle,
+                notes: notes,
+                weekdays: normalizedWeekdays,
+                assignedTo: assignedTo
+            ))
+            routines.insert(routine, at: 0)
+            message = "Routine shared with your household."
+            didCreate = true
+        }
+        return didCreate
+    }
+
+    func toggleCompletion(for routine: HouseholdRoutine) async {
+        let occurrenceDate = HouseholdRoutineDay.key(for: referenceDate, calendar: calendar)
+        if let completion = completion(for: routine) {
+            await perform {
+                try await service.reopenHouseholdRoutine(routine, occurrenceDate: occurrenceDate)
+                completions.removeAll { $0.id == completion.id }
+                message = "Routine reopened for today."
+            }
+        } else {
+            await perform {
+                let completion = try await service.completeHouseholdRoutine(
+                    routine,
+                    occurrenceDate: occurrenceDate
+                )
+                completions.append(completion)
+                message = "Routine completed."
+            }
+        }
+    }
+
+    func setPaused(_ routine: HouseholdRoutine, paused: Bool) async {
+        await performMutation {
+            let updated = try await service.setHouseholdRoutineStatus(
+                routine,
+                status: paused ? .paused : .active
+            )
+            replace(updated)
+            message = paused ? "Routine paused." : "Routine resumed."
+        }
+    }
+
+    func archive(_ routine: HouseholdRoutine) async {
+        await performMutation {
+            try await service.archiveHouseholdRoutine(routine)
+            routines.removeAll { $0.id == routine.id }
+            message = "Routine archived."
+        }
+    }
+
+    func routine(for completion: HouseholdRoutineCompletion) -> HouseholdRoutine? {
+        routines.first { $0.id == completion.routineID }
+    }
+
+    func date(for completion: HouseholdRoutineCompletion) -> Date? {
+        HouseholdRoutineDay.date(from: completion.occurrenceDate, calendar: calendar)
+    }
+
+    private func replace(_ routine: HouseholdRoutine) {
+        guard let index = routines.firstIndex(where: { $0.id == routine.id }) else {
+            routines.insert(routine, at: 0)
+            return
+        }
+        routines[index] = routine
+    }
+
+    private func perform(_ operation: () async throws -> Void) async {
+        guard !isWorking else { return }
+        isWorking = true
+        message = nil
+        defer { isWorking = false }
+        do {
+            try await operation()
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    private func performMutation(_ operation: () async throws -> Void) async {
+        await perform(operation)
+        guard message == HouseholdRoutineServiceError.changedElsewhere.localizedDescription,
+              let householdID
+        else { return }
+        routines = (try? await service.fetchHouseholdRoutines(householdID: householdID)) ?? routines
+    }
+}

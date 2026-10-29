@@ -41,14 +41,15 @@ adult remains active. Consensual ownership transfer is implemented: one owner ma
 transfer to one named active adult or admin, the recipient must accept within seven days,
 and the former owner becomes an adult member. The owner can cancel and the recipient can
 decline; only those two adults can see the pending request.
-The first shared-record authorization boundary is also implemented: household tasks and
-immutable task history are visible and mutable only to active members, while existing
-personal tasks remain local-only and structurally separate. The first iOS household-task
-screen now supports explicitly shared creation, assignment, completion/reopen, refresh,
-soft removal, full detail editing, and a named immutable activity timeline with
-optimistic version checks. Named, timestamped task comments are implemented as a
-separate append-only shared record with active-membership authorization. Realtime
-delivery, durable offline mutations, and conflict resolution remain gated until the
+The first shared-record authorization boundary is also implemented: household tasks,
+routines, and their history are visible and mutable only to active members, while
+existing personal tasks and habits remain local-only and structurally separate. The iOS
+household screens support explicitly shared task creation, assignment,
+completion/reopen, refresh, soft removal, full detail editing, named immutable activity,
+and append-only comments. Household routines support weekday schedules, assignment,
+dated completion/reopen, pause/resume, soft archive, and recent named completion
+history. Optimistic version checks protect task and routine definition changes. Realtime
+delivery, durable offline mutations, and full conflict resolution remain gated until the
 signed-device household lifecycle check is complete.
 
 ### Step 05 — Parent-managed child profiles
@@ -271,15 +272,18 @@ two-adult signed-device verification remains.
 
 **User-visible household features:** First collaborative value release.
 
-**Foundation status:** The shared-task schema, actor/version history, explicit Data API
-grants, membership RLS, assignment validation, and revocation tests are implemented. No
-shared-task screen or personal-to-household upload path is enabled yet.
+**Foundation status:** The shared-task and household-routine schemas, actor/version
+history, explicit Data API grants, membership RLS, assignment validation, revocation
+tests, and initial iOS screens are implemented. Personal tasks and habits remain separate;
+no personal-to-household upload path is enabled.
 
 ### Work
 
 1. Explicit personal/household scope picker with plain-language visibility.
-2. Shared task/list/routine creation.
-3. Assignee, creator, completion actor, and activity history.
+2. Shared task/list/routine creation. *(Tasks and weekday-based routines implemented;
+   shared lists remain future work.)*
+3. Assignee, creator, completion actor, and activity history. *(Implemented for tasks;
+   routines include assignee, creator, dated completion actor, and recent history.)*
 4. Remote change reconciliation and APNs notifications.
 5. Per-member attention state for shared tasks so one adult's “keep in front” or focus does not affect another.
 6. Intentional personal-to-household move/copy flow.

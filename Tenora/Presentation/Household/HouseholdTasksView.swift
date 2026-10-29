@@ -447,3 +447,309 @@ private struct AddHouseholdTaskView: View {
         }
     }
 }
+
+struct HouseholdRoutinesView: View {
+    @EnvironmentObject private var householdStore: HouseholdStore
+    @EnvironmentObject private var routineStore: HouseholdRoutineStore
+    @State private var isAddingRoutine = false
+
+    var body: some View {
+        Group {
+            if let household = householdStore.household {
+                routineList(household)
+            } else {
+                ContentUnavailableView(
+                    "No Household",
+                    systemImage: "person.2.slash",
+                    description: Text("Create or join a household before adding shared routines.")
+                )
+            }
+        }
+        .background(TenoraScreenBackground())
+        .navigationTitle("Household Routines")
+        .toolbar {
+            if householdStore.household != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        isAddingRoutine = true
+                    } label: {
+                        Label("Add household routine", systemImage: "plus")
+                    }
+                    .disabled(routineStore.isWorking)
+                }
+            }
+        }
+        .sheet(isPresented: $isAddingRoutine) {
+            if let household = householdStore.household {
+                AddHouseholdRoutineView(household: household, isPresented: $isAddingRoutine)
+                    .environmentObject(routineStore)
+            }
+        }
+        .task(id: householdStore.household?.id) {
+            await routineStore.refresh(household: householdStore.household)
+        }
+        .refreshable {
+            await routineStore.refresh(household: householdStore.household)
+        }
+    }
+
+    private func routineList(_ household: HouseholdSnapshot) -> some View {
+        List {
+            Section {
+                Label("Recurring responsibilities for \(household.name)", systemImage: "repeat.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.tenoraForest)
+                Text("Only routines created here are shared. Your personal habits and their history remain private.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Due Today") {
+                if routineStore.dueRoutines.isEmpty && !routineStore.isWorking {
+                    Text("Nothing is scheduled for today.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(routineStore.dueRoutines) { routine in
+                        routineRow(routine, household: household, allowsCompletion: true)
+                    }
+                }
+            }
+
+            if !routineStore.otherActiveRoutines.isEmpty {
+                Section("Other Active Routines") {
+                    ForEach(routineStore.otherActiveRoutines) { routine in
+                        routineRow(routine, household: household, allowsCompletion: false)
+                    }
+                }
+            }
+
+            if !routineStore.pausedRoutines.isEmpty {
+                Section("Paused") {
+                    ForEach(routineStore.pausedRoutines) { routine in
+                        routineRow(routine, household: household, allowsCompletion: false)
+                    }
+                }
+            }
+
+            let recent = Array(routineStore.recentCompletions.prefix(10))
+            if !recent.isEmpty {
+                Section("Recent Completions") {
+                    ForEach(recent) { completion in
+                        if let routine = routineStore.routine(for: completion) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(routine.title)
+                                    .font(.subheadline.weight(.semibold))
+                                HStack(spacing: 5) {
+                                    Text(household.memberName(for: completion.completedBy))
+                                    if let date = routineStore.date(for: completion) {
+                                        Text("•")
+                                        Text(date.formatted(date: .abbreviated, time: .omitted))
+                                    }
+                                }
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+
+            if let message = routineStore.message {
+                Section {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("household-routine-message")
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .overlay {
+            if routineStore.isWorking && routineStore.routines.isEmpty {
+                ProgressView("Loading household routines…")
+                    .padding(18)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+        }
+    }
+
+    private func routineRow(
+        _ routine: HouseholdRoutine,
+        household: HouseholdSnapshot,
+        allowsCompletion: Bool
+    ) -> some View {
+        let completion = routineStore.completion(for: routine)
+        return HStack(alignment: .top, spacing: 12) {
+            if allowsCompletion {
+                Button {
+                    Task { await routineStore.toggleCompletion(for: routine) }
+                } label: {
+                    Image(systemName: completion == nil ? "circle" : "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(completion == nil ? Color.tenoraForest : Color.tenoraSage)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(completion == nil ? "Mark complete" : "Reopen for today")
+            } else {
+                Image(systemName: routine.status == .paused ? "pause.circle" : "calendar.badge.clock")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(routine.title)
+                    .strikethrough(completion != nil)
+                    .foregroundStyle(completion == nil ? .primary : .secondary)
+                if !routine.notes.isEmpty {
+                    Text(routine.notes)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                HStack(spacing: 10) {
+                    Label(routine.scheduleDescription(), systemImage: "calendar")
+                    if let assignedTo = routine.assignedTo {
+                        Label(household.memberName(for: assignedTo), systemImage: "person.fill")
+                    } else {
+                        Label("Anyone", systemImage: "person.2")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                if let completion {
+                    Text("Completed by \(household.memberName(for: completion.completedBy))")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.tenoraSage)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 3)
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) {
+                Task { await routineStore.archive(routine) }
+            } label: {
+                Label("Archive", systemImage: "archivebox")
+            }
+        }
+        .swipeActions(edge: .leading) {
+            Button {
+                Task { await routineStore.setPaused(routine, paused: routine.status == .active) }
+            } label: {
+                Label(routine.status == .active ? "Pause" : "Resume", systemImage: routine.status == .active ? "pause" : "play")
+            }
+            .tint(.tenoraSage)
+        }
+    }
+}
+
+private struct AddHouseholdRoutineView: View {
+    let household: HouseholdSnapshot
+    @Binding var isPresented: Bool
+    @EnvironmentObject private var store: HouseholdRoutineStore
+    @State private var title = ""
+    @State private var notes = ""
+    @State private var assignedTo: UUID?
+    @State private var weekdays = Set(1...7)
+    private let calendar = Calendar.current
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label("This routine will be shared with everyone in \(household.name).", systemImage: "person.2.fill")
+                        .font(.footnote)
+                        .foregroundStyle(Color.tenoraForest)
+                }
+
+                Section("Routine") {
+                    TextField("What repeats?", text: $title)
+                        .accessibilityIdentifier("household-routine-title")
+                    TextField("Notes (optional)", text: $notes, axis: .vertical)
+                        .lineLimit(2...5)
+                }
+
+                Section("Schedule") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
+                        ForEach(weekdayChoices, id: \.weekday) { choice in
+                            Button {
+                                if weekdays.contains(choice.weekday) {
+                                    weekdays.remove(choice.weekday)
+                                } else {
+                                    weekdays.insert(choice.weekday)
+                                }
+                            } label: {
+                                Text(choice.symbol)
+                                    .font(.caption.weight(.semibold))
+                                    .frame(width: 34, height: 34)
+                                    .background(
+                                        weekdays.contains(choice.weekday) ? Color.tenoraForest : Color.tenoraSage.opacity(0.14),
+                                        in: Circle()
+                                    )
+                                    .foregroundStyle(weekdays.contains(choice.weekday) ? .white : .primary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(choice.name)
+                            .accessibilityValue(weekdays.contains(choice.weekday) ? "Selected" : "Not selected")
+                        }
+                    }
+                    if weekdays.isEmpty {
+                        Text("Choose at least one day.")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
+
+                Section("Responsibility") {
+                    Picker("Assigned to", selection: $assignedTo) {
+                        Text("Anyone").tag(nil as UUID?)
+                        ForEach(household.activeMembers) { membership in
+                            Text(membership.displayName ?? "Name needed").tag(membership.userID as UUID?)
+                        }
+                    }
+                }
+
+                if let message = store.message {
+                    Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+            .navigationTitle("New Household Routine")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { isPresented = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        Task {
+                            let didCreate = await store.create(
+                                title: title,
+                                notes: notes,
+                                weekdays: weekdays,
+                                assignedTo: assignedTo
+                            )
+                            if didCreate { isPresented = false }
+                        }
+                    }
+                    .disabled(
+                        store.isWorking
+                        || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || weekdays.isEmpty
+                    )
+                }
+            }
+        }
+    }
+
+    private var weekdayChoices: [(weekday: Int, symbol: String, name: String)] {
+        (0..<7).map { offset in
+            let weekday = (calendar.firstWeekday - 1 + offset) % 7 + 1
+            return (
+                weekday,
+                calendar.veryShortWeekdaySymbols[weekday - 1],
+                calendar.weekdaySymbols[weekday - 1]
+            )
+        }
+    }
+}

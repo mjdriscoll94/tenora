@@ -4,6 +4,7 @@ protocol AdultAuthenticationProvider {
     var isConfigured: Bool { get }
     var householdService: any HouseholdService { get }
     var householdTaskService: any HouseholdTaskService { get }
+    var householdRoutineService: any HouseholdRoutineService { get }
     func restoreSession() async throws -> ProviderSession?
     func signInWithApple(_ credential: AppleIdentityCredential) async throws -> ProviderSession
     func resolveApplicationUser(for session: ProviderSession) async throws -> AuthenticatedAdult
@@ -13,6 +14,7 @@ protocol AdultAuthenticationProvider {
 extension AdultAuthenticationProvider {
     var householdService: any HouseholdService { UnconfiguredHouseholdService() }
     var householdTaskService: any HouseholdTaskService { UnconfiguredHouseholdTaskService() }
+    var householdRoutineService: any HouseholdRoutineService { UnconfiguredHouseholdRoutineService() }
 }
 
 @MainActor
