@@ -46,6 +46,40 @@ enum HouseholdTaskPriority: String, Codable, CaseIterable, Sendable {
     var displayName: String { rawValue.capitalized }
 }
 
+enum HouseholdTaskEventType: String, Codable, Sendable {
+    case created = "task_created"
+    case updated = "task_updated"
+    case assigned = "task_assigned"
+    case completed = "task_completed"
+    case reopened = "task_reopened"
+    case deleted = "task_deleted"
+    case restored = "task_restored"
+
+    var description: String {
+        switch self {
+        case .created: "Created this task"
+        case .updated: "Updated task details"
+        case .assigned: "Changed the assignment"
+        case .completed: "Completed this task"
+        case .reopened: "Reopened this task"
+        case .deleted: "Removed this task"
+        case .restored: "Restored this task"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .created: "plus.circle"
+        case .updated: "pencil.circle"
+        case .assigned: "person.crop.circle.badge.checkmark"
+        case .completed: "checkmark.circle.fill"
+        case .reopened: "arrow.uturn.backward.circle"
+        case .deleted: "archivebox.circle"
+        case .restored: "arrow.uturn.forward.circle"
+        }
+    }
+}
+
 struct HouseholdTask: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let householdID: UUID
@@ -90,6 +124,34 @@ struct NewHouseholdTask: Equatable, Sendable {
     let priority: HouseholdTaskPriority
     let dueAt: Date?
     let assignedTo: UUID?
+}
+
+struct HouseholdTaskUpdate: Equatable, Sendable {
+    let title: String
+    let notes: String
+    let priority: HouseholdTaskPriority
+    let dueAt: Date?
+    let assignedTo: UUID?
+}
+
+struct HouseholdTaskEvent: Identifiable, Codable, Equatable, Sendable {
+    let id: Int64
+    let taskID: UUID
+    let householdID: UUID
+    let actorUserID: UUID
+    let eventType: HouseholdTaskEventType
+    let taskVersion: Int
+    let occurredAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case taskID = "task_id"
+        case householdID = "household_id"
+        case actorUserID = "actor_user_id"
+        case eventType = "event_type"
+        case taskVersion = "task_version"
+        case occurredAt = "occurred_at"
+    }
 }
 
 struct HouseholdMembership: Identifiable, Codable, Equatable, Sendable {

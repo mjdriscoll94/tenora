@@ -397,6 +397,34 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
     }
 
+    func updateHouseholdTask(_ task: HouseholdTask, with update: HouseholdTaskUpdate) async throws -> HouseholdTask {
+        let title = update.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...200).contains(title.count) else { throw HouseholdTaskServiceError.invalidTitle }
+        do {
+            let rows: [HouseholdTask] = try await client
+                .from("household_tasks")
+                .update(UpdateHouseholdTaskPayload(
+                    title: title,
+                    notes: update.notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                    priority: update.priority,
+                    dueAt: update.dueAt,
+                    assignedTo: update.assignedTo
+                ))
+                .eq("id", value: task.id)
+                .eq("household_id", value: task.householdID)
+                .eq("version", value: task.version)
+                .select(Self.householdTaskColumns)
+                .execute()
+                .value
+            guard let updated = rows.first else { throw HouseholdTaskServiceError.changedElsewhere }
+            return updated
+        } catch let error as HouseholdTaskServiceError {
+            throw error
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't save those household task changes. Please try again.")
+        }
+    }
+
     func setHouseholdTaskCompleted(_ task: HouseholdTask, completed: Bool) async throws -> HouseholdTask {
         do {
             let rows: [HouseholdTask] = try await client
@@ -436,7 +464,24 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
     }
 
+    func fetchHouseholdTaskEvents(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskEvent] {
+        do {
+            let events: [HouseholdTaskEvent] = try await client
+                .from("household_task_events")
+                .select(Self.householdTaskEventColumns)
+                .eq("task_id", value: taskID)
+                .eq("household_id", value: householdID)
+                .order("occurred_at", ascending: false)
+                .execute()
+                .value
+            return events
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't load this task's activity. Please try again.")
+        }
+    }
+
     private static let householdTaskColumns = "id,household_id,title,notes,status,priority,due_at,scheduled_at,estimated_duration_minutes,assigned_to,created_by,updated_by,completed_by,completed_at,version,created_at,updated_at,deleted_at"
+    private static let householdTaskEventColumns = "id,task_id,household_id,actor_user_id,event_type,task_version,occurred_at"
 
     private func providerSession(_ session: Session) -> ProviderSession {
         ProviderSession(providerSubject: session.user.id.uuidString, email: session.user.email)
@@ -636,6 +681,37 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
 
     private struct HouseholdTaskIDRow: Decodable {
         let id: UUID
+    }
+
+    private struct UpdateHouseholdTaskPayload: Encodable {
+        let title: String
+        let notes: String
+        let priority: HouseholdTaskPriority
+        let dueAt: Date?
+        let assignedTo: UUID?
+
+        enum CodingKeys: String, CodingKey {
+            case title, notes, priority
+            case dueAt = "due_at"
+            case assignedTo = "assigned_to"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(title, forKey: .title)
+            try container.encode(notes, forKey: .notes)
+            try container.encode(priority, forKey: .priority)
+            if let dueAt {
+                try container.encode(dueAt, forKey: .dueAt)
+            } else {
+                try container.encodeNil(forKey: .dueAt)
+            }
+            if let assignedTo {
+                try container.encode(assignedTo, forKey: .assignedTo)
+            } else {
+                try container.encodeNil(forKey: .assignedTo)
+            }
+        }
     }
 
     private struct UpdateHouseholdTaskStatusPayload: Encodable {

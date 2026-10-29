@@ -348,7 +348,8 @@ The first iOS client slice preserves the same boundary. `HouseholdTaskService` i
 by the authenticated provider separately from `HouseholdService` and the local
 `TaskRepository`. `HouseholdTaskStore` holds only active household rows. The Household
 Tasks screen explicitly names the household scope and supports create, assignment,
-completion/reopen, refresh, and soft removal. Mutations include the last server version;
+detail editing, completion/reopen, refresh, and soft removal. A task detail timeline reads
+the immutable server events and resolves actors to household member names. Mutations include the last server version;
 a stale write is rejected and followed by a list refresh. No personal SwiftData task is
 read, converted, or uploaded by this flow. Realtime subscriptions, durable offline writes,
 and merge/conflict UI are not yet implemented.
@@ -512,7 +513,7 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 
 - Unsigned generic iPhone build: passed, including Tenora and TenoraWidgets.
-- iOS unit tests: 145/145 passed after the first household-task client slice (the Phase 2 baseline was 105/105).
+- iOS unit tests: 147/147 passed after the household-task detail/activity slice (the Phase 2 baseline was 105/105).
 - iOS UI tests: 9/9 passed.
 - Agent Bridge TypeScript build: passed.
 - Agent Bridge tests: 6/6 passed.

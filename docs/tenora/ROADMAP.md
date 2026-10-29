@@ -45,8 +45,9 @@ The first shared-record authorization boundary is also implemented: household ta
 immutable task history are visible and mutable only to active members, while existing
 personal tasks remain local-only and structurally separate. The first iOS household-task
 screen now supports explicitly shared creation, assignment, completion/reopen, refresh,
-and soft removal with optimistic version checks. Realtime delivery, durable offline
-mutations, activity presentation, and conflict resolution remain gated until the
+soft removal, full detail editing, and a named immutable activity timeline with
+optimistic version checks. Realtime delivery, durable offline mutations, comments, and
+conflict resolution remain gated until the
 signed-device household lifecycle check is complete.
 
 ### Step 05 — Parent-managed child profiles

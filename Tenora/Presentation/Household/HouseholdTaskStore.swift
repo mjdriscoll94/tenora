@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 final class HouseholdTaskStore: ObservableObject {
     @Published private(set) var tasks: [HouseholdTask] = []
+    @Published private(set) var eventsByTaskID: [UUID: [HouseholdTaskEvent]] = [:]
     @Published private(set) var isWorking = false
     @Published var message: String?
 
@@ -19,6 +20,7 @@ final class HouseholdTaskStore: ObservableObject {
         householdID = household?.id
         guard let householdID else {
             tasks = []
+            eventsByTaskID = [:]
             message = nil
             return
         }
@@ -65,13 +67,60 @@ final class HouseholdTaskStore: ObservableObject {
         await performMutation {
             let updated = try await service.setHouseholdTaskCompleted(task, completed: completed)
             replace(updated)
+            eventsByTaskID[task.id] = try? await service.fetchHouseholdTaskEvents(
+                taskID: task.id,
+                householdID: task.householdID
+            )
         }
+    }
+
+    func update(_ task: HouseholdTask, with update: HouseholdTaskUpdate) async -> Bool {
+        let normalizedTitle = update.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...200).contains(normalizedTitle.count) else {
+            message = HouseholdTaskServiceError.invalidTitle.localizedDescription
+            return false
+        }
+        var didUpdate = false
+        await performMutation {
+            let updated = try await service.updateHouseholdTask(
+                task,
+                with: HouseholdTaskUpdate(
+                    title: normalizedTitle,
+                    notes: update.notes,
+                    priority: update.priority,
+                    dueAt: update.dueAt,
+                    assignedTo: update.assignedTo
+                )
+            )
+            replace(updated)
+            eventsByTaskID[task.id] = try? await service.fetchHouseholdTaskEvents(
+                taskID: task.id,
+                householdID: task.householdID
+            )
+            message = "Household task updated."
+            didUpdate = true
+        }
+        return didUpdate
+    }
+
+    func loadActivity(for task: HouseholdTask) async {
+        await perform {
+            eventsByTaskID[task.id] = try await service.fetchHouseholdTaskEvents(
+                taskID: task.id,
+                householdID: task.householdID
+            )
+        }
+    }
+
+    func events(for taskID: UUID) -> [HouseholdTaskEvent] {
+        eventsByTaskID[taskID] ?? []
     }
 
     func archive(_ task: HouseholdTask) async {
         await performMutation {
             try await service.archiveHouseholdTask(task)
             tasks.removeAll { $0.id == task.id }
+            eventsByTaskID[task.id] = nil
             message = "Household task removed."
         }
     }

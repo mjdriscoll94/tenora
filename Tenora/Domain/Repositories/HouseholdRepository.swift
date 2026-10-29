@@ -47,8 +47,10 @@ protocol HouseholdTaskService: Sendable {
     var isConfigured: Bool { get }
     func fetchHouseholdTasks(householdID: UUID) async throws -> [HouseholdTask]
     func createHouseholdTask(_ task: NewHouseholdTask) async throws -> HouseholdTask
+    func updateHouseholdTask(_ task: HouseholdTask, with update: HouseholdTaskUpdate) async throws -> HouseholdTask
     func setHouseholdTaskCompleted(_ task: HouseholdTask, completed: Bool) async throws -> HouseholdTask
     func archiveHouseholdTask(_ task: HouseholdTask) async throws
+    func fetchHouseholdTaskEvents(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskEvent]
 }
 
 struct UnconfiguredHouseholdTaskService: HouseholdTaskService {
@@ -58,10 +60,14 @@ struct UnconfiguredHouseholdTaskService: HouseholdTaskService {
     func createHouseholdTask(_ task: NewHouseholdTask) async throws -> HouseholdTask {
         throw HouseholdTaskServiceError.notConfigured
     }
+    func updateHouseholdTask(_ task: HouseholdTask, with update: HouseholdTaskUpdate) async throws -> HouseholdTask {
+        throw HouseholdTaskServiceError.notConfigured
+    }
     func setHouseholdTaskCompleted(_ task: HouseholdTask, completed: Bool) async throws -> HouseholdTask {
         throw HouseholdTaskServiceError.notConfigured
     }
     func archiveHouseholdTask(_ task: HouseholdTask) async throws {
         throw HouseholdTaskServiceError.notConfigured
     }
+    func fetchHouseholdTaskEvents(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskEvent] { [] }
 }

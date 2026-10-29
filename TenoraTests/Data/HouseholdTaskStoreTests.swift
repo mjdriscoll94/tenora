@@ -64,6 +64,40 @@ final class HouseholdTaskStoreTests: XCTestCase {
         XCTAssertEqual(service.archivedTaskID, sampleTask.id)
     }
 
+    func testUpdateReplacesDetailsAndAdvancesServerVersion() async {
+        let service = FakeHouseholdTaskService(tasks: [sampleTask])
+        let store = HouseholdTaskStore(service: service)
+        await store.refresh(household: household)
+
+        let didUpdate = await store.update(
+            sampleTask,
+            with: HouseholdTaskUpdate(
+                title: "  Take bins to curb  ",
+                notes: "Before 8 PM",
+                priority: .critical,
+                dueAt: Date(timeIntervalSince1970: 500),
+                assignedTo: memberID
+            )
+        )
+
+        XCTAssertTrue(didUpdate)
+        XCTAssertEqual(store.tasks.first?.title, "Take bins to curb")
+        XCTAssertEqual(store.tasks.first?.priority, .critical)
+        XCTAssertEqual(store.tasks.first?.version, sampleTask.version + 1)
+    }
+
+    func testLoadActivityKeepsServerActorAndEventOrder() async {
+        let event = sampleEvent
+        let service = FakeHouseholdTaskService(tasks: [sampleTask], events: [event])
+        let store = HouseholdTaskStore(service: service)
+        await store.refresh(household: household)
+
+        await store.loadActivity(for: sampleTask)
+
+        XCTAssertEqual(store.events(for: sampleTask.id), [event])
+        XCTAssertEqual(service.fetchedEventTaskID, sampleTask.id)
+    }
+
     private let memberID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
     private let householdID = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
 
@@ -109,6 +143,18 @@ final class HouseholdTaskStoreTests: XCTestCase {
             deletedAt: nil
         )
     }
+
+    private var sampleEvent: HouseholdTaskEvent {
+        HouseholdTaskEvent(
+            id: 1,
+            taskID: sampleTask.id,
+            householdID: householdID,
+            actorUserID: memberID,
+            eventType: .created,
+            taskVersion: 1,
+            occurredAt: Date(timeIntervalSince1970: 101)
+        )
+    }
 }
 
 private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked Sendable {
@@ -117,9 +163,12 @@ private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked S
     var fetchedHouseholdID: UUID?
     var createdTask: NewHouseholdTask?
     var archivedTaskID: UUID?
+    var events: [HouseholdTaskEvent]
+    var fetchedEventTaskID: UUID?
 
-    init(tasks: [HouseholdTask]) {
+    init(tasks: [HouseholdTask], events: [HouseholdTaskEvent] = []) {
         self.tasks = tasks
+        self.events = events
     }
 
     func fetchHouseholdTasks(householdID: UUID) async throws -> [HouseholdTask] {
@@ -161,8 +210,26 @@ private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked S
         return updated
     }
 
+    func updateHouseholdTask(_ task: HouseholdTask, with update: HouseholdTaskUpdate) async throws -> HouseholdTask {
+        var updated = task
+        updated.title = update.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.notes = update.notes
+        updated.priority = update.priority
+        updated.dueAt = update.dueAt
+        updated.assignedTo = update.assignedTo
+        updated.version += 1
+        if let index = tasks.firstIndex(where: { $0.id == task.id }) { tasks[index] = updated }
+        return updated
+    }
+
     func archiveHouseholdTask(_ task: HouseholdTask) async throws {
         archivedTaskID = task.id
         tasks.removeAll { $0.id == task.id }
+    }
+
+
+    func fetchHouseholdTaskEvents(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskEvent] {
+        fetchedEventTaskID = taskID
+        return events
     }
 }

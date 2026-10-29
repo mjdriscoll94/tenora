@@ -35,6 +35,25 @@ configured simulator, including all five new household-task tests. Result bundle
 The live database authorization suite for this schema remains 30/30 passing from the
 preceding slice. This client slice did not add or alter database objects.
 
+### Step 04 household task details and activity
+
+- Added a household task detail screen for changing title, notes, priority, assignee, and
+  due date without changing the task's household identity.
+- Explicitly encodes cleared assignees and due dates as `null`, so removing those values
+  is persisted instead of being mistaken for an omitted field.
+- Added an activity timeline backed by the existing immutable
+  `household_task_events` table. Each event shows the active household member's name,
+  action, and time.
+- Refreshes the activity timeline after detail, assignment, completion, and reopen
+  changes while keeping optimistic version checks in place.
+- Added focused tests for detail updates and actor-preserving activity retrieval.
+
+**Verification:** The simulator build succeeded and all 147 unit tests passed with zero
+failures. Result bundle:
+`/tmp/TenoraHouseholdTaskDetailsBuild/Logs/Test/Test-Tenora-2026.10.29_16-49-35--0500.xcresult`.
+No migration was required: this slice uses the existing table grants, active-membership
+RLS, immutable event writes, and task/event indexes from the authorization foundation.
+
 ### Product backlog additions
 
 - Added an unscheduled low-friction text-capture concept: users can eventually text
@@ -473,12 +492,12 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 145 unit tests green; existing 9-test UI baseline remains green
+- [x] Automated test gate: 147 unit tests green; existing 9-test UI baseline remains green
 
 ### Missing
 
 - [ ] Production verification, deletion/export, and operations for Tenora accounts
-- [~] Shared task collaboration: create, assign, complete/reopen, and soft-remove are implemented; activity presentation, comments, and routines are missing
+- [~] Shared task collaboration: create, edit, assign, complete/reopen, soft-remove, and named activity presentation are implemented; comments and routines are missing
 - [ ] Bidirectional offline collaboration sync
 - [ ] Server push for remote changes
 - [ ] Multi-device restore/account switching
