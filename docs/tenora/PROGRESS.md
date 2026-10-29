@@ -6,7 +6,8 @@
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
 supports leaving, protected household closure, and consensual ownership transfer without
 exposing or deleting personal data. An explicitly separate household-task client now
-supports shared creation, assignment, completion, reopening, refresh, and soft removal.
+supports shared creation, assignment, completion, reopening, refresh, soft removal,
+detail editing, immutable activity, and named task comments.
 Personal sync remains disabled, and household realtime/offline sync is not enabled. Step 03 still requires a signed-device, two-adult lifecycle
 check before it is closed. Historical-data gates were waived for the initial pre-release
 rollout because current development data may be discarded.
@@ -53,6 +54,29 @@ failures. Result bundle:
 `/tmp/TenoraHouseholdTaskDetailsBuild/Logs/Test/Test-Tenora-2026.10.29_16-49-35--0500.xcresult`.
 No migration was required: this slice uses the existing table grants, active-membership
 RLS, immutable event writes, and task/event indexes from the authorization foundation.
+
+### Step 04 household task comments
+
+- Added named, timestamped comments to the household task detail screen without mixing
+  comments into the task's editable notes.
+- Added an append-only `household_task_comments` table. The server derives the author
+  from the authenticated Tenora identity, trims the body, and rejects empty comments or
+  bodies longer than 2,000 characters.
+- Limited reads and writes to active household members. The client cannot spoof an
+  author, update a comment, or delete one; comments remain in household history after an
+  author leaves while becoming inaccessible to that former member.
+- Added database authorization coverage for shared visibility, outsider denial,
+  post-departure revocation, retention, grants, and row-level security.
+- Added focused store tests for loading comments with task activity and appending the
+  server-authored normalized result.
+
+**Verification:** The simulator build succeeded and all 149 unit tests passed with zero
+failures. Result bundle:
+`/tmp/TenoraCommentsBuild/Logs/Test/Test-Tenora-2026.10.29_16-55-57--0500.xcresult`.
+The additive migration was applied to the development project. A rolled-back live
+authorization transaction passed all comment checks, including member visibility,
+outsider read/write denial, author enforcement, trimming, access revocation after
+leaving, and retained history.
 
 ### Product backlog additions
 
@@ -492,12 +516,12 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 147 unit tests green; existing 9-test UI baseline remains green
+- [x] Automated test gate: 149 unit tests green; existing 9-test UI baseline remains green
 
 ### Missing
 
 - [ ] Production verification, deletion/export, and operations for Tenora accounts
-- [~] Shared task collaboration: create, edit, assign, complete/reopen, soft-remove, and named activity presentation are implemented; comments and routines are missing
+- [~] Shared task collaboration: create, edit, assign, complete/reopen, soft-remove, named activity, and append-only comments are implemented; routines are missing
 - [ ] Bidirectional offline collaboration sync
 - [ ] Server push for remote changes
 - [ ] Multi-device restore/account switching

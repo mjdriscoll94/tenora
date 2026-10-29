@@ -46,8 +46,9 @@ immutable task history are visible and mutable only to active members, while exi
 personal tasks remain local-only and structurally separate. The first iOS household-task
 screen now supports explicitly shared creation, assignment, completion/reopen, refresh,
 soft removal, full detail editing, and a named immutable activity timeline with
-optimistic version checks. Realtime delivery, durable offline mutations, comments, and
-conflict resolution remain gated until the
+optimistic version checks. Named, timestamped task comments are implemented as a
+separate append-only shared record with active-membership authorization. Realtime
+delivery, durable offline mutations, and conflict resolution remain gated until the
 signed-device household lifecycle check is complete.
 
 ### Step 05 — Parent-managed child profiles

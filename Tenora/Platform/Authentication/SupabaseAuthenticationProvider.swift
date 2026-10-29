@@ -480,8 +480,52 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
     }
 
+    func fetchHouseholdTaskComments(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskComment] {
+        do {
+            let comments: [HouseholdTaskComment] = try await client
+                .from("household_task_comments")
+                .select(Self.householdTaskCommentColumns)
+                .eq("task_id", value: taskID)
+                .eq("household_id", value: householdID)
+                .order("created_at", ascending: true)
+                .execute()
+                .value
+            return comments
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't load this task's comments. Please try again.")
+        }
+    }
+
+    func addHouseholdTaskComment(taskID: UUID, householdID: UUID, body: String) async throws -> HouseholdTaskComment {
+        let normalizedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...2_000).contains(normalizedBody.count) else {
+            throw HouseholdTaskServiceError.invalidComment
+        }
+        do {
+            let comments: [HouseholdTaskComment] = try await client
+                .from("household_task_comments")
+                .insert(CreateHouseholdTaskCommentPayload(
+                    taskID: taskID,
+                    householdID: householdID,
+                    body: normalizedBody
+                ), returning: .representation)
+                .select(Self.householdTaskCommentColumns)
+                .execute()
+                .value
+            guard let comment = comments.first else {
+                throw HouseholdTaskServiceError.service("The comment was added, but Tenora couldn't reload it.")
+            }
+            return comment
+        } catch let error as HouseholdTaskServiceError {
+            throw error
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't add that comment. Please try again.")
+        }
+    }
+
     private static let householdTaskColumns = "id,household_id,title,notes,status,priority,due_at,scheduled_at,estimated_duration_minutes,assigned_to,created_by,updated_by,completed_by,completed_at,version,created_at,updated_at,deleted_at"
     private static let householdTaskEventColumns = "id,task_id,household_id,actor_user_id,event_type,task_version,occurred_at"
+    private static let householdTaskCommentColumns = "id,task_id,household_id,author_user_id,body,created_at"
 
     private func providerSession(_ session: Session) -> ProviderSession {
         ProviderSession(providerSubject: session.user.id.uuidString, email: session.user.email)
@@ -681,6 +725,18 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
 
     private struct HouseholdTaskIDRow: Decodable {
         let id: UUID
+    }
+
+    private struct CreateHouseholdTaskCommentPayload: Encodable {
+        let taskID: UUID
+        let householdID: UUID
+        let body: String
+
+        enum CodingKeys: String, CodingKey {
+            case body
+            case taskID = "task_id"
+            case householdID = "household_id"
+        }
     }
 
     private struct UpdateHouseholdTaskPayload: Encodable {

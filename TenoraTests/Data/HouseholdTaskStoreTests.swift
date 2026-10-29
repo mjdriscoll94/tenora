@@ -98,6 +98,30 @@ final class HouseholdTaskStoreTests: XCTestCase {
         XCTAssertEqual(service.fetchedEventTaskID, sampleTask.id)
     }
 
+    func testLoadActivityAlsoLoadsNamedComments() async {
+        let comment = sampleComment
+        let service = FakeHouseholdTaskService(tasks: [sampleTask], comments: [comment])
+        let store = HouseholdTaskStore(service: service)
+        await store.refresh(household: household)
+
+        await store.loadActivity(for: sampleTask)
+
+        XCTAssertEqual(store.comments(for: sampleTask.id), [comment])
+        XCTAssertEqual(service.fetchedCommentTaskID, sampleTask.id)
+    }
+
+    func testAddCommentTrimsAndAppendsServerAuthoredComment() async {
+        let service = FakeHouseholdTaskService(tasks: [sampleTask])
+        let store = HouseholdTaskStore(service: service)
+        await store.refresh(household: household)
+
+        let didAdd = await store.addComment("  I can pick this up.  ", to: sampleTask)
+
+        XCTAssertTrue(didAdd)
+        XCTAssertEqual(service.addedCommentBody, "I can pick this up.")
+        XCTAssertEqual(store.comments(for: sampleTask.id).first?.authorUserID, memberID)
+    }
+
     private let memberID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
     private let householdID = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
 
@@ -155,6 +179,17 @@ final class HouseholdTaskStoreTests: XCTestCase {
             occurredAt: Date(timeIntervalSince1970: 101)
         )
     }
+
+    private var sampleComment: HouseholdTaskComment {
+        HouseholdTaskComment(
+            id: UUID(uuidString: "EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE")!,
+            taskID: sampleTask.id,
+            householdID: householdID,
+            authorUserID: memberID,
+            body: "I can pick this up.",
+            createdAt: Date(timeIntervalSince1970: 102)
+        )
+    }
 }
 
 private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked Sendable {
@@ -165,10 +200,18 @@ private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked S
     var archivedTaskID: UUID?
     var events: [HouseholdTaskEvent]
     var fetchedEventTaskID: UUID?
+    var comments: [HouseholdTaskComment]
+    var fetchedCommentTaskID: UUID?
+    var addedCommentBody: String?
 
-    init(tasks: [HouseholdTask], events: [HouseholdTaskEvent] = []) {
+    init(
+        tasks: [HouseholdTask],
+        events: [HouseholdTaskEvent] = [],
+        comments: [HouseholdTaskComment] = []
+    ) {
         self.tasks = tasks
         self.events = events
+        self.comments = comments
     }
 
     func fetchHouseholdTasks(householdID: UUID) async throws -> [HouseholdTask] {
@@ -231,5 +274,24 @@ private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked S
     func fetchHouseholdTaskEvents(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskEvent] {
         fetchedEventTaskID = taskID
         return events
+    }
+
+    func fetchHouseholdTaskComments(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskComment] {
+        fetchedCommentTaskID = taskID
+        return comments
+    }
+
+    func addHouseholdTaskComment(taskID: UUID, householdID: UUID, body: String) async throws -> HouseholdTaskComment {
+        addedCommentBody = body
+        let comment = HouseholdTaskComment(
+            id: UUID(),
+            taskID: taskID,
+            householdID: householdID,
+            authorUserID: UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!,
+            body: body,
+            createdAt: Date()
+        )
+        comments.append(comment)
+        return comment
     }
 }

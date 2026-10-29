@@ -181,6 +181,7 @@ private struct HouseholdTaskDetailView: View {
     @State private var assignedTo: UUID?
     @State private var hasDueDate: Bool
     @State private var dueDate: Date
+    @State private var commentDraft = ""
 
     init(initialTask: HouseholdTask, household: HouseholdSnapshot) {
         self.initialTask = initialTask
@@ -236,6 +237,55 @@ private struct HouseholdTaskDetailView: View {
                         )
                     }
                     .disabled(store.isWorking)
+                }
+            }
+
+            Section("Comments") {
+                if comments.isEmpty {
+                    Text("No comments yet. Add context or an update for the household.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(comments) { comment in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(household.memberName(for: comment.authorUserID))
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text(comment.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(comment.body)
+                                .font(.subheadline)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
+                HStack(alignment: .bottom, spacing: 10) {
+                    TextField("Add a comment", text: $commentDraft, axis: .vertical)
+                        .lineLimit(1...4)
+                        .accessibilityIdentifier("household-task-comment")
+                    Button {
+                        guard let task = currentTask else { return }
+                        Task {
+                            if await store.addComment(commentDraft, to: task) {
+                                commentDraft = ""
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.title2)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.tenoraForest)
+                    .disabled(
+                        store.isWorking
+                        || commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        || commentDraft.count > 2_000
+                    )
+                    .accessibilityLabel("Send comment")
                 }
             }
 
@@ -307,6 +357,10 @@ private struct HouseholdTaskDetailView: View {
 
     private var activity: [HouseholdTaskEvent] {
         store.events(for: initialTask.id)
+    }
+
+    private var comments: [HouseholdTaskComment] {
+        store.comments(for: initialTask.id)
     }
 
     private var hasChanges: Bool {

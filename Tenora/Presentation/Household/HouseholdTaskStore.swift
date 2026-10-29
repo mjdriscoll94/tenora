@@ -4,6 +4,7 @@ import Foundation
 final class HouseholdTaskStore: ObservableObject {
     @Published private(set) var tasks: [HouseholdTask] = []
     @Published private(set) var eventsByTaskID: [UUID: [HouseholdTaskEvent]] = [:]
+    @Published private(set) var commentsByTaskID: [UUID: [HouseholdTaskComment]] = [:]
     @Published private(set) var isWorking = false
     @Published var message: String?
 
@@ -21,6 +22,7 @@ final class HouseholdTaskStore: ObservableObject {
         guard let householdID else {
             tasks = []
             eventsByTaskID = [:]
+            commentsByTaskID = [:]
             message = nil
             return
         }
@@ -105,10 +107,16 @@ final class HouseholdTaskStore: ObservableObject {
 
     func loadActivity(for task: HouseholdTask) async {
         await perform {
-            eventsByTaskID[task.id] = try await service.fetchHouseholdTaskEvents(
+            async let events = service.fetchHouseholdTaskEvents(
                 taskID: task.id,
                 householdID: task.householdID
             )
+            async let comments = service.fetchHouseholdTaskComments(
+                taskID: task.id,
+                householdID: task.householdID
+            )
+            eventsByTaskID[task.id] = try await events
+            commentsByTaskID[task.id] = try await comments
         }
     }
 
@@ -116,11 +124,36 @@ final class HouseholdTaskStore: ObservableObject {
         eventsByTaskID[taskID] ?? []
     }
 
+    func comments(for taskID: UUID) -> [HouseholdTaskComment] {
+        commentsByTaskID[taskID] ?? []
+    }
+
+    func addComment(_ body: String, to task: HouseholdTask) async -> Bool {
+        let normalizedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...2_000).contains(normalizedBody.count) else {
+            message = HouseholdTaskServiceError.invalidComment.localizedDescription
+            return false
+        }
+        var didAdd = false
+        await perform {
+            let comment = try await service.addHouseholdTaskComment(
+                taskID: task.id,
+                householdID: task.householdID,
+                body: normalizedBody
+            )
+            commentsByTaskID[task.id, default: []].append(comment)
+            message = nil
+            didAdd = true
+        }
+        return didAdd
+    }
+
     func archive(_ task: HouseholdTask) async {
         await performMutation {
             try await service.archiveHouseholdTask(task)
             tasks.removeAll { $0.id == task.id }
             eventsByTaskID[task.id] = nil
+            commentsByTaskID[task.id] = nil
             message = "Household task removed."
         }
     }

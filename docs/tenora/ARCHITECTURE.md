@@ -1,7 +1,7 @@
 # Tenora Family Transition — Architecture Audit and Recommendation
 
 **Audit date:** October 23, 2026
-**Scope:** Repository through the Step 04 ownership-transfer permission slice.
+**Scope:** Repository through the Step 04 household-task comments slice.
 
 ## Executive recommendation
 
@@ -325,6 +325,7 @@ Implemented identity and Step 03 foundation:
 - `household_audit_events(id, household_id, actor_user_id, event_type, subject_user_id, invitation_id, ownership_transfer_id, occurred_at)`
 - `household_tasks(id, household_id, title, notes, status, priority, due_at, scheduled_at, estimated_duration_minutes, assigned_to, created_by, updated_by, completed_by, completed_at, version, created_at, updated_at, deleted_at)`
 - `household_task_events(id, task_id, household_id, actor_user_id, event_type, task_version, occurred_at)`
+- `household_task_comments(id, task_id, household_id, author_user_id, body, created_at)`
 
 The database enforces one active household per adult for this release. Household creation
 atomically creates an owner membership. Clients receive no direct mutation privilege for
@@ -342,14 +343,19 @@ Household tasks are a distinct shared record type rather than a scope flag added
 local personal model. Active-membership RLS governs all reads and writes, immutable column
 grants prevent household reassignment, database triggers assign actors and versions, and
 task events retain the accepted change history. Hard deletion and direct history writes
-are not exposed to clients.
+are not exposed to clients. Household task comments are append-only. A guarded insert
+derives the author from the authenticated Tenora identity, while active-membership RLS
+controls both insertion and visibility. Authenticated clients receive no comment update
+or delete privilege.
 
 The first iOS client slice preserves the same boundary. `HouseholdTaskService` is exposed
 by the authenticated provider separately from `HouseholdService` and the local
 `TaskRepository`. `HouseholdTaskStore` holds only active household rows. The Household
 Tasks screen explicitly names the household scope and supports create, assignment,
 detail editing, completion/reopen, refresh, and soft removal. A task detail timeline reads
-the immutable server events and resolves actors to household member names. Mutations include the last server version;
+the immutable server events and resolves actors to household member names. The same
+detail surface shows named, timestamped comments as a distinct shared record rather than
+editing task notes. Mutations include the last server version;
 a stale write is rejected and followed by a list refresh. No personal SwiftData task is
 read, converted, or uploaded by this flow. Realtime subscriptions, durable offline writes,
 and merge/conflict UI are not yet implemented.
@@ -513,7 +519,7 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 
 - Unsigned generic iPhone build: passed, including Tenora and TenoraWidgets.
-- iOS unit tests: 147/147 passed after the household-task detail/activity slice (the Phase 2 baseline was 105/105).
+- iOS unit tests: 149/149 passed after the household-task comments slice (the Phase 2 baseline was 105/105).
 - iOS UI tests: 9/9 passed.
 - Agent Bridge TypeScript build: passed.
 - Agent Bridge tests: 6/6 passed.

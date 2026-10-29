@@ -154,6 +154,23 @@ struct HouseholdTaskEvent: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+struct HouseholdTaskComment: Identifiable, Codable, Equatable, Sendable {
+    let id: UUID
+    let taskID: UUID
+    let householdID: UUID
+    let authorUserID: UUID
+    let body: String
+    let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id, body
+        case taskID = "task_id"
+        case householdID = "household_id"
+        case authorUserID = "author_user_id"
+        case createdAt = "created_at"
+    }
+}
+
 struct HouseholdMembership: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let userID: UUID
@@ -252,6 +269,7 @@ enum HouseholdServiceError: LocalizedError, Equatable, Sendable {
 enum HouseholdTaskServiceError: LocalizedError, Equatable, Sendable {
     case notConfigured
     case invalidTitle
+    case invalidComment
     case changedElsewhere
     case service(String)
 
@@ -261,6 +279,8 @@ enum HouseholdTaskServiceError: LocalizedError, Equatable, Sendable {
             return "Household task sharing is not configured in this build."
         case .invalidTitle:
             return "Add a task title between 1 and 200 characters."
+        case .invalidComment:
+            return "Add a comment between 1 and 2,000 characters."
         case .changedElsewhere:
             return "This task changed on another device. Tenora refreshed the list so you can try again."
         case .service(let message):
