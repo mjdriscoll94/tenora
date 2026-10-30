@@ -228,6 +228,13 @@ struct NewHouseholdRoutine: Equatable, Sendable {
     let assignedTo: UUID?
 }
 
+struct HouseholdRoutineUpdate: Equatable, Sendable {
+    let title: String
+    let notes: String
+    let weekdays: [Int]
+    let assignedTo: UUID?
+}
+
 struct HouseholdRoutineCompletion: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let routineID: UUID
@@ -386,6 +393,7 @@ enum HouseholdTaskServiceError: LocalizedError, Equatable, Sendable {
 enum HouseholdRoutineServiceError: LocalizedError, Equatable, Sendable {
     case notConfigured
     case invalidTitle
+    case invalidNotes
     case invalidSchedule
     case changedElsewhere
     case service(String)
@@ -396,6 +404,8 @@ enum HouseholdRoutineServiceError: LocalizedError, Equatable, Sendable {
             return "Household routines are not configured in this build."
         case .invalidTitle:
             return "Add a routine name between 1 and 200 characters."
+        case .invalidNotes:
+            return "Keep routine notes under 4,000 characters."
         case .invalidSchedule:
             return "Choose at least one day for this routine."
         case .changedElsewhere:

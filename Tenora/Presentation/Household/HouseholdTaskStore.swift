@@ -191,6 +191,7 @@ final class HouseholdTaskStore: ObservableObject {
 final class HouseholdRoutineStore: ObservableObject {
     @Published private(set) var routines: [HouseholdRoutine] = []
     @Published private(set) var completions: [HouseholdRoutineCompletion] = []
+    @Published private(set) var completionHistoryByRoutineID: [UUID: [HouseholdRoutineCompletion]] = [:]
     @Published private(set) var referenceDate = Date()
     @Published private(set) var isWorking = false
     @Published var message: String?
@@ -207,11 +208,15 @@ final class HouseholdRoutineStore: ObservableObject {
     }
 
     func refresh(household: HouseholdSnapshot?, on date: Date = Date()) async {
+        if householdID != household?.id {
+            completionHistoryByRoutineID = [:]
+        }
         householdID = household?.id
         referenceDate = date
         guard let householdID else {
             routines = []
             completions = []
+            completionHistoryByRoutineID = [:]
             message = nil
             return
         }
@@ -268,8 +273,13 @@ final class HouseholdRoutineStore: ObservableObject {
             return false
         }
         let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...200).contains(normalizedTitle.count) else {
             message = HouseholdRoutineServiceError.invalidTitle.localizedDescription
+            return false
+        }
+        guard normalizedNotes.count <= 4_000 else {
+            message = HouseholdRoutineServiceError.invalidNotes.localizedDescription
             return false
         }
         let normalizedWeekdays = weekdays.filter { (1...7).contains($0) }.sorted()
@@ -283,7 +293,7 @@ final class HouseholdRoutineStore: ObservableObject {
             let routine = try await service.createHouseholdRoutine(NewHouseholdRoutine(
                 householdID: householdID,
                 title: normalizedTitle,
-                notes: notes,
+                notes: normalizedNotes,
                 weekdays: normalizedWeekdays,
                 assignedTo: assignedTo
             ))
@@ -294,12 +304,62 @@ final class HouseholdRoutineStore: ObservableObject {
         return didCreate
     }
 
+    func update(_ routine: HouseholdRoutine, with update: HouseholdRoutineUpdate) async -> Bool {
+        let normalizedTitle = update.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedNotes = update.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedWeekdays = Array(Set(update.weekdays.filter { (1...7).contains($0) })).sorted()
+        guard (1...200).contains(normalizedTitle.count) else {
+            message = HouseholdRoutineServiceError.invalidTitle.localizedDescription
+            return false
+        }
+        guard normalizedNotes.count <= 4_000 else {
+            message = HouseholdRoutineServiceError.invalidNotes.localizedDescription
+            return false
+        }
+        guard !normalizedWeekdays.isEmpty else {
+            message = HouseholdRoutineServiceError.invalidSchedule.localizedDescription
+            return false
+        }
+
+        var didUpdate = false
+        await performMutation {
+            let updated = try await service.updateHouseholdRoutine(
+                routine,
+                with: HouseholdRoutineUpdate(
+                    title: normalizedTitle,
+                    notes: normalizedNotes,
+                    weekdays: normalizedWeekdays,
+                    assignedTo: update.assignedTo
+                )
+            )
+            replace(updated)
+            message = "Household routine updated."
+            didUpdate = true
+        }
+        return didUpdate
+    }
+
+    func loadHistory(for routine: HouseholdRoutine) async {
+        await perform {
+            completionHistoryByRoutineID[routine.id] = try await service
+                .fetchHouseholdRoutineCompletionHistory(
+                    routineID: routine.id,
+                    householdID: routine.householdID
+                )
+        }
+    }
+
+    func history(for routineID: UUID) -> [HouseholdRoutineCompletion] {
+        completionHistoryByRoutineID[routineID, default: []]
+    }
+
     func toggleCompletion(for routine: HouseholdRoutine) async {
         let occurrenceDate = HouseholdRoutineDay.key(for: referenceDate, calendar: calendar)
         if let completion = completion(for: routine) {
             await perform {
                 try await service.reopenHouseholdRoutine(routine, occurrenceDate: occurrenceDate)
                 completions.removeAll { $0.id == completion.id }
+                completionHistoryByRoutineID[routine.id]?.removeAll { $0.id == completion.id }
                 message = "Routine reopened for today."
             }
         } else {
@@ -309,6 +369,9 @@ final class HouseholdRoutineStore: ObservableObject {
                     occurrenceDate: occurrenceDate
                 )
                 completions.append(completion)
+                if completionHistoryByRoutineID[routine.id] != nil {
+                    completionHistoryByRoutineID[routine.id, default: []].insert(completion, at: 0)
+                }
                 message = "Routine completed."
             }
         }
@@ -329,6 +392,7 @@ final class HouseholdRoutineStore: ObservableObject {
         await performMutation {
             try await service.archiveHouseholdRoutine(routine)
             routines.removeAll { $0.id == routine.id }
+            completionHistoryByRoutineID[routine.id] = nil
             message = "Routine archived."
         }
     }

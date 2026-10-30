@@ -1,7 +1,7 @@
 # Tenora Family Transition — Architecture Audit and Recommendation
 
 **Audit date:** October 23, 2026
-**Scope:** Repository through the Step 04 household-routines foundation slice.
+**Scope:** Repository through the Step 04 household-routine details and editing slice.
 
 ## Executive recommendation
 
@@ -353,7 +353,11 @@ Routine definitions carry their weekday schedule, optional household assignee, l
 status, and optimistic version. Dated completion rows are append-only check-ins whose
 actor is derived by the database; reopening deletes only that dated check-in. Active
 membership RLS applies to both tables, and former-member completion history is retained
-for the household without remaining visible to the former member.
+for the household without remaining visible to the former member. The client can update
+only the user-controlled definition columns (`title`, `notes`, `weekdays`, and
+`assigned_to`); identity, attribution, version, timestamp, and archive columns remain
+server-controlled. Routine history is fetched in deterministic 500-row pages so the
+detail screen is not silently truncated by the Data API row limit.
 
 The first iOS client slice preserves the same boundary. `HouseholdTaskService` is exposed
 by the authenticated provider separately from `HouseholdService` and the local
@@ -526,7 +530,7 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 
 - Unsigned generic iPhone build: passed, including Tenora and TenoraWidgets.
-- iOS unit tests: 154/154 passed after the household-routines foundation slice (the Phase 2 baseline was 105/105).
+- iOS unit tests: 157/157 passed after the household-routine details and editing slice (the Phase 2 baseline was 105/105).
 - iOS UI tests: 9/9 passed.
 - Agent Bridge TypeScript build: passed.
 - Agent Bridge tests: 6/6 passed.

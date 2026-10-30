@@ -561,10 +561,41 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
     }
 
+    func fetchHouseholdRoutineCompletionHistory(
+        routineID: UUID,
+        householdID: UUID
+    ) async throws -> [HouseholdRoutineCompletion] {
+        do {
+            let pageSize = 500
+            var offset = 0
+            var history: [HouseholdRoutineCompletion] = []
+            while true {
+                let page: [HouseholdRoutineCompletion] = try await client
+                    .from("household_routine_completions")
+                    .select(Self.householdRoutineCompletionColumns)
+                    .eq("routine_id", value: routineID)
+                    .eq("household_id", value: householdID)
+                    .order("occurrence_date", ascending: false)
+                    .order("completed_at", ascending: false)
+                    .order("id", ascending: false)
+                    .range(from: offset, to: offset + pageSize - 1)
+                    .execute()
+                    .value
+                history.append(contentsOf: page)
+                guard page.count == pageSize else { return history }
+                offset += pageSize
+            }
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't load this routine's history. Please try again.")
+        }
+    }
+
     func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine {
         let title = routine.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notes = routine.notes.trimmingCharacters(in: .whitespacesAndNewlines)
         let weekdays = Array(Set(routine.weekdays.filter { (1...7).contains($0) })).sorted()
         guard (1...200).contains(title.count) else { throw HouseholdRoutineServiceError.invalidTitle }
+        guard notes.count <= 4_000 else { throw HouseholdRoutineServiceError.invalidNotes }
         guard !weekdays.isEmpty else { throw HouseholdRoutineServiceError.invalidSchedule }
         do {
             let rows: [HouseholdRoutine] = try await client
@@ -572,7 +603,7 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
                 .insert(CreateHouseholdRoutinePayload(
                     householdID: routine.householdID,
                     title: title,
-                    notes: routine.notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                    notes: notes,
                     weekdays: weekdays,
                     assignedTo: routine.assignedTo
                 ), returning: .representation)
@@ -587,6 +618,40 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
             throw error
         } catch {
             throw householdRoutineError(error, fallback: "Tenora couldn't create that household routine. Please try again.")
+        }
+    }
+
+    func updateHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        with update: HouseholdRoutineUpdate
+    ) async throws -> HouseholdRoutine {
+        let title = update.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notes = update.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let weekdays = Array(Set(update.weekdays.filter { (1...7).contains($0) })).sorted()
+        guard (1...200).contains(title.count) else { throw HouseholdRoutineServiceError.invalidTitle }
+        guard notes.count <= 4_000 else { throw HouseholdRoutineServiceError.invalidNotes }
+        guard !weekdays.isEmpty else { throw HouseholdRoutineServiceError.invalidSchedule }
+        do {
+            let rows: [HouseholdRoutine] = try await client
+                .from("household_routines")
+                .update(UpdateHouseholdRoutinePayload(
+                    title: title,
+                    notes: notes,
+                    weekdays: weekdays,
+                    assignedTo: update.assignedTo
+                ))
+                .eq("id", value: routine.id)
+                .eq("household_id", value: routine.householdID)
+                .eq("version", value: routine.version)
+                .select(Self.householdRoutineColumns)
+                .execute()
+                .value
+            guard let updated = rows.first else { throw HouseholdRoutineServiceError.changedElsewhere }
+            return updated
+        } catch let error as HouseholdRoutineServiceError {
+            throw error
+        } catch {
+            throw householdRoutineError(error, fallback: "Tenora couldn't save that routine. Please try again.")
         }
     }
 
@@ -970,6 +1035,30 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
 
     private struct UpdateHouseholdRoutineStatusPayload: Encodable {
         let status: HouseholdRoutineStatus
+    }
+
+    private struct UpdateHouseholdRoutinePayload: Encodable {
+        let title: String
+        let notes: String
+        let weekdays: [Int]
+        let assignedTo: UUID?
+
+        enum CodingKeys: String, CodingKey {
+            case title, notes, weekdays
+            case assignedTo = "assigned_to"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(title, forKey: .title)
+            try container.encode(notes, forKey: .notes)
+            try container.encode(weekdays, forKey: .weekdays)
+            if let assignedTo {
+                try container.encode(assignedTo, forKey: .assignedTo)
+            } else {
+                try container.encodeNil(forKey: .assignedTo)
+            }
+        }
     }
 
     private struct ArchiveHouseholdRoutinePayload: Encodable {

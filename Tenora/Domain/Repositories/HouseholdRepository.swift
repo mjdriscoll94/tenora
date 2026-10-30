@@ -86,7 +86,15 @@ protocol HouseholdRoutineService: Sendable {
         from occurrenceDate: String,
         through endOccurrenceDate: String
     ) async throws -> [HouseholdRoutineCompletion]
+    func fetchHouseholdRoutineCompletionHistory(
+        routineID: UUID,
+        householdID: UUID
+    ) async throws -> [HouseholdRoutineCompletion]
     func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine
+    func updateHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        with update: HouseholdRoutineUpdate
+    ) async throws -> HouseholdRoutine
     func setHouseholdRoutineStatus(
         _ routine: HouseholdRoutine,
         status: HouseholdRoutineStatus
@@ -108,7 +116,17 @@ struct UnconfiguredHouseholdRoutineService: HouseholdRoutineService {
         from occurrenceDate: String,
         through endOccurrenceDate: String
     ) async throws -> [HouseholdRoutineCompletion] { [] }
+    func fetchHouseholdRoutineCompletionHistory(
+        routineID: UUID,
+        householdID: UUID
+    ) async throws -> [HouseholdRoutineCompletion] { [] }
     func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine {
+        throw HouseholdRoutineServiceError.notConfigured
+    }
+    func updateHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        with update: HouseholdRoutineUpdate
+    ) async throws -> HouseholdRoutine {
         throw HouseholdRoutineServiceError.notConfigured
     }
     func setHouseholdRoutineStatus(

@@ -329,8 +329,10 @@ completion actors; normalizes schedules; validates assignees; prevents duplicate
 check-ins; retains household history when a member leaves; and blocks hard deletion of
 routine definitions from the client.
 
-**Client boundary:** Household routines are created only from the named household screen,
-which explicitly states that personal habits remain private. Completion and reopening are
-recorded against a local calendar date. Routine definition mutations use a server version
-for optimistic conflict detection; realtime delivery and durable offline reconciliation
+**Client boundary:** Household routines are created and edited only from the named
+household screen, which explicitly states that personal habits remain private. The edit
+payload is restricted to title, notes, weekdays, and assignee. Completion and reopening
+are recorded against a local calendar date, and the detail screen pages through the full
+named completion history. Routine definition mutations use a server version for
+optimistic conflict detection; realtime delivery and durable offline reconciliation
 remain later work.

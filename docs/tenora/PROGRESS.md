@@ -9,8 +9,8 @@ exposing or deleting personal data. An explicitly separate household-task client
 supports shared creation, assignment, completion, reopening, refresh, soft removal,
 detail editing, immutable activity, and named task comments. A separate household-routine
 client now supports weekday schedules, assignment, dated completion and reopening,
-pause/resume, soft archive, and recent named completion history without exposing personal
-habits.
+pause/resume, soft archive, editable details, and complete paginated named completion
+history without exposing personal habits.
 Personal sync remains disabled, and household realtime/offline sync is not enabled. Step 03 still requires a signed-device, two-adult lifecycle
 check before it is closed. Historical-data gates were waived for the initial pre-release
 rollout because current development data may be discarded.
@@ -103,6 +103,28 @@ Migration `20261029220413_household_routines_foundation` is applied to the devel
 project. The live rolled-back pgTAP transaction completed all 26 checks successfully.
 Post-migration advisors found no new security warnings or missing-index findings from
 this slice.
+
+### Step 04 household routine details and editing
+
+- Made every household routine row open a detail screen where active members can edit the
+  title, notes, weekday schedule, and assignee.
+- Added complete, deterministic pagination for a routine's dated completion history,
+  including the completing member and both the occurrence date and check-off time.
+- Kept pause/resume and today's completion/reopen controls available from the detail
+  screen while continuing to label personal habits as private and separate.
+- Extended optimistic version handling so a stale edit is rejected, the latest server
+  routine is refreshed, and another adult's changes are not silently overwritten.
+- Added only field-level update grants for `title`, `notes`, `weekdays`, and `assigned_to`.
+  Household identity, creator, updater, version, timestamps, and archive state remain
+  inaccessible through the detail-edit payload and are enforced by the existing trigger.
+
+**Verification:** The simulator build succeeded and all 157 iOS unit tests passed with
+zero failures. Result bundle:
+`/tmp/TenoraCommentsBuild/Logs/Test/Test-Tenora-2026.10.29_17-23-00--0500.xcresult`.
+Migration `20261029221900_household_routine_editing` is applied to the development
+project. The live rolled-back pgTAP transaction completed all 20 editing authorization
+checks successfully. The post-migration advisor results are unchanged: no new security
+or performance findings were introduced.
 
 ### Product backlog additions
 
@@ -542,15 +564,16 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 154 unit tests green; existing 9-test UI baseline remains green
+- [x] Automated test gate: 157 unit tests green; existing 9-test UI baseline remains green
 
 ### Missing
 
 - [ ] Production verification, deletion/export, and operations for Tenora accounts
 - [~] Shared collaboration: tasks support create, edit, assign, complete/reopen,
   soft-remove, named activity, and append-only comments; routines support weekday
-  scheduling, assignment, dated completion/reopen, pause/resume, archive, and recent
-  history. Realtime/offline reconciliation and full conflict UX remain.
+  scheduling, assignment, detail editing, dated completion/reopen, pause/resume, archive,
+  and complete paginated history. Realtime/offline reconciliation and full conflict UX
+  remain.
 - [ ] Bidirectional offline collaboration sync
 - [ ] Server push for remote changes
 - [ ] Multi-device restore/account switching

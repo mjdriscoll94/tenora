@@ -355,16 +355,79 @@ final class HouseholdRoutineStoreTests: XCTestCase {
         XCTAssertEqual(store.routines.first?.version, dueRoutine.version + 1)
     }
 
-    func testSignedOutRefreshClearsRoutineData() async {
+    func testUpdateNormalizesFieldsAndReplacesServerVersion() async {
+        let service = FakeHouseholdRoutineService(routines: [dueRoutine])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+        await store.refresh(household: household, on: referenceDate)
+
+        let didUpdate = await store.update(
+            dueRoutine,
+            with: HouseholdRoutineUpdate(
+                title: "  Unload dishwasher  ",
+                notes: "  Before breakfast  ",
+                weekdays: [5, 2, 5],
+                assignedTo: memberID
+            )
+        )
+
+        XCTAssertTrue(didUpdate)
+        XCTAssertEqual(service.updatedRoutine?.title, "Unload dishwasher")
+        XCTAssertEqual(service.updatedRoutine?.notes, "Before breakfast")
+        XCTAssertEqual(service.updatedRoutine?.weekdays, [2, 5])
+        XCTAssertEqual(store.routines.first?.version, dueRoutine.version + 1)
+    }
+
+    func testLoadHistoryStoresAllReturnedCompletionsForRoutine() async {
         let completion = sampleCompletion
         let service = FakeHouseholdRoutineService(routines: [dueRoutine], completions: [completion])
         let store = HouseholdRoutineStore(service: service, calendar: calendar)
         await store.refresh(household: household, on: referenceDate)
 
+        await store.loadHistory(for: dueRoutine)
+
+        XCTAssertEqual(store.history(for: dueRoutine.id), [completion])
+        XCTAssertEqual(service.historyRoutineID, dueRoutine.id)
+        XCTAssertEqual(service.historyHouseholdID, householdID)
+    }
+
+    func testStaleUpdateRefreshesTheServerRoutine() async {
+        let service = FakeHouseholdRoutineService(routines: [dueRoutine])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+        await store.refresh(household: household, on: referenceDate)
+
+        var serverRoutine = dueRoutine
+        serverRoutine.title = "Changed elsewhere"
+        serverRoutine.version = 2
+        service.routines = [serverRoutine]
+        service.updateError = HouseholdRoutineServiceError.changedElsewhere
+
+        let didUpdate = await store.update(
+            dueRoutine,
+            with: HouseholdRoutineUpdate(
+                title: "My stale change",
+                notes: "",
+                weekdays: [5],
+                assignedTo: nil
+            )
+        )
+
+        XCTAssertFalse(didUpdate)
+        XCTAssertEqual(store.routines.first?.title, "Changed elsewhere")
+        XCTAssertEqual(store.routines.first?.version, 2)
+    }
+
+    func testSignedOutRefreshClearsRoutineData() async {
+        let completion = sampleCompletion
+        let service = FakeHouseholdRoutineService(routines: [dueRoutine], completions: [completion])
+        let store = HouseholdRoutineStore(service: service, calendar: calendar)
+        await store.refresh(household: household, on: referenceDate)
+        await store.loadHistory(for: dueRoutine)
+
         await store.refresh(household: nil, on: referenceDate)
 
         XCTAssertTrue(store.routines.isEmpty)
         XCTAssertTrue(store.completions.isEmpty)
+        XCTAssertTrue(store.completionHistoryByRoutineID.isEmpty)
     }
 
     private let memberID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
@@ -454,8 +517,12 @@ private final class FakeHouseholdRoutineService: HouseholdRoutineService, @unche
     var completions: [HouseholdRoutineCompletion]
     var fetchedHouseholdID: UUID?
     var createdRoutine: NewHouseholdRoutine?
+    var updatedRoutine: HouseholdRoutineUpdate?
+    var updateError: HouseholdRoutineServiceError?
     var completedOccurrenceDate: String?
     var reopenedOccurrenceDate: String?
+    var historyRoutineID: UUID?
+    var historyHouseholdID: UUID?
 
     init(
         routines: [HouseholdRoutine],
@@ -478,6 +545,15 @@ private final class FakeHouseholdRoutineService: HouseholdRoutineService, @unche
         completions
     }
 
+    func fetchHouseholdRoutineCompletionHistory(
+        routineID: UUID,
+        householdID: UUID
+    ) async throws -> [HouseholdRoutineCompletion] {
+        historyRoutineID = routineID
+        historyHouseholdID = householdID
+        return completions.filter { $0.routineID == routineID && $0.householdID == householdID }
+    }
+
     func createHouseholdRoutine(_ routine: NewHouseholdRoutine) async throws -> HouseholdRoutine {
         createdRoutine = routine
         let created = HouseholdRoutine(
@@ -497,6 +573,22 @@ private final class FakeHouseholdRoutineService: HouseholdRoutineService, @unche
         )
         routines.insert(created, at: 0)
         return created
+    }
+
+    func updateHouseholdRoutine(
+        _ routine: HouseholdRoutine,
+        with update: HouseholdRoutineUpdate
+    ) async throws -> HouseholdRoutine {
+        if let updateError { throw updateError }
+        updatedRoutine = update
+        var updated = routine
+        updated.title = update.title
+        updated.notes = update.notes
+        updated.weekdays = update.weekdays
+        updated.assignedTo = update.assignedTo
+        updated.version += 1
+        if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = updated }
+        return updated
     }
 
     func setHouseholdRoutineStatus(

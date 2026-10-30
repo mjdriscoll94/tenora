@@ -47,8 +47,9 @@ existing personal tasks and habits remain local-only and structurally separate. 
 household screens support explicitly shared task creation, assignment,
 completion/reopen, refresh, soft removal, full detail editing, named immutable activity,
 and append-only comments. Household routines support weekday schedules, assignment,
-dated completion/reopen, pause/resume, soft archive, and recent named completion
-history. Optimistic version checks protect task and routine definition changes. Realtime
+dated completion/reopen, pause/resume, soft archive, full detail editing, and complete
+paginated named completion history. Optimistic version checks protect task and routine
+definition changes. Realtime
 delivery, durable offline mutations, and full conflict resolution remain gated until the
 signed-device household lifecycle check is complete.
 
@@ -283,7 +284,7 @@ no personal-to-household upload path is enabled.
 2. Shared task/list/routine creation. *(Tasks and weekday-based routines implemented;
    shared lists remain future work.)*
 3. Assignee, creator, completion actor, and activity history. *(Implemented for tasks;
-   routines include assignee, creator, dated completion actor, and recent history.)*
+   routines include assignee, creator, dated completion actor, and complete history.)*
 4. Remote change reconciliation and APNs notifications.
 5. Per-member attention state for shared tasks so one adult's “keep in front” or focus does not affect another.
 6. Intentional personal-to-household move/copy flow.
