@@ -214,7 +214,8 @@ privacy-disclosure updates remain mandatory public-cloud release gates.
 contract, explicit starting-copy decision, disabled iOS transport contract, atomic local
 acknowledgement application, durable inbound cursor, fake-driven coordinator, canonical
 first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
-first-upload session are complete:
+first-upload session are complete. Choosing an existing cloud copy now also has a
+separately confirmed, backup-gated, crash-recoverable local replacement foundation:
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
 are explicit, and independent read/write kill switches remain off. Supabase has
@@ -240,8 +241,9 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
    coordinator are implemented. Canonical first-copy staging and real inbound content
    application now cover all five record families and tombstones. Durable multi-batch
    first upload is implemented with an exact snapshot boundary. Explicit local replacement
-   for “use cloud” and safe compaction of repeated post-sync offline edits against
-   acknowledged server versions remain before any gate can open.
+   for “use cloud” is implemented behind the disabled read gate. Safe compaction of
+   repeated post-sync offline edits against acknowledged server versions remains before
+   any gate can open.
 7. [x] Implement account-linking decisions when a signed-in cloud account and device both contain data. Tenora blocks automatic combination and requires an evidence-bound starting-copy choice.
 8. Keep notes/calendar upload behind separate explicit controls.
 

@@ -503,3 +503,29 @@ recomputation, but it cannot regress or switch accounts, profiles, evidence, or 
 transport tests. Production construction and scheduling remain absent, and setup/read/write
 gates remain false. This decision does not authorize the separate use-cloud replacement or
 ongoing post-bootstrap edit upload.
+
+## D-034 — Replace a starting copy only after independent backup and cloud validation
+
+**Decision:** “Use existing cloud copy” has its own explicit, short-lived confirmation
+after the evidence-bound starting-copy choice. Confirmation reopens and verifies the exact
+profile-scoped safety backup. Execution then rechecks the selected cloud inventory,
+downloads every page from revision zero, reconstructs one current record per identity,
+and verifies record counts, tombstones, per-entity counts, high-water revision, and the
+same SHA-256 fingerprint produced by the server.
+
+**Local transaction:** The validated records are decoded first in an isolated in-memory
+SwiftData store. One live transaction replaces only the five personal sync record
+families, their metadata, and their supported sync journal entries. It preserves settings,
+transition plans, and transition-plan journal entries. Cursor advancement occurs only
+after that transaction commits.
+
+**Interruption rule:** A content-free session advances monotonically through confirmed,
+applying, local-applied, and complete phases. The applying phase is durable before local
+mutation. After restart, Tenora may complete an already-applied transaction or repeat an
+untouched transaction; changed local evidence or changed cloud evidence stops instead of
+merging. The verified backup remains available for recovery.
+
+**Rollout:** Production does not construct this service, and the setup/read/write gates
+remain false. This decision authorizes no current user-data network call. Ongoing edit
+compaction, convergence, account-switch, restore-invalidation, and beta recovery testing
+remain required before a gate may open.

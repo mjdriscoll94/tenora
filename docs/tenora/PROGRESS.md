@@ -1,6 +1,6 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** November 13, 2026
+**Last updated:** November 16, 2026
 **Current product step:** Phase 4 — Private personal-sync pilot, with all client sync gates disabled
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
@@ -551,6 +551,32 @@ iPhone 17 Pro Max / iOS 26.5. The complete unit target passed all 188 tests with
 failures or skips. The unsigned iOS device build also passed. Full-unit result bundle:
 `/tmp/TenoraBootstrapDevice/Logs/Test/Test-Tenora-2026.11.16_16-28-14--0600.xcresult`.
 
+### Phase 4 backup-gated existing-cloud replacement
+
+- Added a separate explicit confirmation boundary for choosing an existing cloud copy.
+  Confirmation is profile/account/evidence-bound, expires after 15 minutes, and verifies
+  the exact saved safety-backup bytes before replacement may begin.
+- The client rechecks the selected server inventory, downloads the complete cloud change
+  history, collapses repeated history into current records, and independently reproduces
+  the server's counts, tombstones, per-entity counts, high-water revision, and fingerprint.
+- Every cloud payload is decoded and applied in an isolated in-memory SwiftData store
+  before live content is touched. One live transaction replaces only the five personal
+  sync families, metadata, and supported sync mutations. Preferences and transition-plan
+  work remain untouched, and the verified local backup remains available.
+- Added content-free confirmed/applying/local-applied/complete recovery phases. The
+  applying checkpoint is durable before the transaction, so restart can safely recognize
+  an already committed replacement. Changed local or cloud evidence stops for a fresh
+  decision rather than merging.
+- Cursor state is saved only after the live transaction. Production still does not
+  construct this flow, and all setup/read/write gates remain hard-disabled.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passes all 34 tests on
+iPhone 17 Pro Max / iOS 26.5, including confirmation, tampered-backup, changed-cloud,
+transition-journal preservation, and interrupted-checkpoint recovery cases. The complete
+unit target passes all 192 tests with zero failures or skips. The unsigned iOS device
+build also passes. Full-unit result bundle:
+`/tmp/TenoraCloudReplacementFullTests/Logs/Test/Test-Tenora-2026.11.16_16-47-31--0600.xcresult`.
+
 ### Phase 3 optional-account foundation
 
 - Added a normal-app adult account state machine independent from the disabled Agent Bridge.
@@ -777,10 +803,9 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 
 ## Next decision point
 
-Continue Phase 4 without enabling setup or network sync: add a separately confirmed flow
-that can explicitly replace the local copy only after a verified backup when the user
-chooses the existing cloud copy. Add per-record compaction/version handling for edits made
-after a record is synchronized, so repeated offline edits cannot create a self-conflicting batch.
+Continue Phase 4 without enabling setup or network sync: add per-record
+compaction/version handling for edits made after a record is synchronized, so repeated
+offline edits cannot create a self-conflicting batch.
 Then test restart during upload/download, duplicate pages and acknowledgements, account
 switching, restore invalidation, deletion/edit conflicts, and two-device convergence. Do
 not open any sync gate until those pass. Provision

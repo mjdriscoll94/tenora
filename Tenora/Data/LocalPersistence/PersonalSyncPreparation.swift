@@ -576,6 +576,35 @@ enum PersonalSyncPreparationService {
         }
     }
 
+    /// Reopens and verifies the exact safety backup named by a reconciliation report.
+    /// A cloud replacement must pass this check before it may mutate local content.
+    static func verifySafetyBackup(
+        _ report: PersonalSyncReconciliationReport,
+        profileID: LocalProfileID,
+        directory: URL? = nil
+    ) throws {
+        guard report.format == PersonalSyncReconciliationReport.format,
+              report.version == PersonalSyncReconciliationReport.currentVersion,
+              report.isReady,
+              report.backupFilename == backupFilename else {
+            throw PersonalSyncPreparationError.unsupportedReport
+        }
+        let url = try resolvedDirectory(profileID: profileID, override: directory)
+            .appending(path: backupFilename)
+        guard let backup = try? Data(contentsOf: url) else {
+            throw PersonalSyncPreparationError.backupVerificationFailed
+        }
+        guard backup.count == report.backupByteCount,
+              digest(data: backup) == report.backupDigest else {
+            throw PersonalSyncPreparationError.backupVerificationFailed
+        }
+        do {
+            _ = try TenoraDataArchive.decode(backup)
+        } catch {
+            throw PersonalSyncPreparationError.backupVerificationFailed
+        }
+    }
+
     /// Confirms that the record content still matches the safety backup used to create
     /// the report. Journal state may legitimately change when a canonical first copy is
     /// staged, but changed user content requires a fresh backup and decision.
@@ -795,6 +824,200 @@ enum PersonalSyncPreparationService {
         decoder.dateDecodingStrategy = .millisecondsSince1970
         return decoder
     }
+}
+
+// MARK: - Backup-gated cloud replacement foundation
+
+enum PersonalSyncCloudReplacementPhase: String, Codable, Equatable, Sendable {
+    case confirmed
+    case applying
+    case localApplied
+    case complete
+}
+
+/// A content-free recovery checkpoint for the destructive "use cloud copy" path.
+/// The safety backup and the selected server inventory are immutable session identity.
+struct PersonalSyncCloudReplacementSession: Codable, Equatable, Sendable {
+    static let schemaVersion = 1
+
+    let schemaVersion: Int
+    let sessionID: UUID
+    let confirmationID: UUID
+    let profileID: LocalProfileID
+    let accountUserID: UUID
+    let preparationID: UUID
+    let backupDigest: String
+    let serverInventory: PersonalSyncServerInventory
+    let phase: PersonalSyncCloudReplacementPhase
+    let confirmedAt: Date
+    let expiresAt: Date
+    let updatedAt: Date
+
+    func isBound(to selection: PersonalSyncBootstrapSelection) -> Bool {
+        selection.choice == .useExistingCloud
+            && selection.profileID == profileID
+            && selection.accountUserID == accountUserID
+            && selection.preparationID == preparationID
+            && selection.localBackupDigest == backupDigest
+            && selection.serverFingerprint == serverInventory.fingerprint
+            && selection.serverHighWaterRevision == serverInventory.highWaterRevision
+    }
+
+    func updating(
+        phase: PersonalSyncCloudReplacementPhase,
+        at date: Date
+    ) -> PersonalSyncCloudReplacementSession {
+        PersonalSyncCloudReplacementSession(
+            schemaVersion: schemaVersion,
+            sessionID: sessionID,
+            confirmationID: confirmationID,
+            profileID: profileID,
+            accountUserID: accountUserID,
+            preparationID: preparationID,
+            backupDigest: backupDigest,
+            serverInventory: serverInventory,
+            phase: phase,
+            confirmedAt: confirmedAt,
+            expiresAt: expiresAt,
+            updatedAt: date
+        )
+    }
+}
+
+@MainActor
+protocol PersonalSyncCloudReplacementSessionRepository: AnyObject {
+    func load(accountUserID: UUID) throws -> PersonalSyncCloudReplacementSession?
+    func save(_ session: PersonalSyncCloudReplacementSession) throws
+    func clear()
+}
+
+enum PersonalSyncCloudReplacementSessionRepositoryError: Error, Equatable {
+    case corruptState
+    case unsupportedSchema
+    case profileMismatch
+    case accountMismatch
+    case invalidSession
+    case sessionIdentityChanged
+    case progressRegressed
+    case invalidPhaseTransition
+}
+
+@MainActor
+final class UserDefaultsPersonalSyncCloudReplacementSessionRepository:
+    PersonalSyncCloudReplacementSessionRepository {
+    private let profileID: LocalProfileID
+    private let defaults: UserDefaults
+
+    init(profileID: LocalProfileID, defaults: UserDefaults = .standard) {
+        self.profileID = profileID
+        self.defaults = defaults
+    }
+
+    func load(accountUserID: UUID) throws -> PersonalSyncCloudReplacementSession? {
+        guard let data = defaults.data(forKey: storageKey) else { return nil }
+        guard let session = try? decoder.decode(PersonalSyncCloudReplacementSession.self, from: data) else {
+            throw PersonalSyncCloudReplacementSessionRepositoryError.corruptState
+        }
+        try validate(session)
+        guard session.accountUserID == accountUserID else {
+            throw PersonalSyncCloudReplacementSessionRepositoryError.accountMismatch
+        }
+        return session
+    }
+
+    func save(_ session: PersonalSyncCloudReplacementSession) throws {
+        try validate(session)
+        if let current = try load(accountUserID: session.accountUserID) {
+            guard current.sessionID == session.sessionID,
+                  current.confirmationID == session.confirmationID,
+                  current.accountUserID == session.accountUserID,
+                  current.preparationID == session.preparationID,
+                  current.backupDigest == session.backupDigest,
+                  current.serverInventory == session.serverInventory,
+                  current.confirmedAt == session.confirmedAt,
+                  current.expiresAt == session.expiresAt else {
+                throw PersonalSyncCloudReplacementSessionRepositoryError.sessionIdentityChanged
+            }
+            guard session.updatedAt >= current.updatedAt else {
+                throw PersonalSyncCloudReplacementSessionRepositoryError.progressRegressed
+            }
+            guard Self.allows(from: current.phase, to: session.phase) else {
+                throw PersonalSyncCloudReplacementSessionRepositoryError.invalidPhaseTransition
+            }
+        }
+        defaults.set(try encoder.encode(session), forKey: storageKey)
+    }
+
+    func clear() {
+        defaults.removeObject(forKey: storageKey)
+    }
+
+    private func validate(_ session: PersonalSyncCloudReplacementSession) throws {
+        guard session.schemaVersion == PersonalSyncCloudReplacementSession.schemaVersion else {
+            throw PersonalSyncCloudReplacementSessionRepositoryError.unsupportedSchema
+        }
+        guard session.profileID == profileID else {
+            throw PersonalSyncCloudReplacementSessionRepositoryError.profileMismatch
+        }
+        let inventory = session.serverInventory
+        guard !session.backupDigest.isEmpty,
+              inventory.schemaVersion == 1,
+              inventory.recordCount > 0,
+              inventory.tombstoneCount >= 0,
+              inventory.tombstoneCount <= inventory.recordCount,
+              inventory.highWaterRevision > 0,
+              !inventory.fingerprint.isEmpty,
+              session.expiresAt > session.confirmedAt,
+              session.updatedAt >= session.confirmedAt else {
+            throw PersonalSyncCloudReplacementSessionRepositoryError.invalidSession
+        }
+    }
+
+    private static func allows(
+        from current: PersonalSyncCloudReplacementPhase,
+        to next: PersonalSyncCloudReplacementPhase
+    ) -> Bool {
+        switch current {
+        case .confirmed: [.confirmed, .applying].contains(next)
+        case .applying: [.applying, .localApplied].contains(next)
+        case .localApplied: [.localApplied, .complete].contains(next)
+        case .complete: next == .complete
+        }
+    }
+
+    private var storageKey: String {
+        "profile.\(profileID.storageComponent).personal-sync-cloud-replacement.v1"
+    }
+
+    private var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        return encoder
+    }
+
+    private var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return decoder
+    }
+}
+
+enum PersonalSyncCloudReplacementError: Error, Equatable {
+    case executionDisabled
+    case invalidSelection
+    case confirmationMissing
+    case confirmationExpired
+    case cloudChanged
+    case localEvidenceChanged
+    case invalidCloudSnapshot
+    case excessivePages
+}
+
+struct PersonalSyncCloudReplacementResult: Equatable, Sendable {
+    let recordCount: Int
+    let tombstoneCount: Int
+    let cursorRevision: Int64
+    let wasAlreadyApplied: Bool
 }
 
 // MARK: - Disabled reconciliation foundation
@@ -1484,6 +1707,288 @@ final class SwiftDataPersonalSyncInboundChangeApplier: PersonalSyncInboundChange
     }
 }
 
+struct PersonalSyncCloudSnapshot: Equatable, Sendable {
+    let tasks: [TenoraTask]
+    let habits: [Habit]
+    let completions: [HabitCompletion]
+    let progress: [PlayerProgressBackup]
+    let unlocks: [GameUnlockBackup]
+    let metadata: [PersonalSyncMetadata]
+}
+
+enum PersonalSyncCloudSnapshotValidator {
+    static func validate(
+        _ changes: [PersonalSyncServerChange],
+        against inventory: PersonalSyncServerInventory
+    ) throws -> [PersonalSyncServerChange] {
+        guard inventory.schemaVersion == 1,
+              inventory.recordCount > 0,
+              inventory.tombstoneCount >= 0,
+              inventory.tombstoneCount <= inventory.recordCount,
+              inventory.highWaterRevision > 0,
+              !inventory.fingerprint.isEmpty else {
+            throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+        }
+
+        var current: [String: PersonalSyncServerChange] = [:]
+        for change in changes {
+            guard change.revision > 0,
+                  change.revision <= inventory.highWaterRevision,
+                  change.serverVersion > 0,
+                  !change.recordID.isEmpty,
+                  !change.contentHash.isEmpty else {
+                throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+            }
+            let key = StoredSyncMetadata.key(entity: change.entity, recordID: change.recordID)
+            if let prior = current[key], !sameCurrentRecord(prior, change) {
+                throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+            }
+            current[key] = change
+        }
+
+        let records = current.values.sorted(by: recordSort)
+        guard records.count == inventory.recordCount,
+              records.filter({ $0.deletedAt != nil }).count == inventory.tombstoneCount,
+              records.map(\.revision).max() == inventory.highWaterRevision,
+              fingerprint(records) == inventory.fingerprint else {
+            throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+        }
+
+        for entity in SyncEntity.allCases {
+            let values = records.filter { $0.entity == entity }
+            guard inventory.entities[entity.rawValue] == PersonalSyncServerEntityInventory(
+                recordCount: values.count,
+                tombstoneCount: values.filter { $0.deletedAt != nil }.count
+            ) else {
+                throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+            }
+        }
+        return records
+    }
+
+    static func inventory(
+        for changes: [PersonalSyncServerChange],
+        highWaterRevision: Int64
+    ) throws -> PersonalSyncServerInventory {
+        var current: [String: PersonalSyncServerChange] = [:]
+        for change in changes {
+            let key = StoredSyncMetadata.key(entity: change.entity, recordID: change.recordID)
+            if let prior = current[key], !sameCurrentRecord(prior, change) {
+                throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+            }
+            current[key] = change
+        }
+        let records = current.values.sorted(by: recordSort)
+        let entities = Dictionary(uniqueKeysWithValues: SyncEntity.allCases.map { entity in
+            let values = records.filter { $0.entity == entity }
+            return (entity.rawValue, PersonalSyncServerEntityInventory(
+                recordCount: values.count,
+                tombstoneCount: values.filter { $0.deletedAt != nil }.count
+            ))
+        })
+        return PersonalSyncServerInventory(
+            schemaVersion: 1,
+            recordCount: records.count,
+            tombstoneCount: records.filter { $0.deletedAt != nil }.count,
+            highWaterRevision: highWaterRevision,
+            fingerprint: fingerprint(records),
+            entities: entities
+        )
+    }
+
+    private static func sameCurrentRecord(
+        _ lhs: PersonalSyncServerChange,
+        _ rhs: PersonalSyncServerChange
+    ) -> Bool {
+        lhs.entity == rhs.entity
+            && lhs.recordID == rhs.recordID
+            && lhs.operation == rhs.operation
+            && lhs.serverVersion == rhs.serverVersion
+            && lhs.contentHash == rhs.contentHash
+            && lhs.payload == rhs.payload
+            && lhs.deletedAt == rhs.deletedAt
+            && lhs.changedAt == rhs.changedAt
+    }
+
+    private static func recordSort(
+        _ lhs: PersonalSyncServerChange,
+        _ rhs: PersonalSyncServerChange
+    ) -> Bool {
+        if lhs.entity.rawValue != rhs.entity.rawValue {
+            return lhs.entity.rawValue < rhs.entity.rawValue
+        }
+        return lhs.recordID < rhs.recordID
+    }
+
+    private static func fingerprint(_ records: [PersonalSyncServerChange]) -> String {
+        let value = records.map {
+            [
+                $0.entity.rawValue,
+                $0.recordID,
+                String($0.serverVersion),
+                $0.contentHash,
+                $0.deletedAt == nil ? "false" : "true"
+            ].joined(separator: "\u{1f}")
+        }.joined(separator: "\u{1e}")
+        return SHA256.hash(data: Data(value.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+}
+
+/// Validates the complete cloud copy in an isolated in-memory store before the live
+/// profile is touched, then replaces only the five personal sync entity families.
+@MainActor
+final class PersonalSyncCloudReplacementApplier {
+    private let modelContext: ModelContext
+
+    init(modelContext: ModelContext) {
+        self.modelContext = modelContext
+    }
+
+    func stage(
+        _ changes: [PersonalSyncServerChange],
+        profileID: LocalProfileID,
+        accountUserID: UUID
+    ) throws -> PersonalSyncCloudSnapshot {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = ModelContext(container)
+        try SwiftDataPersonalSyncInboundChangeApplier(modelContext: context).apply(
+            changes,
+            profileID: profileID,
+            accountUserID: accountUserID
+        )
+        return try snapshot(context: context)
+    }
+
+    func currentMatches(
+        _ expected: PersonalSyncCloudSnapshot,
+        profileID: LocalProfileID
+    ) throws -> Bool {
+        guard try supportedMutations(profileID: profileID).isEmpty else { return false }
+        return try snapshot(context: modelContext) == expected
+    }
+
+    func looksApplied(
+        recordCount: Int,
+        tombstoneCount: Int,
+        profileID: LocalProfileID,
+        accountUserID: UUID
+    ) throws -> Bool {
+        guard try supportedMutations(profileID: profileID).isEmpty else { return false }
+        let stored = try modelContext.fetch(FetchDescriptor<StoredSyncMetadata>())
+        let metadata = stored.compactMap(\.domainModel)
+        guard metadata.count == stored.count,
+              metadata.count == recordCount,
+              metadata.filter({ $0.deletedAt != nil }).count == tombstoneCount,
+              metadata.allSatisfy({
+                  $0.localOwnerProfileID == profileID
+                      && $0.ownerUserID == accountUserID
+                      && $0.scope == .personal
+                      && $0.householdID == nil
+                      && ($0.serverVersion ?? 0) > 0
+                      && $0.state == .synchronized
+              }) else { return false }
+        return try contentKeys(context: modelContext) == Set(metadata.filter { $0.deletedAt == nil }.map {
+            StoredSyncMetadata.key(entity: $0.entity, recordID: $0.recordID)
+        })
+    }
+
+    func replace(
+        with snapshot: PersonalSyncCloudSnapshot,
+        profileID: LocalProfileID
+    ) throws {
+        let existingMetadata = try modelContext.fetch(FetchDescriptor<StoredSyncMetadata>())
+        guard existingMetadata.allSatisfy({ $0.localOwnerProfileID == profileID.rawValue }) else {
+            throw PersonalSyncCloudReplacementError.localEvidenceChanged
+        }
+        let mutations = try supportedMutations(profileID: profileID)
+
+        do {
+            try modelContext.transaction {
+                try modelContext.fetch(FetchDescriptor<StoredTask>()).forEach(modelContext.delete)
+                try modelContext.fetch(FetchDescriptor<StoredHabit>()).forEach(modelContext.delete)
+                try modelContext.fetch(FetchDescriptor<StoredHabitCompletion>()).forEach(modelContext.delete)
+                try modelContext.fetch(FetchDescriptor<StoredPlayerProgress>()).forEach(modelContext.delete)
+                try modelContext.fetch(FetchDescriptor<StoredGameUnlock>()).forEach(modelContext.delete)
+                existingMetadata.forEach(modelContext.delete)
+                mutations.forEach(modelContext.delete)
+
+                snapshot.tasks.forEach { modelContext.insert(StoredTask(task: $0)) }
+                snapshot.habits.forEach { modelContext.insert(StoredHabit(habit: $0)) }
+                snapshot.completions.forEach { modelContext.insert(StoredHabitCompletion(completion: $0)) }
+                snapshot.progress.forEach { modelContext.insert($0.model) }
+                snapshot.unlocks.forEach { modelContext.insert($0.model) }
+                for value in snapshot.metadata {
+                    let stored = StoredSyncMetadata(
+                        entity: value.entity,
+                        recordID: value.recordID,
+                        localOwnerProfileID: value.localOwnerProfileID,
+                        updatedAt: value.updatedAt
+                    )
+                    stored.scopeValue = value.scope.rawValue
+                    stored.ownerUserID = value.ownerUserID
+                    stored.householdID = value.householdID
+                    stored.serverVersion = value.serverVersion
+                    stored.deletedAt = value.deletedAt
+                    stored.stateValue = value.state.rawValue
+                    stored.lastAcknowledgedAt = value.lastAcknowledgedAt
+                    modelContext.insert(stored)
+                }
+                try modelContext.save()
+            }
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    private func snapshot(context: ModelContext) throws -> PersonalSyncCloudSnapshot {
+        let storedMetadata = try context.fetch(FetchDescriptor<StoredSyncMetadata>())
+        let metadata = storedMetadata.compactMap(\.domainModel)
+        guard metadata.count == storedMetadata.count else {
+            throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+        }
+        return PersonalSyncCloudSnapshot(
+            tasks: try context.fetch(FetchDescriptor<StoredTask>()).map(\.domainModel).sorted { $0.id.uuidString < $1.id.uuidString },
+            habits: try context.fetch(FetchDescriptor<StoredHabit>()).map(\.domainModel).sorted { $0.id.uuidString < $1.id.uuidString },
+            completions: try context.fetch(FetchDescriptor<StoredHabitCompletion>()).map(\.domainModel).sorted { $0.id.uuidString < $1.id.uuidString },
+            progress: try context.fetch(FetchDescriptor<StoredPlayerProgress>()).map(PlayerProgressBackup.init).sorted { $0.recordID < $1.recordID },
+            unlocks: try context.fetch(FetchDescriptor<StoredGameUnlock>()).map(GameUnlockBackup.init).sorted { $0.id < $1.id },
+            metadata: metadata.sorted {
+                if $0.entity.rawValue != $1.entity.rawValue { return $0.entity.rawValue < $1.entity.rawValue }
+                return $0.recordID < $1.recordID
+            }
+        )
+    }
+
+    private func supportedMutations(profileID: LocalProfileID) throws -> [StoredLocalMutation] {
+        let profile = profileID.rawValue
+        return try modelContext.fetch(FetchDescriptor<StoredLocalMutation>(
+            predicate: #Predicate { $0.profileIDValue == profile }
+        )).filter { SyncEntity(rawValue: $0.entityValue) != nil }
+    }
+
+    private func contentKeys(context: ModelContext) throws -> Set<String> {
+        var keys = Set(try context.fetch(FetchDescriptor<StoredTask>()).map {
+            StoredSyncMetadata.key(entity: .task, recordID: $0.id.uuidString)
+        })
+        keys.formUnion(try context.fetch(FetchDescriptor<StoredHabit>()).map {
+            StoredSyncMetadata.key(entity: .habit, recordID: $0.id.uuidString)
+        })
+        keys.formUnion(try context.fetch(FetchDescriptor<StoredHabitCompletion>()).map {
+            StoredSyncMetadata.key(entity: .habitCompletion, recordID: $0.id.uuidString)
+        })
+        keys.formUnion(try context.fetch(FetchDescriptor<StoredPlayerProgress>()).map {
+            StoredSyncMetadata.key(entity: .playerProgress, recordID: $0.recordID)
+        })
+        keys.formUnion(try context.fetch(FetchDescriptor<StoredGameUnlock>()).map {
+            StoredSyncMetadata.key(entity: .gameUnlock, recordID: $0.id)
+        })
+        return keys
+    }
+}
+
 enum PersonalSyncAcknowledgementError: Error, Equatable {
     case batchMismatch
     case preparationMismatch
@@ -1716,6 +2221,289 @@ struct PersonalSyncReconciliationResult: Equatable, Sendable {
     )
 }
 
+enum PersonalSyncChangePageValidator {
+    static func validate(_ page: PersonalSyncChangePage, afterRevision: Int64) throws {
+        guard page.schemaVersion == PersonalSyncCursor.schemaVersion else {
+            throw PersonalSyncReconciliationError.unsupportedChangeSchema
+        }
+        guard afterRevision >= 0,
+              page.nextRevision >= afterRevision,
+              page.highWaterRevision >= page.nextRevision,
+              page.hasMore == (page.nextRevision < page.highWaterRevision) else {
+            throw PersonalSyncReconciliationError.invalidChangePage
+        }
+
+        var previous = afterRevision
+        for change in page.changes {
+            guard change.revision > previous,
+                  change.revision <= page.nextRevision,
+                  change.serverVersion > 0,
+                  !change.recordID.isEmpty,
+                  !change.contentHash.isEmpty else {
+                throw PersonalSyncReconciliationError.invalidChangePage
+            }
+            switch change.operation {
+            case .upsert:
+                guard change.deletedAt == nil,
+                      change.payload != nil,
+                      case .object = change.payload! else {
+                    throw PersonalSyncReconciliationError.invalidChangePage
+                }
+            case .delete:
+                guard change.deletedAt != nil, change.payload == nil else {
+                    throw PersonalSyncReconciliationError.invalidChangePage
+                }
+            }
+            previous = change.revision
+        }
+        if let lastRevision = page.changes.last?.revision {
+            guard lastRevision == page.nextRevision else {
+                throw PersonalSyncReconciliationError.invalidChangePage
+            }
+        } else if page.nextRevision != afterRevision {
+            throw PersonalSyncReconciliationError.invalidChangePage
+        }
+    }
+}
+
+/// This coordinator is intentionally not connected to app startup or settings while
+/// personal sync remains disabled. Its separate confirmation call is the mandatory UI
+/// boundary for a future destructive replacement screen.
+@MainActor
+final class PersonalSyncCloudReplacementService {
+    private let remote: any PersonalSyncRemoteService
+    private let modelContext: ModelContext
+    private let applier: PersonalSyncCloudReplacementApplier
+    private let cursorRepository: PersonalSyncCursorRepository
+    private let sessionRepository: PersonalSyncCloudReplacementSessionRepository
+    private let profileID: LocalProfileID
+    private let accountUserID: UUID
+    private let selection: PersonalSyncBootstrapSelection
+    private let report: PersonalSyncReconciliationReport
+    private let selectedInventory: PersonalSyncServerInventory
+    private let safetyArtifactDirectory: URL?
+    private let policy: PersonalSyncExecutionPolicy
+    private let makeSessionID: () -> UUID
+    private let makeConfirmationID: () -> UUID
+
+    init(
+        remote: any PersonalSyncRemoteService,
+        modelContext: ModelContext,
+        applier: PersonalSyncCloudReplacementApplier,
+        cursorRepository: PersonalSyncCursorRepository,
+        sessionRepository: PersonalSyncCloudReplacementSessionRepository,
+        profileID: LocalProfileID,
+        accountUserID: UUID,
+        selection: PersonalSyncBootstrapSelection,
+        report: PersonalSyncReconciliationReport,
+        selectedInventory: PersonalSyncServerInventory,
+        safetyArtifactDirectory: URL? = nil,
+        policy: PersonalSyncExecutionPolicy = .production,
+        makeSessionID: @escaping () -> UUID = UUID.init,
+        makeConfirmationID: @escaping () -> UUID = UUID.init
+    ) {
+        self.remote = remote
+        self.modelContext = modelContext
+        self.applier = applier
+        self.cursorRepository = cursorRepository
+        self.sessionRepository = sessionRepository
+        self.profileID = profileID
+        self.accountUserID = accountUserID
+        self.selection = selection
+        self.report = report
+        self.selectedInventory = selectedInventory
+        self.safetyArtifactDirectory = safetyArtifactDirectory
+        self.policy = policy
+        self.makeSessionID = makeSessionID
+        self.makeConfirmationID = makeConfirmationID
+    }
+
+    @discardableResult
+    func confirmReplacement(now: Date = Date()) throws -> PersonalSyncCloudReplacementSession {
+        if let existing = try sessionRepository.load(accountUserID: accountUserID) {
+            if existing.phase == .confirmed,
+               (!existing.isBound(to: selection) || now > existing.expiresAt) {
+                sessionRepository.clear()
+            } else if existing.isBound(to: selection) {
+                return existing
+            } else {
+                throw PersonalSyncCloudReplacementError.invalidSelection
+            }
+        }
+        guard selection.choice == .useExistingCloud,
+              PersonalSyncBootstrapPlanner.isCurrent(
+                selection,
+                profileID: profileID,
+                accountUserID: accountUserID,
+                localReport: report,
+                serverInventory: selectedInventory
+              ),
+              try PersonalSyncPreparationService.contentEvidenceMatches(report, context: modelContext) else {
+            throw PersonalSyncCloudReplacementError.invalidSelection
+        }
+        try PersonalSyncPreparationService.verifySafetyBackup(
+            report,
+            profileID: profileID,
+            directory: safetyArtifactDirectory
+        )
+        guard let preparationID = selection.preparationID,
+              let backupDigest = selection.localBackupDigest else {
+            throw PersonalSyncCloudReplacementError.invalidSelection
+        }
+        let session = PersonalSyncCloudReplacementSession(
+            schemaVersion: PersonalSyncCloudReplacementSession.schemaVersion,
+            sessionID: makeSessionID(),
+            confirmationID: makeConfirmationID(),
+            profileID: profileID,
+            accountUserID: accountUserID,
+            preparationID: preparationID,
+            backupDigest: backupDigest,
+            serverInventory: selectedInventory,
+            phase: .confirmed,
+            confirmedAt: now,
+            expiresAt: now.addingTimeInterval(15 * 60),
+            updatedAt: now
+        )
+        try sessionRepository.save(session)
+        return session
+    }
+
+    func replace(now: Date = Date()) async throws -> PersonalSyncCloudReplacementResult {
+        guard policy.allowRead else {
+            throw PersonalSyncCloudReplacementError.executionDisabled
+        }
+        guard var session = try sessionRepository.load(accountUserID: accountUserID) else {
+            throw PersonalSyncCloudReplacementError.confirmationMissing
+        }
+        guard session.isBound(to: selection) else {
+            throw PersonalSyncCloudReplacementError.invalidSelection
+        }
+        if session.phase == .complete {
+            return try finalize(session, now: now, wasAlreadyApplied: true)
+        }
+        if session.phase == .localApplied {
+            return try finalize(session, now: now, wasAlreadyApplied: true)
+        }
+
+        let freshInventory = try await remote.fetchPersonalSyncInventory()
+        if freshInventory != session.serverInventory {
+            if session.phase == .applying,
+               try applier.looksApplied(
+                recordCount: session.serverInventory.recordCount,
+                tombstoneCount: session.serverInventory.tombstoneCount,
+                profileID: profileID,
+                accountUserID: accountUserID
+               ) {
+                session = session.updating(phase: .localApplied, at: now)
+                try sessionRepository.save(session)
+                return try finalize(session, now: now, wasAlreadyApplied: true)
+            }
+            throw PersonalSyncCloudReplacementError.cloudChanged
+        }
+
+        let changes = try await downloadSnapshot(expectedHighWater: session.serverInventory.highWaterRevision)
+        let currentChanges = try PersonalSyncCloudSnapshotValidator.validate(
+            changes,
+            against: session.serverInventory
+        )
+        let snapshot = try applier.stage(
+            currentChanges,
+            profileID: profileID,
+            accountUserID: accountUserID
+        )
+
+        switch session.phase {
+        case .confirmed:
+            guard now <= session.expiresAt else {
+                throw PersonalSyncCloudReplacementError.confirmationExpired
+            }
+            guard try PersonalSyncPreparationService.contentEvidenceMatches(report, context: modelContext) else {
+                throw PersonalSyncCloudReplacementError.localEvidenceChanged
+            }
+            try PersonalSyncPreparationService.verifySafetyBackup(
+                report,
+                profileID: profileID,
+                directory: safetyArtifactDirectory
+            )
+            session = session.updating(phase: .applying, at: now)
+            try sessionRepository.save(session)
+            try applier.replace(with: snapshot, profileID: profileID)
+        case .applying:
+            if !(try applier.currentMatches(snapshot, profileID: profileID)) {
+                guard try PersonalSyncPreparationService.contentEvidenceMatches(report, context: modelContext) else {
+                    throw PersonalSyncCloudReplacementError.localEvidenceChanged
+                }
+                try PersonalSyncPreparationService.verifySafetyBackup(
+                    report,
+                    profileID: profileID,
+                    directory: safetyArtifactDirectory
+                )
+                try applier.replace(with: snapshot, profileID: profileID)
+            }
+        case .localApplied, .complete:
+            preconditionFailure("Terminal replacement phases return before downloading")
+        }
+
+        session = session.updating(phase: .localApplied, at: now)
+        try sessionRepository.save(session)
+        return try finalize(session, now: now, wasAlreadyApplied: false)
+    }
+
+    private func downloadSnapshot(expectedHighWater: Int64) async throws -> [PersonalSyncServerChange] {
+        var afterRevision: Int64 = 0
+        var changes: [PersonalSyncServerChange] = []
+        var pageCount = 0
+        repeat {
+            pageCount += 1
+            guard pageCount <= 10_000 else {
+                throw PersonalSyncCloudReplacementError.excessivePages
+            }
+            let page = try await remote.readPersonalSyncChanges(afterRevision: afterRevision, limit: 500)
+            try PersonalSyncChangePageValidator.validate(page, afterRevision: afterRevision)
+            guard page.highWaterRevision == expectedHighWater else {
+                throw PersonalSyncCloudReplacementError.cloudChanged
+            }
+            changes.append(contentsOf: page.changes)
+            afterRevision = page.nextRevision
+            if !page.hasMore { break }
+        } while true
+        guard afterRevision == expectedHighWater else {
+            throw PersonalSyncCloudReplacementError.invalidCloudSnapshot
+        }
+        return changes
+    }
+
+    private func finalize(
+        _ session: PersonalSyncCloudReplacementSession,
+        now: Date,
+        wasAlreadyApplied: Bool
+    ) throws -> PersonalSyncCloudReplacementResult {
+        let revision = session.serverInventory.highWaterRevision
+        try cursorRepository.save(PersonalSyncCursor(
+            profileID: profileID,
+            accountUserID: accountUserID,
+            revision: revision,
+            highWaterRevision: revision,
+            updatedAt: now
+        ))
+        let completed = session.updating(phase: .complete, at: now)
+        try sessionRepository.save(completed)
+        return result(for: completed, wasAlreadyApplied: wasAlreadyApplied)
+    }
+
+    private func result(
+        for session: PersonalSyncCloudReplacementSession,
+        wasAlreadyApplied: Bool
+    ) -> PersonalSyncCloudReplacementResult {
+        PersonalSyncCloudReplacementResult(
+            recordCount: session.serverInventory.recordCount,
+            tombstoneCount: session.serverInventory.tombstoneCount,
+            cursorRevision: session.serverInventory.highWaterRevision,
+            wasAlreadyApplied: wasAlreadyApplied
+        )
+    }
+}
+
 /// A deterministic, injected coordinator. Production does not construct or schedule
 /// this type while the three emergency feature gates remain disabled.
 @MainActor
@@ -1879,7 +2667,7 @@ final class PersonalSyncReconciliationCoordinator {
             let current = try cursorRepository.load(accountUserID: accountUserID)
             let afterRevision = current?.revision ?? 0
             let page = try await remote.readPersonalSyncChanges(afterRevision: afterRevision, limit: 200)
-            try validate(page: page, afterRevision: afterRevision)
+            try PersonalSyncChangePageValidator.validate(page, afterRevision: afterRevision)
             if !page.changes.isEmpty {
                 try inboundApplier.apply(
                     page.changes,
@@ -1957,46 +2745,4 @@ final class PersonalSyncReconciliationCoordinator {
         return updated
     }
 
-    private func validate(page: PersonalSyncChangePage, afterRevision: Int64) throws {
-        guard page.schemaVersion == PersonalSyncCursor.schemaVersion else {
-            throw PersonalSyncReconciliationError.unsupportedChangeSchema
-        }
-        guard afterRevision >= 0,
-              page.nextRevision >= afterRevision,
-              page.highWaterRevision >= page.nextRevision,
-              page.hasMore == (page.nextRevision < page.highWaterRevision) else {
-            throw PersonalSyncReconciliationError.invalidChangePage
-        }
-
-        var previous = afterRevision
-        for change in page.changes {
-            guard change.revision > previous,
-                  change.revision <= page.nextRevision,
-                  change.serverVersion > 0,
-                  !change.recordID.isEmpty,
-                  !change.contentHash.isEmpty else {
-                throw PersonalSyncReconciliationError.invalidChangePage
-            }
-            switch change.operation {
-            case .upsert:
-                guard change.deletedAt == nil,
-                      change.payload != nil,
-                      case .object = change.payload! else {
-                    throw PersonalSyncReconciliationError.invalidChangePage
-                }
-            case .delete:
-                guard change.deletedAt != nil, change.payload == nil else {
-                    throw PersonalSyncReconciliationError.invalidChangePage
-                }
-            }
-            previous = change.revision
-        }
-        if let lastRevision = page.changes.last?.revision {
-            guard lastRevision == page.nextRevision else {
-                throw PersonalSyncReconciliationError.invalidChangePage
-            }
-        } else if page.nextRevision != afterRevision {
-            throw PersonalSyncReconciliationError.invalidChangePage
-        }
-    }
 }

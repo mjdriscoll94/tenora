@@ -62,6 +62,14 @@
 - Bootstrap completes only after every snapshot mutation is confirmed and the final valid
   cursor page is applied. Blocked snapshot mutations stop the session instead of being
   silently skipped.
+- Choosing an existing cloud copy requires a second, short-lived confirmation after the
+  evidence-bound choice. Tenora reopens and verifies the exact safety backup, rechecks the
+  selected cloud inventory, downloads and validates the complete fingerprint in an
+  isolated store, then replaces only personal sync record families in one SwiftData
+  transaction. Preferences and transition-plan work remain local and untouched.
+- A content-free replacement checkpoint is saved before the live transaction and before
+  cursor advancement. Restart can distinguish an untouched original copy from an already
+  applied cloud copy, while a changed local or cloud copy stops for a fresh decision.
 
 ## Safety gates
 
@@ -82,17 +90,19 @@ the source of truth.
 6. [x] Generate the canonical first-copy journal and transactionally apply all five inbound
    record families and tombstones without implicit merge.
 7. [x] Add durable multi-batch first-upload resumption with an exact snapshot boundary.
-8. Add a separately confirmed, backup-gated local replacement step for choosing an
-   existing cloud copy. Add safe per-record
-   compaction/version handling for repeated edits made after initial synchronization.
-9. Prove first upload, retries, interruption, duplicate delivery, conflicts, reinstall restore, account switching, and two-device convergence.
-10. Keep notes and all calendar content outside default consent.
+8. [x] Add a separately confirmed, backup-gated local replacement step for choosing an
+   existing cloud copy.
+9. Add safe per-record compaction/version handling for repeated edits made after initial
+   synchronization.
+10. Prove first upload, retries, interruption, duplicate delivery, conflicts, reinstall restore, account switching, and two-device convergence.
+11. Keep notes and all calendar content outside default consent.
 
 ## Rollback
 
 Turning all three gates off leaves the app fully local. The metadata sidecar is reconstructible
 from the content models and does not alter them. Local content is not deleted after an
-upload or during the release that first introduces sync. The unused server schema is
+upload or by any enabled path in this release; the replacement engine is not wired into
+production while the gates are off. The unused server schema is
 additive and has no effect on local-only accounts. Cursor state contains no record content
 and is safe to clear; doing so causes idempotent replay from revision zero rather than
 skipping changes.

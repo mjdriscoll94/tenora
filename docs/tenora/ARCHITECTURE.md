@@ -493,6 +493,18 @@ Journal-derived progress makes restart between local acknowledgement and session
 recoverable. A blocked snapshot mutation blocks the session, and completion requires the
 final validated cursor page.
 
+For use-existing-cloud, a different content-free session records explicit confirmation,
+the selected inventory, and monotonic `confirmed`, `applying`, `localApplied`, and
+`complete` phases. The engine verifies the exact safety-backup bytes before confirmation,
+requires the selected inventory to remain current, collapses the cursor history into one
+validated current record per key, reproduces the server inventory fingerprint, and stages
+decoding in a temporary in-memory SwiftData store. Only then may one live transaction
+replace tasks, habits, completions, retained progress/unlocks, their sync metadata, and
+their supported sync mutations. Transition-plan journal entries and preferences are not
+part of that transaction. The cursor is saved only after local replacement, and an
+`applying` checkpoint lets restart detect an already committed transaction without
+running an implicit merge. This engine also remains disconnected from production.
+
 ### Conflict policy
 
 - Completion, comment, and audit activity are immutable events and deduplicate by mutation UUID.
