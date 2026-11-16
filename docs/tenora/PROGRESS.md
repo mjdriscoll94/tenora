@@ -1,13 +1,14 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** October 29, 2026
-**Current product step:** Step 04 — Household permissions, with the Step 03 signed-device gate pending
+**Last updated:** November 13, 2026
+**Current product step:** Phase 4 — Private personal-sync pilot, with all client sync gates disabled
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
 supports leaving, protected household closure, and consensual ownership transfer without
 exposing or deleting personal data. An explicitly separate household-task client now
 supports shared creation, assignment, completion, reopening, refresh, soft removal,
-detail editing, immutable activity, and named task comments. A separate household-routine
+detail editing, immutable activity, named task comments, and private per-adult “keep in
+front” choices. A separate household-routine
 client now supports weekday schedules, assignment, dated completion and reopening,
 pause/resume, soft archive, editable details, and complete paginated named completion
 history without exposing personal habits.
@@ -80,6 +81,38 @@ The additive migration was applied to the development project. A rolled-back liv
 authorization transaction passed all comment checks, including member visibility,
 outsider read/write denial, author enforcement, trimming, access revocation after
 leaving, and retained history.
+
+### Step 04 private per-member task attention
+
+- Added a separate `household_task_preferences` record instead of placing attention state
+  on the shared task. Each adult can keep the same household task in front independently.
+- Added a “Kept in Front for Me” section, task-row swipe action, pin indicator, and task
+  detail control. The detail screen explicitly says this choice is private.
+- The database derives the preference owner from the authenticated Tenora identity.
+  Clients cannot select an owner, move a preference to another task, or inspect another
+  member's row, including when that member is the household owner or administrator.
+- Added a least-privilege `SECURITY INVOKER` command for the race-safe set/clear operation.
+  It continues to run as the signed-in adult under the table's RLS and column grants, so
+  the mobile client does not need update access to task, household, or owner identity.
+- Active membership is required for reads and writes. Leaving immediately removes access
+  while leaving the shared task and every other adult's attention state unchanged.
+- Added three focused store tests covering scoped loading, local-day expiration, clearing,
+  and sign-out cleanup, plus a 27-check database authorization suite.
+
+**Verification:** All 12 focused household-task store tests pass. The complete simulator
+suite also passes all 170 tests with zero failures (160 unit and 10 UI). Result bundle:
+`/tmp/TenoraAttentionBuild/Logs/Test/Test-Tenora-2026.11.11_16-41-33--0600.xcresult`.
+Both additive migrations are applied to the linked development project. A live catalog check
+confirmed RLS, the write-guard trigger, all four per-user policies, authenticated
+select/delete access, anonymous denial, and column-level grants that let the client change
+only the task, household, and expiry fields while preventing client-supplied or updated
+`user_id` values. The checked-in 29-assertion rolled-back pgTAP suite remains the repeatable
+adversarial gate; the remote SQL confirmation expired before that fixture-writing test was
+approved, so it was not represented as a completed live run.
+Post-migration advisors report no health findings and no new warning category or count
+from this slice. The existing reviewed command-RPC notices, disabled leaked-password
+protection notice, and expected unused-index notices on the new empty development schema
+remain unchanged.
 
 ### Step 04 household routines foundation
 
@@ -356,13 +389,167 @@ indexes before production traffic.
 - Added stable idempotency keys, base-version fields, bounded retry scheduling, blocked
   conflict state, and content-free failure codes.
 - Added retry-safe, idempotent import of pending Phase 2 file mutations into the journal.
-- No Supabase productivity-data schema or upload code was added.
+- Removed the protocol fallback that allowed a separate file queue to masquerade as
+  transactional staging. Nontransactional staging now fails closed.
+- Task and habit repositories roll back pending SwiftData changes when mutation staging
+  or the final save fails, preventing later saves from committing orphaned content or
+  metadata.
+- Added persistent restart coverage proving content, idempotency keys, retry state,
+  attempt timing, and content-free failure codes recover together.
+- Added a mandatory local preparation service for future uploads. It atomically saves and
+  reopens a complete profile-scoped backup before writing a separate reconciliation report.
+- The visible report compares content, metadata, tombstones, transitions, and journal
+  entries using counts plus stable SHA-256 fingerprints; it never stores raw record IDs,
+  profile IDs, titles, notes, habit names, calendar content, or mutation payloads.
+- Missing metadata, live orphan metadata, profile/scope mismatches, invalid bookkeeping,
+  and duplicate IDs block readiness while leaving the safety backup intact.
+- Data & Privacy can create or refresh the report. Restore invalidates it and local-data
+  deletion removes both safety artifacts.
+- This local-only slice added no Supabase productivity schema or upload code; the separate
+  server-foundation slice below was added later while the client gates remained off.
 
-**Verification:** Simulator build passed. The complete unit suite passed with 126 tests,
-including an explicit V1-to-V2 store migration and retry-safe legacy-queue import.
-Nine unchanged UI flows passed in the full run; the one stale account-configuration test
-was updated for the now-configured development project and passed separately, covering all
-10 current UI flows. `git diff --check` passed.
+### Phase 4 private personal-sync server foundation
+
+- Added separate current-state, cursor-log, and mutation-receipt tables for personal tasks,
+  habits, habit completions, retained player progress, and retained game unlocks.
+- Enabled RLS on all three tables and removed all anonymous/authenticated raw-table and
+  sequence grants. RPCs derive the owner from the authenticated Tenora identity; callers
+  cannot submit an owner or household ID.
+- Added a bounded transactional batch command: 100 mutations and 5 MiB per batch, 512 KiB
+  per payload, stable advisory-lock ordering, optimistic versions, deletion tombstones,
+  immutable completion deduplication, and applied/conflict/rejected acknowledgements.
+- Added durable mutation receipts. Exact retries return the original acknowledgement
+  without another record/change write; mutation-ID reuse with different input is rejected.
+- Added cursor download and content-free inventory RPCs. The inventory exposes counts and
+  a deterministic SHA-256 fingerprint but no IDs or content. Cursor downloads join against
+  current state so an old log entry cannot return payload content after deletion.
+- Added a 45-assertion rolled-back pgTAP suite covering RLS, grants, anonymous denial,
+  owner derivation, cross-account isolation, retry deduplication, key-reuse rejection,
+  stale-version conflicts, updates, tombstones, pagination, malformed batches, and
+  content-free inventory behavior.
+- Applied migrations `20261112223301_personal_sync_server_foundation` and
+  `20261112223418_fix_personal_sync_record_lock_key` to the linked development project.
+  The corrective migration records the operator-precedence defect found by the first live
+  test run; the complete suite then passed.
+- Re-ran Supabase security, performance, and health advisors. Health has no findings. The
+  three new authenticated `SECURITY DEFINER` warnings are intentional reviewed command
+  boundaries; the app has no raw-table grants, every command checks the derived identity,
+  and every definition uses an empty search path. The one new unused-index notice is
+  expected before production traffic.
+- The remote Supabase database linter completed at warning level without an execution
+  error, and the test transaction rolled back cleanly with zero personal records, changes,
+  or receipts retained.
+- Kept both iOS sync gates off. No app transport, upload, download, or source-of-truth
+  change was introduced by this server slice.
+
+**Verification:** The focused repository suite passed all 14 tests and the focused sync
+foundation/preparation suite passed all seven tests. The complete simulator run passed all
+175 tests (165 unit and 10 UI), with zero failures, including an explicit V1-to-V2 store
+migration, retry-safe legacy-queue import, transactional rollback, persistent restart
+recovery, stable content-free fingerprints, anomaly blocking, and safety-artifact deletion.
+Result bundle:
+`/tmp/TenoraJournalBuild/Logs/Test/Test-Tenora-2026.11.12_12-28-00--0600.xcresult`.
+
+### Phase 4 starting-copy decision and disabled iOS transport
+
+- Added typed iOS request/response contracts for the content-free inventory, bounded
+  mutation batch, durable acknowledgements, and cursor change page.
+- Connected those contracts to the authenticated Supabase provider without exposing the
+  provider or enabling any call path.
+- Added an explicit bootstrap planner for device-only, seed-this-device, and
+  use-existing-cloud decisions. Seeding requires an empty cloud inventory; choosing cloud
+  requires a nonempty inventory. Automatic merge and silent overwrite are unavailable.
+- Bound cloud choices to the local profile, authenticated account, preparation ID, backup
+  digest, server fingerprint, and server high-water revision so changed evidence invalidates
+  the decision.
+- Persisted the choice in a profile-namespaced repository. Refreshing safety evidence,
+  restoring a backup, and deleting local data clear the saved choice.
+- Added the concise Data & Privacy choice flow behind a new disabled setup gate. The
+  existing read and write gates also remain false, so no data can upload or download.
+- Added tests for profile isolation, missing evidence, unsafe starting-copy rejection,
+  evidence invalidation, JSON transport compatibility, and all three disabled gates.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passed all 14 tests, and
+the complete unit-test target passed all 172 tests on iPhone 16 Pro / iOS 18.3.1 with zero
+failures. Full-unit result bundle:
+`/tmp/TenoraBootstrapBuild/Logs/Test/Test-Tenora-2026.11.13_10-14-04--0600.xcresult`.
+The simulator app container still emits the previously documented frozen-V1 `Array<String>`
+materialization warning and an unknown-model startup recovery warning; the isolated test
+stores and assertions pass.
+
+### Phase 4 acknowledgement, cursor, and fake reconciliation foundation
+
+- Added a profile/account-bound, content-free inbound cursor in a dedicated UserDefaults
+  namespace. Corrupt, mismatched, invalid, and regressing cursor state fails closed.
+- Added strict local mutation encoding that rejects unsupported entities, malformed IDs,
+  negative versions, non-object upserts, delete payloads, and oversized payloads before a
+  network request.
+- Added an atomic local acknowledgement applier. It validates the batch/preparation/schema,
+  exact mutation-ID set, record identities, and status fields before changing any local
+  state. Applied mutations are removed and metadata receives its cloud owner/version;
+  conflicts and rejections stay blocked with content-free failure codes.
+- Added an injected reconciliation coordinator for bounded uploads, transport retry
+  scheduling, inbound-page validation, idempotent inbound application, and post-apply
+  cursor advancement. Malformed server replies leave the whole batch untouched, and an
+  inbound application failure leaves the cursor unchanged.
+- Production does not construct or schedule the coordinator. Setup, cloud-read, and
+  cloud-write gates remain hard-disabled, so this slice made no user-data network call and
+  changed no source of truth.
+- First-copy snapshot generation and the real SwiftData inbound content applier remain the
+  next implementation boundary before interruption and convergence testing.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passed all 21 tests on
+iPhone 17 Pro Max / iOS 26.5. The complete iOS unit target passed all 179 tests with zero
+failures or skips. The simulator app build also succeeded. Full-unit result bundle:
+`/tmp/TenoraPhase4ReconciliationFullTests/Logs/Test/Test-Tenora-2026.11.13_14-23-58--0600.xcresult`.
+
+### Phase 4 canonical first copy and transactional inbound application
+
+- Added a first-copy stager that covers tasks, habits, habit completions, retained player
+  progress, retained unlocks, and deletion tombstones. It replaces superseded sync-record
+  journal entries with the current verified local truth while preserving unrelated
+  transition-plan work.
+- First-copy mutation IDs are derived deterministically from the preparation, entity,
+  record, and operation. Re-staging the same preparation reuses the exact idempotency keys.
+  Every seed mutation requires server version zero and remains durable in SwiftData.
+- Added real inbound SwiftData application for all five sync entities. A page commits in
+  one transaction, repeated server versions verify the already-applied local state, stale
+  versions cannot roll state backward, and server deletes retain synchronized metadata
+  tombstones.
+- Inbound application refuses to overwrite a pending mutation, local-only content,
+  wrong-account metadata, malformed identity, or a changed immutable completion/unlock.
+  A failure leaves the whole page untouched so the separate cursor cannot advance.
+- Retained player-progress updates now participate in the same transactional mutation
+  journal as task and habit updates. This does not restore the retired gamified UI.
+- Production still does not construct or schedule the coordinator. Setup, read, and write
+  gates remain hard-disabled.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passed all 27 tests on
+iPhone 17 Pro Max / iOS 26.5. The complete unit target passed all 185 tests with zero
+failures or skips. The unsigned iOS device build also passed. Full-unit result bundle:
+`/tmp/TenoraNextPhaseFinalComplete/Logs/Test/Test-Tenora-2026.11.16_13-27-30--0600.xcresult`.
+
+### Phase 4 durable first-upload session
+
+- Added a content-free, profile/account-bound bootstrap session with monotonic phases for
+  upload, final download, blocked recovery, and completion. It persists the opaque IDs of
+  the exact canonical first-copy mutations, not record IDs or user content.
+- A first upload now resumes safely over multiple 100-mutation batches even after the
+  server becomes nonempty. The original empty-cloud inventory remains evidence for that
+  one session instead of being incorrectly re-evaluated after batch one.
+- Reconciliation derives confirmed and blocked progress from the transactional SwiftData
+  journal after every acknowledgement. This recovers safely if the app stops between a
+  local acknowledgement commit and the separate session-progress save.
+- Bootstrap batches exclude transition-plan work and sync edits created after the staged
+  snapshot. Those entries remain queued for the future ongoing-sync compaction flow.
+- The session becomes complete only after uploads are confirmed and a final valid cursor
+  page has been applied and saved. Production still does not construct or schedule this
+  flow; all setup, read, and write gates remain hard-disabled.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passed all 30 tests on
+iPhone 17 Pro Max / iOS 26.5. The complete unit target passed all 188 tests with zero
+failures or skips. The unsigned iOS device build also passed. Full-unit result bundle:
+`/tmp/TenoraBootstrapDevice/Logs/Test/Test-Tenora-2026.11.16_16-28-14--0600.xcresult`.
 
 ### Phase 3 optional-account foundation
 
@@ -521,8 +708,11 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 ### P1 before cloud beta
 
 1. The normal-app account client, development Supabase schema, and signed-device lifecycle are verified; deletion/export, administrative revocation operations, and staging/production setup remain before cloud beta.
-2. No incremental or bidirectional sync, tombstones, conflict behavior, or durable outbox.
-3. No database integration/RLS adversarial test suite.
+2. Incremental and bidirectional client sync is not enabled. Local/server tombstones,
+   durable mutation receipts, a transactional local journal, and conflict responses now
+   exist, but the iOS transport and convergence proof do not.
+3. Household and personal-data RLS suites run against the development database; CI against
+   an isolated ephemeral/staging database remains missing.
 4. Local state is fragmented across SwiftData, standard defaults, App Group defaults, Keychain, and EventKit.
 5. Widget snapshots are local-profile namespaced and blanked before a profile switch; household-scoped widget behavior does not exist yet.
 6. Privacy manifests and App Store disclosures describe the current local-only default and must be reassessed before cloud data collection.
@@ -555,16 +745,19 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [x] Disabled, opt-in, read-only Agent Bridge prototype
 - [x] Adult household creation, invitations, membership exit/closure, and ownership transfer
 - [x] Explicitly separate household-task and household-routine authorization plus initial iOS clients
+- [x] Private personal-sync server contract and evidence-bound starting-copy decision with typed disabled iOS transport; all iOS gates remain off
 
 ### Partial
 
 - [x] Authentication foundation: normal-app Apple/Supabase client, live development schema, authorization checks, and signed-device lifecycle are verified
-- [~] Backend: secure prototype patterns, not a collaboration service
-- [~] Cloud data: one-way replaceable task snapshot only
+- [~] Backend: household collaboration commands plus an unused private personal-sync
+  contract exist in development; production operations and client reconciliation remain
+- [~] Cloud data: the Agent Bridge snapshot remains separate; the normal app has a typed,
+  gated personal-sync contract but no enabled upload/download path
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 157 unit tests green; existing 9-test UI baseline remains green
+- [x] Automated test gate: 188 unit tests green in the current phase; the latest full UI run remains 10 tests green
 
 ### Missing
 
@@ -578,13 +771,18 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [ ] Server push for remote changes
 - [ ] Multi-device restore/account switching
 - [ ] Privacy-safe household availability
-- [ ] RLS integration and adversarial authorization tests
+- [~] RLS integration and adversarial authorization tests: development suites exist;
+  ephemeral CI and production-environment verification remain
 - [ ] Financial integration platform and controls
 
 ## Next decision point
 
-Continue Phase 4 without enabling uploads: replace the Phase 2 file queue with a versioned
-retry/idempotency envelope and make the local content change plus mutation journal crash-safe.
-Then add a pre-upload backup and content-free reconciliation report before designing the
-server change-feed schema. Provision staging/production and finish deletion/export,
-monitoring, backup, and disclosure gates before any public cloud beta.
+Continue Phase 4 without enabling setup or network sync: add a separately confirmed flow
+that can explicitly replace the local copy only after a verified backup when the user
+chooses the existing cloud copy. Add per-record compaction/version handling for edits made
+after a record is synchronized, so repeated offline edits cannot create a self-conflicting batch.
+Then test restart during upload/download, duplicate pages and acknowledgements, account
+switching, restore invalidation, deletion/edit conflicts, and two-device convergence. Do
+not open any sync gate until those pass. Provision
+staging/production and finish deletion/export, monitoring, backup, and disclosure gates
+before any public cloud beta.

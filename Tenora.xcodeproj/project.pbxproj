@@ -27,6 +27,7 @@
 		1DF2C61F7C28443C32F2C205 /* TaskStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8433CE527CC435A423A25CA0 /* TaskStoreTests.swift */; };
 		20AD5872EEADE2F4FB61C54B /* AvailabilityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD3A86FF0217FBDF1AC7F96 /* AvailabilityEngine.swift */; };
 		2393B8B6054E621075903A5A /* StoredHabitModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD3825F00CF836F52E03EC4 /* StoredHabitModels.swift */; };
+		254238FFD80DB7A12D6E513D /* PersonalSyncPreparation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F049150253A7640FD8996B5A /* PersonalSyncPreparation.swift */; };
 		2544EA63E8675230ED3411CE /* HouseholdStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7181C043E2471F68FA7129 /* HouseholdStore.swift */; };
 		257F9BF379037C7CBD0DB504 /* SwiftDataMutationOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9C824A213B73853A502C3D /* SwiftDataMutationOutbox.swift */; };
 		2BEA67D92CE64346ED4DC289 /* TenoraTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFB1939D430BE027D318ECB2 /* TenoraTask.swift */; };
@@ -311,6 +312,7 @@
 		ECD3A86FF0217FBDF1AC7F96 /* AvailabilityEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvailabilityEngine.swift; sourceTree = "<group>"; };
 		ED388995C0FC3ABF0FCC6E50 /* ProfileRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileRepository.swift; sourceTree = "<group>"; };
 		ED6F94B8FF23335A2A9EF582 /* HabitStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitStoreTests.swift; sourceTree = "<group>"; };
+		F049150253A7640FD8996B5A /* PersonalSyncPreparation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalSyncPreparation.swift; sourceTree = "<group>"; };
 		F09D1338468E0A708CBA17ED /* ReviewEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewEngineTests.swift; sourceTree = "<group>"; };
 		F1A59288033B3920E4AA9539 /* AvailabilityEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvailabilityEngineTests.swift; sourceTree = "<group>"; };
 		F2D92738E012303B94CE0835 /* PersonalSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalSync.swift; sourceTree = "<group>"; };
@@ -452,6 +454,7 @@
 				B228CB8E840A3C104FD52149 /* FileMutationOutbox.swift */,
 				34D94440950DA4E1CD9F44F5 /* InMemoryHabitRepository.swift */,
 				BF9E7FDD96CB21BF74E43143 /* PersonalSyncMetadataStore.swift */,
+				F049150253A7640FD8996B5A /* PersonalSyncPreparation.swift */,
 				3AD3825F00CF836F52E03EC4 /* StoredHabitModels.swift */,
 				3D93A6D327E4D3D3D743D46C /* StoredLocalMutation.swift */,
 				9E4B056ADA144A6C348E221B /* StoredSyncMetadata.swift */,
@@ -1048,6 +1051,7 @@
 				CC2151A91055066FBD324822 /* MutationOutbox.swift in Sources */,
 				AA515CCEBB6A683623A152C2 /* PersonalSync.swift in Sources */,
 				B5E79323FD6A8762F9F120E4 /* PersonalSyncMetadataStore.swift in Sources */,
+				254238FFD80DB7A12D6E513D /* PersonalSyncPreparation.swift in Sources */,
 				97A031BE777A3F045A209ED3 /* ProfileRepository.swift in Sources */,
 				B9CE76FECDB9863EFFCCD28B /* RecoverySettingsView.swift in Sources */,
 				661C4A214173857BA3C21967 /* ReminderPlanner.swift in Sources */,

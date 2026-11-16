@@ -46,7 +46,7 @@ routines, and their history are visible and mutable only to active members, whil
 existing personal tasks and habits remain local-only and structurally separate. The iOS
 household screens support explicitly shared task creation, assignment,
 completion/reopen, refresh, soft removal, full detail editing, named immutable activity,
-and append-only comments. Household routines support weekday schedules, assignment,
+append-only comments, and private per-adult “keep in front” choices. Household routines support weekday schedules, assignment,
 dated completion/reopen, pause/resume, soft archive, full detail editing, and complete
 paginated named completion history. Optimistic version checks protect task and routine
 definition changes. Realtime
@@ -210,23 +210,40 @@ privacy-disclosure updates remain mandatory public-cloud release gates.
 
 **User-visible household features:** Multi-device private backup/sync for opted-in accounts.
 
-**Status (October 22, 2026):** In progress. The first local-only foundation is complete:
+**Status (November 16, 2026):** In progress. The local safety foundation, isolated server
+contract, explicit starting-copy decision, disabled iOS transport contract, atomic local
+acknowledgement application, durable inbound cursor, fake-driven coordinator, canonical
+first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
+first-upload session are complete:
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
-are explicit, and independent read/write kill switches remain off. No content upload,
-cloud sync table, or source-of-truth change exists yet.
+are explicit, and independent read/write kill switches remain off. Supabase has
+owner-derived private record state, durable receipts, cursor changes, and a content-free
+inventory. The coordinator is deliberately absent from production startup and all
+setup/read/write gates remain off, so no source-of-truth change has occurred.
 
 ### Work
 
 1. [x] Add additive sync metadata to SwiftData V2 without changing V1 content models.
 2. [x] Backfill existing SwiftData records as personal/private and local-only.
-3. [~] Transactional local journal, stable idempotency keys, base-version fields,
-   tombstones, retry/backoff, blocked state, and Phase 2 queue migration are implemented.
-   Server batching, acknowledgements, cursor download, and server-version application remain.
-4. Add a pre-upload backup and a visible migration report.
-5. Reconcile counts, IDs, and hashes before changing cloud/local source-of-truth behavior.
-6. Implement account-linking decisions when a signed-in cloud account and device both contain data.
-7. Keep notes/calendar upload behind separate explicit controls.
+3. [x] Transactional local journal, stable idempotency keys, base-version fields,
+   tombstones, retry/backoff, blocked state, Phase 2 queue migration, rollback on staging
+   failure, and persistent restart recovery.
+4. [x] Add a verified, profile-scoped pre-upload backup and a visible content-free
+   migration report. The preparation path has no network dependency and cannot enable sync.
+5. [x] Reconcile counts and hashes before changing cloud/local source-of-truth behavior.
+   The evidence-bound choice refuses implicit merge or overwrite and is persisted per local
+   profile; the completed UI remains hidden behind a disabled setup gate.
+6. [~] Implement server batching, acknowledgements, cursor download, and server-version
+   application. The bounded/idempotent server, typed transport, atomic acknowledgement
+   application, cursor persistence, page validation, retry scheduling, and fake-driven
+   coordinator are implemented. Canonical first-copy staging and real inbound content
+   application now cover all five record families and tombstones. Durable multi-batch
+   first upload is implemented with an exact snapshot boundary. Explicit local replacement
+   for “use cloud” and safe compaction of repeated post-sync offline edits against
+   acknowledged server versions remain before any gate can open.
+7. [x] Implement account-linking decisions when a signed-in cloud account and device both contain data. Tenora blocks automatic combination and requires an evidence-bound starting-copy choice.
+8. Keep notes/calendar upload behind separate explicit controls.
 
 ### Tests
 
@@ -286,7 +303,9 @@ no personal-to-household upload path is enabled.
 3. Assignee, creator, completion actor, and activity history. *(Implemented for tasks;
    routines include assignee, creator, dated completion actor, and complete history.)*
 4. Remote change reconciliation and APNs notifications.
-5. Per-member attention state for shared tasks so one adult's “keep in front” or focus does not affect another.
+5. [x] Per-member “keep in front” state for shared tasks so one adult's attention choice
+   does not affect or become visible to another. Broader shared-task focus integration
+   remains gated on sync and redaction work.
 6. Intentional personal-to-household move/copy flow.
 7. Household-aware widgets and deep links with redaction and account namespace.
 8. Conflict UI and recovery for deleted/edited shared work.

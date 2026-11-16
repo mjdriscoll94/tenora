@@ -40,6 +40,10 @@ final class FileMutationOutbox: MutationOutbox {
         try write(mutations, profileID: mutation.profileID)
     }
 
+    func stage(_ mutation: LocalMutation) throws {
+        throw MutationOutboxError.transactionalStagingUnavailable
+    }
+
     func pending(profileID: LocalProfileID) throws -> [LocalMutation] {
         let url = fileURL(profileID)
         guard fileManager.fileExists(atPath: url.path) else { return [] }

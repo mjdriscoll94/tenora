@@ -20,12 +20,13 @@ struct SupabaseAccountConfiguration: Equatable {
     }
 }
 
-final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, HouseholdService, HouseholdTaskService, HouseholdRoutineService {
+final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, HouseholdService, HouseholdTaskService, HouseholdRoutineService, PersonalSyncRemoteService {
     let isConfigured = true
     private let client: SupabaseClient
     var householdService: any HouseholdService { self }
     var householdTaskService: any HouseholdTaskService { self }
     var householdRoutineService: any HouseholdRoutineService { self }
+    var personalSyncRemoteService: any PersonalSyncRemoteService { self }
 
     init(configuration: SupabaseAccountConfiguration) {
         // Supabase's supported Apple-platform default stores the session in Keychain.
@@ -100,6 +101,45 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
             // the revocation request. If it is gone, this device is safely signed out.
             guard client.auth.currentSession != nil else { return }
             throw classify(error, restoring: false)
+        }
+    }
+
+    func fetchPersonalSyncInventory() async throws -> PersonalSyncServerInventory {
+        do {
+            return try await client
+                .rpc("personal_sync_inventory")
+                .execute()
+                .value
+        } catch {
+            throw personalSyncError(error, fallback: "Tenora couldn't check this account's cloud copy.")
+        }
+    }
+
+    func applyPersonalSyncBatch(_ batch: PersonalSyncBatch) async throws -> PersonalSyncBatchResult {
+        do {
+            return try await client
+                .rpc(
+                    "apply_personal_sync_batch",
+                    params: PersonalSyncBatchParameters(batch: batch)
+                )
+                .execute()
+                .value
+        } catch {
+            throw personalSyncError(error, fallback: "Tenora couldn't safely send that sync batch.")
+        }
+    }
+
+    func readPersonalSyncChanges(afterRevision: Int64, limit: Int) async throws -> PersonalSyncChangePage {
+        do {
+            return try await client
+                .rpc(
+                    "read_personal_sync_changes",
+                    params: PersonalSyncChangeParameters(afterRevision: afterRevision, limit: limit)
+                )
+                .execute()
+                .value
+        } catch {
+            throw personalSyncError(error, fallback: "Tenora couldn't read your private cloud changes.")
         }
     }
 
@@ -524,6 +564,49 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
     }
 
+    func fetchHouseholdTaskAttentionPreferences(householdID: UUID) async throws -> [HouseholdTaskAttentionPreference] {
+        do {
+            let preferences: [HouseholdTaskAttentionPreference] = try await client
+                .from("household_task_preferences")
+                .select(Self.householdTaskAttentionPreferenceColumns)
+                .eq("household_id", value: householdID)
+                .order("updated_at", ascending: false)
+                .execute()
+                .value
+            return preferences
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't load your household task attention choices. Please try again.")
+        }
+    }
+
+    func setHouseholdTaskKeepInFront(
+        _ task: HouseholdTask,
+        until: Date?
+    ) async throws -> HouseholdTaskAttentionPreference? {
+        do {
+            let preferences: [HouseholdTaskAttentionPreference] = try await client
+                .rpc(
+                    "set_household_task_attention",
+                    params: HouseholdTaskAttentionParameters(
+                        taskID: task.id,
+                        householdID: task.householdID,
+                        keepInFrontUntil: until
+                    )
+                )
+                .execute()
+                .value
+            guard until != nil else { return nil }
+            guard let preference = preferences.first else {
+                throw HouseholdTaskServiceError.service("Tenora saved your attention choice, but couldn't reload it.")
+            }
+            return preference
+        } catch let error as HouseholdTaskServiceError {
+            throw error
+        } catch {
+            throw householdTaskError(error, fallback: "Tenora couldn't update your attention choice. Please try again.")
+        }
+    }
+
     func fetchHouseholdRoutines(householdID: UUID) async throws -> [HouseholdRoutine] {
         do {
             let routines: [HouseholdRoutine] = try await client
@@ -747,6 +830,7 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
     private static let householdTaskColumns = "id,household_id,title,notes,status,priority,due_at,scheduled_at,estimated_duration_minutes,assigned_to,created_by,updated_by,completed_by,completed_at,version,created_at,updated_at,deleted_at"
     private static let householdTaskEventColumns = "id,task_id,household_id,actor_user_id,event_type,task_version,occurred_at"
     private static let householdTaskCommentColumns = "id,task_id,household_id,author_user_id,body,created_at"
+    private static let householdTaskAttentionPreferenceColumns = "task_id,household_id,user_id,keep_in_front_until,created_at,updated_at"
     private static let householdRoutineColumns = "id,household_id,title,notes,status,weekdays,assigned_to,created_by,updated_by,version,created_at,updated_at,archived_at"
     private static let householdRoutineCompletionColumns = "id,routine_id,household_id,occurrence_date,completed_by,completed_at"
 
@@ -843,6 +927,18 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
         }
         if detail.contains("routine is not scheduled") {
             return .service("This routine is not scheduled for that day.")
+        }
+        return .service(fallback)
+    }
+
+    private func personalSyncError(_ error: Error, fallback: String) -> AccountAuthenticationError {
+        let detail = "\(error)".lowercased()
+        if detail.contains("jwt") || detail.contains("session") || detail.contains("42501") {
+            return .expired
+        }
+        if let urlError = error as? URLError,
+           [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost].contains(urlError.code) {
+            return .networkUnavailable
         }
         return .service(fallback)
     }
@@ -976,6 +1072,18 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
             case body
             case taskID = "task_id"
             case householdID = "household_id"
+        }
+    }
+
+    private struct HouseholdTaskAttentionParameters: Encodable {
+        let taskID: UUID
+        let householdID: UUID
+        let keepInFrontUntil: Date?
+
+        enum CodingKeys: String, CodingKey {
+            case taskID = "p_task_id"
+            case householdID = "p_household_id"
+            case keepInFrontUntil = "p_keep_in_front_until"
         }
     }
 
@@ -1126,6 +1234,37 @@ final class SupabaseAuthenticationProvider: AdultAuthenticationProvider, Househo
     private struct RevokeInvitationParameters: Encodable {
         let id: UUID
         enum CodingKeys: String, CodingKey { case id = "p_invitation_id" }
+    }
+
+    private struct PersonalSyncBatchParameters: Encodable {
+        let batchID: UUID
+        let preparationID: UUID
+        let schemaVersion: Int
+        let mutations: [PersonalSyncServerMutation]
+
+        init(batch: PersonalSyncBatch) {
+            batchID = batch.batchID
+            preparationID = batch.preparationID
+            schemaVersion = batch.schemaVersion
+            mutations = batch.mutations
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case batchID = "p_batch_id"
+            case preparationID = "p_preparation_id"
+            case schemaVersion = "p_schema_version"
+            case mutations = "p_mutations"
+        }
+    }
+
+    private struct PersonalSyncChangeParameters: Encodable {
+        let afterRevision: Int64
+        let limit: Int
+
+        enum CodingKeys: String, CodingKey {
+            case afterRevision = "p_after_revision"
+            case limit = "p_limit"
+        }
     }
 
     private struct CreatedInvitationRow: Decodable {

@@ -171,6 +171,31 @@ struct HouseholdTaskComment: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+struct HouseholdTaskAttentionPreference: Identifiable, Codable, Equatable, Sendable {
+    let taskID: UUID
+    let householdID: UUID
+    let userID: UUID
+    let keepInFrontUntil: Date
+    let createdAt: Date
+    let updatedAt: Date
+
+    var id: UUID { taskID }
+
+    func isKeptInFront(at date: Date, calendar: Calendar = .current) -> Bool {
+        date < keepInFrontUntil
+            && calendar.isDate(date, inSameDayAs: keepInFrontUntil.addingTimeInterval(-1))
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case taskID = "task_id"
+        case householdID = "household_id"
+        case userID = "user_id"
+        case keepInFrontUntil = "keep_in_front_until"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+}
+
 enum HouseholdRoutineStatus: String, Codable, CaseIterable, Sendable {
     case active
     case paused

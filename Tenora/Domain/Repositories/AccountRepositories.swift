@@ -5,6 +5,7 @@ protocol AdultAuthenticationProvider {
     var householdService: any HouseholdService { get }
     var householdTaskService: any HouseholdTaskService { get }
     var householdRoutineService: any HouseholdRoutineService { get }
+    var personalSyncRemoteService: any PersonalSyncRemoteService { get }
     func restoreSession() async throws -> ProviderSession?
     func signInWithApple(_ credential: AppleIdentityCredential) async throws -> ProviderSession
     func resolveApplicationUser(for session: ProviderSession) async throws -> AuthenticatedAdult
@@ -15,6 +16,27 @@ extension AdultAuthenticationProvider {
     var householdService: any HouseholdService { UnconfiguredHouseholdService() }
     var householdTaskService: any HouseholdTaskService { UnconfiguredHouseholdTaskService() }
     var householdRoutineService: any HouseholdRoutineService { UnconfiguredHouseholdRoutineService() }
+    var personalSyncRemoteService: any PersonalSyncRemoteService { UnconfiguredPersonalSyncRemoteService() }
+}
+
+protocol PersonalSyncRemoteService {
+    func fetchPersonalSyncInventory() async throws -> PersonalSyncServerInventory
+    func applyPersonalSyncBatch(_ batch: PersonalSyncBatch) async throws -> PersonalSyncBatchResult
+    func readPersonalSyncChanges(afterRevision: Int64, limit: Int) async throws -> PersonalSyncChangePage
+}
+
+struct UnconfiguredPersonalSyncRemoteService: PersonalSyncRemoteService {
+    func fetchPersonalSyncInventory() async throws -> PersonalSyncServerInventory {
+        throw AccountAuthenticationError.notConfigured
+    }
+
+    func applyPersonalSyncBatch(_ batch: PersonalSyncBatch) async throws -> PersonalSyncBatchResult {
+        throw AccountAuthenticationError.notConfigured
+    }
+
+    func readPersonalSyncChanges(afterRevision: Int64, limit: Int) async throws -> PersonalSyncChangePage {
+        throw AccountAuthenticationError.notConfigured
+    }
 }
 
 @MainActor

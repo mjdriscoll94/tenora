@@ -53,6 +53,11 @@ protocol HouseholdTaskService: Sendable {
     func fetchHouseholdTaskEvents(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskEvent]
     func fetchHouseholdTaskComments(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskComment]
     func addHouseholdTaskComment(taskID: UUID, householdID: UUID, body: String) async throws -> HouseholdTaskComment
+    func fetchHouseholdTaskAttentionPreferences(householdID: UUID) async throws -> [HouseholdTaskAttentionPreference]
+    func setHouseholdTaskKeepInFront(
+        _ task: HouseholdTask,
+        until: Date?
+    ) async throws -> HouseholdTaskAttentionPreference?
 }
 
 struct UnconfiguredHouseholdTaskService: HouseholdTaskService {
@@ -74,6 +79,13 @@ struct UnconfiguredHouseholdTaskService: HouseholdTaskService {
     func fetchHouseholdTaskEvents(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskEvent] { [] }
     func fetchHouseholdTaskComments(taskID: UUID, householdID: UUID) async throws -> [HouseholdTaskComment] { [] }
     func addHouseholdTaskComment(taskID: UUID, householdID: UUID, body: String) async throws -> HouseholdTaskComment {
+        throw HouseholdTaskServiceError.notConfigured
+    }
+    func fetchHouseholdTaskAttentionPreferences(householdID: UUID) async throws -> [HouseholdTaskAttentionPreference] { [] }
+    func setHouseholdTaskKeepInFront(
+        _ task: HouseholdTask,
+        until: Date?
+    ) async throws -> HouseholdTaskAttentionPreference? {
         throw HouseholdTaskServiceError.notConfigured
     }
 }

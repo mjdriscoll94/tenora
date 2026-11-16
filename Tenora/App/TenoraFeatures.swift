@@ -6,6 +6,7 @@ enum TenoraFeatures {
     #endif
 
     /// Emergency gates remain off until reconciliation and multi-device tests pass.
+    static let personalSyncSetupEnabled = false
     static let personalSyncReadEnabled = false
     static let personalSyncWriteEnabled = false
 }

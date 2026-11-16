@@ -7,6 +7,7 @@ struct DataPrivacySettingsView: View {
     @EnvironmentObject private var transitionStore: TransitionStore
     @EnvironmentObject private var habitStore: HabitStore
     @EnvironmentObject private var settings: AppSettingsStore
+    @EnvironmentObject private var account: AccountStore
     @Environment(\.modelContext) private var modelContext
     @State private var showingExporter = false
     @State private var exportDocument = TenoraExportDocument(data: Data())
@@ -15,6 +16,11 @@ struct DataPrivacySettingsView: View {
     @State private var showingRestoreConfirmation = false
     @State private var showingDeleteConfirmation = false
     @State private var deleting = false
+    @State private var preparingSyncSafety = false
+    @State private var syncSafetyReport: PersonalSyncReconciliationReport?
+    @State private var syncBootstrapSelection: PersonalSyncBootstrapSelection?
+    @State private var serverInventory: PersonalSyncServerInventory?
+    @State private var checkingCloudCopy = false
     @State private var statusMessage: String?
 
     var body: some View {
@@ -40,6 +46,33 @@ struct DataPrivacySettingsView: View {
             }
 
             Section {
+                if let report = syncSafetyReport {
+                    LabeledContent("Status", value: report.isReady ? "Ready" : "Needs attention")
+                    LabeledContent("Checked", value: report.preparedAt.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent("Local records", value: "\(report.contentRecordCount)")
+                    LabeledContent("Saved changes", value: "\(report.journal.mutationCount)")
+                    if !report.issues.isEmpty {
+                        LabeledContent("Issues", value: "\(report.issues.count)")
+                    }
+                } else {
+                    LabeledContent("Status", value: "Not prepared")
+                }
+
+                Button(syncSafetyReport == nil ? "Create safety backup" : "Refresh safety backup") {
+                    prepareSyncSafetyCheck()
+                }
+                .disabled(preparingSyncSafety)
+            } header: {
+                Text("Future Sync Safety")
+            } footer: {
+                Text("Creates a verified backup on this device and compares record counts and private fingerprints. It never includes names or notes in the report, and it does not upload anything.")
+            }
+
+            if TenoraFeatures.personalSyncSetupEnabled {
+                personalSyncChoiceSection
+            }
+
+            Section {
                 Button("Delete all Tenora data", role: .destructive) { showingDeleteConfirmation = true }
                     .disabled(deleting)
             } header: {
@@ -56,6 +89,10 @@ struct DataPrivacySettingsView: View {
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)
         .navigationTitle("Data & Privacy")
+        .onAppear {
+            loadLatestSyncSafetyReport()
+            loadSyncBootstrapSelection()
+        }
         .fileExporter(
             isPresented: $showingExporter,
             document: exportDocument,
@@ -99,6 +136,43 @@ struct DataPrivacySettingsView: View {
         }
     }
 
+    private func loadLatestSyncSafetyReport() {
+        do {
+            syncSafetyReport = try PersonalSyncPreparationService.latestReport(
+                profileID: AppRuntime.shared.profileID
+            )
+        } catch {
+            syncSafetyReport = nil
+            statusMessage = (error as? LocalizedError)?.errorDescription
+                ?? "Tenora couldn't read the previous sync safety report."
+        }
+    }
+
+    private func prepareSyncSafetyCheck() {
+        preparingSyncSafety = true
+        statusMessage = nil
+        Task { @MainActor in
+            defer { preparingSyncSafety = false }
+            do {
+                let artifacts = try PersonalSyncPreparationService.prepare(
+                    context: modelContext,
+                    transitionPlans: transitionStore.plans,
+                    profileID: AppRuntime.shared.profileID
+                )
+                syncSafetyReport = artifacts.report
+                clearSyncBootstrapSelection()
+                if artifacts.report.isReady {
+                    statusMessage = "Your local safety backup is ready. Nothing was uploaded."
+                } else {
+                    statusMessage = "The backup was saved, but the safety check found \(artifacts.report.issues.count) issue(s). Nothing was uploaded."
+                }
+            } catch {
+                statusMessage = (error as? LocalizedError)?.errorDescription
+                    ?? "Tenora couldn't create the local sync safety backup."
+            }
+        }
+    }
+
     private func handleImport(_ result: Result<URL, Error>) {
         do {
             let url = try result.get()
@@ -131,6 +205,11 @@ struct DataPrivacySettingsView: View {
                 await store.load()
                 await habitStore.load()
                 store.restoreFocusedTaskID(payload.preferences.focusedTaskID)
+                try? PersonalSyncPreparationService.removeArtifacts(
+                    profileID: AppRuntime.shared.profileID
+                )
+                clearSyncBootstrapSelection()
+                syncSafetyReport = nil
                 statusMessage = "Your Tenora backup was restored."
             } catch {
                 statusMessage = (error as? LocalizedError)?.errorDescription ?? "Tenora couldn't restore that backup."
@@ -156,10 +235,128 @@ struct DataPrivacySettingsView: View {
             await ReminderService.shared.removeAllTenoraNotifications()
             try? AppRuntime.shared.outbox?.removeAll(profileID: AppRuntime.shared.profileID)
             try? PersonalSyncMetadataStore(modelContext: modelContext).removeAll()
+            let removedSafetyArtifacts: Bool
+            do {
+                try PersonalSyncPreparationService.removeArtifacts(
+                    profileID: AppRuntime.shared.profileID
+                )
+                removedSafetyArtifacts = true
+                syncSafetyReport = nil
+            } catch {
+                removedSafetyArtifacts = false
+            }
+            clearSyncBootstrapSelection()
             settings.reset()
-            statusMessage = "All local Tenora data was deleted."
+            statusMessage = removedSafetyArtifacts
+                ? "All local Tenora data was deleted."
+                : "Tenora deleted the active data but couldn't remove its local safety backup."
             deleting = false
         }
+    }
+
+    @ViewBuilder
+    private var personalSyncChoiceSection: some View {
+        Section {
+            LabeledContent("Current choice", value: syncChoiceLabel)
+
+            Button("Keep this device only") {
+                saveSyncChoice(.deviceOnly)
+            }
+
+            if account.authenticatedAdult == nil {
+                Text("Sign in from Account settings to compare this device with your private cloud copy.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Button(serverInventory == nil ? "Check cloud copy" : "Refresh cloud check") {
+                    checkCloudCopy()
+                }
+                .disabled(checkingCloudCopy || syncSafetyReport?.isReady != true)
+
+                if let serverInventory {
+                    LabeledContent("Cloud records", value: "\(serverInventory.recordCount)")
+                    if serverInventory.recordCount == 0 {
+                        Button("Use this device as the starting copy") {
+                            saveSyncChoice(.uploadThisDevice)
+                        }
+                    } else {
+                        Button("Use existing cloud copy") {
+                            saveSyncChoice(.useExistingCloud)
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Personal Sync Choice")
+        } footer: {
+            Text("Tenora never combines two starting copies automatically. Saving a choice does not upload, download, or enable sync while testing remains in progress.")
+        }
+    }
+
+    private var syncChoiceLabel: String {
+        guard let selection = syncBootstrapSelection else { return "Not chosen" }
+        guard PersonalSyncBootstrapPlanner.isCurrent(
+            selection,
+            profileID: AppRuntime.shared.profileID,
+            accountUserID: account.authenticatedAdult?.userID,
+            localReport: syncSafetyReport,
+            serverInventory: serverInventory
+        ) else { return "Recheck needed" }
+        switch selection.choice {
+        case .deviceOnly: return "This device only"
+        case .uploadThisDevice: return "Start with this device"
+        case .useExistingCloud: return "Use cloud copy"
+        }
+    }
+
+    private func loadSyncBootstrapSelection() {
+        syncBootstrapSelection = bootstrapRepository.selection()
+    }
+
+    private func checkCloudCopy() {
+        checkingCloudCopy = true
+        statusMessage = nil
+        Task { @MainActor in
+            defer { checkingCloudCopy = false }
+            do {
+                serverInventory = try await account.fetchPersonalSyncInventory()
+                statusMessage = serverInventory?.recordCount == 0
+                    ? "No existing cloud copy was found. Nothing was uploaded."
+                    : "An existing cloud copy was found. Nothing was downloaded."
+            } catch {
+                serverInventory = nil
+                statusMessage = (error as? LocalizedError)?.errorDescription
+                    ?? "Tenora couldn't check the cloud copy."
+            }
+        }
+    }
+
+    private func saveSyncChoice(_ choice: PersonalSyncDataChoice) {
+        do {
+            let selection = try PersonalSyncBootstrapPlanner.selection(
+                choice: choice,
+                profileID: AppRuntime.shared.profileID,
+                accountUserID: account.authenticatedAdult?.userID,
+                localReport: syncSafetyReport,
+                serverInventory: serverInventory
+            )
+            try bootstrapRepository.save(selection)
+            syncBootstrapSelection = selection
+            statusMessage = "Your starting-copy choice was saved. Sync is still off."
+        } catch {
+            statusMessage = (error as? LocalizedError)?.errorDescription
+                ?? "Tenora couldn't save that sync choice."
+        }
+    }
+
+    private func clearSyncBootstrapSelection() {
+        bootstrapRepository.clear()
+        syncBootstrapSelection = nil
+        serverInventory = nil
+    }
+
+    private var bootstrapRepository: UserDefaultsPersonalSyncBootstrapRepository {
+        UserDefaultsPersonalSyncBootstrapRepository(profileID: AppRuntime.shared.profileID)
     }
 }
 

@@ -65,9 +65,19 @@ struct HouseholdTasksView: View {
                     )
                 }
             } else {
-                Section("Open") {
-                    ForEach(openTasks) { task in
-                        taskRow(task, household: household)
+                if !keptInFrontTasks.isEmpty {
+                    Section("Kept in Front for Me") {
+                        ForEach(keptInFrontTasks) { task in
+                            taskRow(task, household: household)
+                        }
+                    }
+                }
+
+                if !openTasks.isEmpty {
+                    Section("Open") {
+                        ForEach(openTasks) { task in
+                            taskRow(task, household: household)
+                        }
                     }
                 }
 
@@ -99,8 +109,16 @@ struct HouseholdTasksView: View {
         }
     }
 
+    private var keptInFrontTasks: [HouseholdTask] {
+        taskStore.tasks.filter {
+            $0.status != .completed && taskStore.isKeptInFront($0)
+        }
+    }
+
     private var openTasks: [HouseholdTask] {
-        taskStore.tasks.filter { $0.status != .completed }
+        taskStore.tasks.filter {
+            $0.status != .completed && !taskStore.isKeptInFront($0)
+        }
     }
 
     private var completedTasks: [HouseholdTask] {
@@ -123,9 +141,17 @@ struct HouseholdTasksView: View {
                 HouseholdTaskDetailView(initialTask: task, household: household)
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(task.title)
-                        .strikethrough(task.status == .completed)
-                        .foregroundStyle(task.status == .completed ? .secondary : .primary)
+                    HStack(spacing: 6) {
+                        Text(task.title)
+                            .strikethrough(task.status == .completed)
+                            .foregroundStyle(task.status == .completed ? .secondary : .primary)
+                        if taskStore.isKeptInFront(task) && task.status != .completed {
+                            Image(systemName: "pin.fill")
+                                .font(.caption)
+                                .foregroundStyle(Color.tenoraForest)
+                                .accessibilityLabel("Kept in front for me")
+                        }
+                    }
                     if !task.notes.isEmpty {
                         Text(task.notes)
                             .font(.subheadline)
@@ -158,6 +184,22 @@ struct HouseholdTasksView: View {
                 Task { await taskStore.archive(task) }
             } label: {
                 Label("Remove", systemImage: "archivebox")
+            }
+            if task.status != .completed {
+                Button {
+                    Task {
+                        await taskStore.setKeepInFront(
+                            !taskStore.isKeptInFront(task),
+                            for: task
+                        )
+                    }
+                } label: {
+                    Label(
+                        taskStore.isKeptInFront(task) ? "Unpin" : "Keep Today",
+                        systemImage: taskStore.isKeptInFront(task) ? "pin.slash" : "pin"
+                    )
+                }
+                .tint(.tenoraForest)
             }
         }
         .swipeActions(edge: .leading) {
@@ -227,6 +269,27 @@ private struct HouseholdTaskDetailView: View {
             }
 
             if let task = currentTask {
+                Section("My Attention") {
+                    Button {
+                        Task {
+                            await store.setKeepInFront(
+                                !store.isKeptInFront(task),
+                                for: task
+                            )
+                        }
+                    } label: {
+                        Label(
+                            store.isKeptInFront(task) ? "Stop Keeping in Front" : "Keep in Front Today",
+                            systemImage: store.isKeptInFront(task) ? "pin.slash" : "pin"
+                        )
+                    }
+                    .disabled(store.isWorking || task.status == .completed)
+
+                    Text("This is private to your account. Other household members cannot see or change it.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Status") {
                     Button {
                         Task { await store.setCompleted(task, completed: task.status != .completed) }

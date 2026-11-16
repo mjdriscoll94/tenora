@@ -91,6 +91,33 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
     }
 
+    func testPlayerProgressUpdateStagesWithItsMetadataInOneSave() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "progress-journal-profile")
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
+        let repository = SwiftDataHabitRepository(
+            modelContext: container.mainContext,
+            profileID: profile,
+            outbox: outbox
+        )
+        let progress = PlayerProgress(totalCompletions: 9, currentMomentum: 3)
+
+        try repository.savePlayerProgress(progress)
+
+        let mutation = try XCTUnwrap(outbox.pending(profileID: profile).first)
+        XCTAssertEqual(mutation.entity, .playerProgress)
+        XCTAssertEqual(mutation.recordID, "local-player")
+        XCTAssertEqual(
+            try mutation.payload.map { try JSONDecoder().decode(PlayerProgress.self, from: $0) },
+            progress
+        )
+        let metadata = try XCTUnwrap(PersonalSyncMetadataStore(modelContext: container.mainContext)
+            .allMetadata().first)
+        XCTAssertEqual(metadata.entity, .playerProgress)
+        XCTAssertEqual(metadata.recordID, "local-player")
+        XCTAssertEqual(metadata.state, .localOnly)
+    }
+
     func testMutableVersionMismatchAndDeletionRequireVisibleConflict() {
         let mismatch = PersonalSyncConflictRule.resolution(
             entity: .task,
@@ -126,4 +153,1415 @@ final class PersonalSyncFoundationTests: XCTestCase {
         }
         XCTAssertNoThrow(try immutableEvent.get())
     }
+
+    func testPreparationCreatesVerifiedBackupAndContentFreeReport() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "private-adult-profile")
+        let recordDate = Date(timeIntervalSince1970: 1_799_999_000)
+        let task = TenoraTask(
+            title: "Extremely private task",
+            notes: "Never expose this note",
+            createdAt: recordDate
+        )
+        let habit = Habit(name: "Private health routine", createdAt: recordDate)
+        let completion = HabitCompletion(
+            habitID: habit.id,
+            completionDate: recordDate,
+            xpAwarded: 0,
+            createdAt: recordDate
+        )
+        container.mainContext.insert(StoredTask(task: task))
+        container.mainContext.insert(StoredHabit(habit: habit))
+        container.mainContext.insert(StoredHabitCompletion(completion: completion))
+        try container.mainContext.save()
+        _ = try PersonalSyncMetadataStore(modelContext: container.mainContext).backfill(profileID: profile)
+
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
+        let mutation = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: task.id.uuidString,
+            operation: .upsert,
+            payload: Data("private mutation payload".utf8)
+        )
+        try outbox.enqueue(mutation)
+
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraSyncPreparation-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preparedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let artifacts = try PersonalSyncPreparationService.prepare(
+            context: container.mainContext,
+            transitionPlans: [],
+            profileID: profile,
+            now: preparedAt,
+            directory: directory
+        )
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: artifacts.backupURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: artifacts.reportURL.path))
+        XCTAssertTrue(artifacts.report.isReady)
+        XCTAssertEqual(artifacts.report.preparedAt, preparedAt)
+        XCTAssertEqual(artifacts.report.contentRecordCount, 3)
+        XCTAssertEqual(artifacts.report.metadataRecordCount, 3)
+        XCTAssertEqual(artifacts.report.journal.mutationCount, 1)
+        XCTAssertEqual(artifacts.report.journal.pendingCount, 1)
+        XCTAssertTrue(artifacts.report.issues.isEmpty)
+
+        let backup = try TenoraDataArchive.decode(Data(contentsOf: artifacts.backupURL))
+        XCTAssertEqual(backup.tasks, [task])
+        XCTAssertEqual(backup.habits, [habit])
+        XCTAssertEqual(backup.habitCompletions, [completion])
+
+        let reportData = try Data(contentsOf: artifacts.reportURL)
+        let reportText = try XCTUnwrap(String(data: reportData, encoding: .utf8))
+        XCTAssertFalse(reportText.contains(task.title))
+        XCTAssertFalse(reportText.contains(task.notes))
+        XCTAssertFalse(reportText.contains(habit.name))
+        XCTAssertFalse(reportText.contains(task.id.uuidString))
+        XCTAssertFalse(reportText.contains(profile.rawValue))
+        XCTAssertFalse(reportText.contains("private mutation payload"))
+
+        let refreshed = try PersonalSyncPreparationService.prepare(
+            context: container.mainContext,
+            transitionPlans: [],
+            profileID: profile,
+            now: preparedAt.addingTimeInterval(60),
+            directory: directory
+        )
+        XCTAssertEqual(
+            refreshed.report.entities.map(\.identifierDigest),
+            artifacts.report.entities.map(\.identifierDigest)
+        )
+        XCTAssertEqual(
+            refreshed.report.entities.map(\.contentDigest),
+            artifacts.report.entities.map(\.contentDigest)
+        )
+        XCTAssertEqual(refreshed.report.journal.mutationDigest, artifacts.report.journal.mutationDigest)
+        XCTAssertEqual(
+            try PersonalSyncPreparationService.latestReport(profileID: profile, directory: directory),
+            refreshed.report
+        )
+        try PersonalSyncPreparationService.removeArtifacts(profileID: profile, directory: directory)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: artifacts.backupURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: artifacts.reportURL.path))
+        XCTAssertNil(try PersonalSyncPreparationService.latestReport(profileID: profile, directory: directory))
+        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
+        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
+    }
+
+    func testPreparationSavesBackupButBlocksReadinessWhenReconciliationFindsIssues() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "expected-profile")
+        let task = TenoraTask(title: "Inventoried")
+        container.mainContext.insert(StoredTask(task: task))
+        try container.mainContext.save()
+        _ = try PersonalSyncMetadataStore(modelContext: container.mainContext).backfill(profileID: profile)
+
+        let metadata = try XCTUnwrap(
+            container.mainContext.fetch(FetchDescriptor<StoredSyncMetadata>()).first
+        )
+        metadata.localOwnerProfileID = "different-profile"
+        metadata.scopeValue = SyncRecordScope.household.rawValue
+        let orphan = StoredSyncMetadata(
+            entity: .habit,
+            recordID: UUID().uuidString,
+            localOwnerProfileID: profile,
+            updatedAt: Date()
+        )
+        container.mainContext.insert(orphan)
+        container.mainContext.insert(StoredHabit(habit: Habit(name: "Missing metadata")))
+        try container.mainContext.save()
+
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraSyncPreparationIssues-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let artifacts = try PersonalSyncPreparationService.prepare(
+            context: container.mainContext,
+            transitionPlans: [],
+            profileID: profile,
+            directory: directory
+        )
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: artifacts.backupURL.path))
+        XCTAssertFalse(artifacts.report.isReady)
+        XCTAssertTrue(artifacts.report.issues.contains(.missingMetadata))
+        XCTAssertTrue(artifacts.report.issues.contains(.orphanedLiveMetadata))
+        XCTAssertTrue(artifacts.report.issues.contains(.profileMismatch))
+        XCTAssertTrue(artifacts.report.issues.contains(.scopeMismatch))
+        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
+        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
+    }
+
+    func testBootstrapPlannerAllowsDeviceOnlyWithoutAccountOrCloudEvidence() throws {
+        let profile = LocalProfileID(rawValue: "device-only")
+        let decidedAt = Date(timeIntervalSince1970: 1_800_001_000)
+
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .deviceOnly,
+            profileID: profile,
+            accountUserID: nil,
+            localReport: nil,
+            serverInventory: nil,
+            now: decidedAt
+        )
+
+        XCTAssertEqual(selection.choice, .deviceOnly)
+        XCTAssertEqual(selection.profileID, profile)
+        XCTAssertNil(selection.accountUserID)
+        XCTAssertEqual(selection.decidedAt, decidedAt)
+        XCTAssertTrue(PersonalSyncBootstrapPlanner.isCurrent(
+            selection,
+            profileID: profile,
+            accountUserID: nil,
+            localReport: nil,
+            serverInventory: nil
+        ))
+        XCTAssertFalse(PersonalSyncBootstrapPlanner.isCurrent(
+            selection,
+            profileID: LocalProfileID(rawValue: "another-device"),
+            accountUserID: nil,
+            localReport: nil,
+            serverInventory: nil
+        ))
+    }
+
+    func testBootstrapPlannerNeverSilentlyOverwritesOrCombinesStartingCopies() throws {
+        let profile = LocalProfileID(rawValue: "adult-sync")
+        let accountID = UUID()
+        let report = readyReport()
+        let emptyCloud = serverInventory(recordCount: 0, fingerprint: "empty", revision: 0)
+        let existingCloud = serverInventory(recordCount: 4, fingerprint: "existing", revision: 9)
+
+        XCTAssertThrowsError(try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: existingCloud
+        )) { XCTAssertEqual($0 as? PersonalSyncBootstrapError, .cloudMustBeEmpty) }
+
+        XCTAssertThrowsError(try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: emptyCloud
+        )) { XCTAssertEqual($0 as? PersonalSyncBootstrapError, .cloudCopyRequired) }
+
+        XCTAssertNoThrow(try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: emptyCloud
+        ))
+        XCTAssertNoThrow(try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: existingCloud
+        ))
+    }
+
+    func testCloudBootstrapChoiceRequiresAccountReadyBackupAndInventory() {
+        let profile = LocalProfileID(rawValue: "required-evidence")
+        let accountID = UUID()
+        let report = readyReport()
+        let inventory = serverInventory(recordCount: 0, fingerprint: "empty", revision: 0)
+
+        XCTAssertThrowsError(try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: nil,
+            localReport: report,
+            serverInventory: inventory
+        )) { XCTAssertEqual($0 as? PersonalSyncBootstrapError, .signInRequired) }
+        XCTAssertThrowsError(try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: nil,
+            serverInventory: inventory
+        )) { XCTAssertEqual($0 as? PersonalSyncBootstrapError, .safetyBackupRequired) }
+        XCTAssertThrowsError(try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: nil
+        )) { XCTAssertEqual($0 as? PersonalSyncBootstrapError, .serverInventoryRequired) }
+    }
+
+    func testCloudBootstrapChoiceIsBoundToAccountBackupAndServerEvidence() throws {
+        let profile = LocalProfileID(rawValue: "bound-choice")
+        let accountID = UUID()
+        let report = readyReport()
+        let inventory = serverInventory(recordCount: 0, fingerprint: "server-a", revision: 3)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+
+        XCTAssertTrue(PersonalSyncBootstrapPlanner.isCurrent(
+            selection,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        ))
+        XCTAssertFalse(PersonalSyncBootstrapPlanner.isCurrent(
+            selection,
+            profileID: profile,
+            accountUserID: UUID(),
+            localReport: report,
+            serverInventory: inventory
+        ))
+        XCTAssertFalse(PersonalSyncBootstrapPlanner.isCurrent(
+            selection,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: readyReport(backupDigest: "new-backup"),
+            serverInventory: inventory
+        ))
+        XCTAssertFalse(PersonalSyncBootstrapPlanner.isCurrent(
+            selection,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: serverInventory(recordCount: 0, fingerprint: "server-b", revision: 4)
+        ))
+    }
+
+    func testBootstrapRepositoryIsProfileIsolatedAndRejectsMismatchedProfile() throws {
+        let suiteName = "PersonalSyncBootstrapTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let profileA = LocalProfileID(rawValue: "profile-a")
+        let profileB = LocalProfileID(rawValue: "profile-b")
+        let repositoryA = UserDefaultsPersonalSyncBootstrapRepository(profileID: profileA, defaults: defaults)
+        let repositoryB = UserDefaultsPersonalSyncBootstrapRepository(profileID: profileB, defaults: defaults)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .deviceOnly,
+            profileID: profileA,
+            accountUserID: nil,
+            localReport: nil,
+            serverInventory: nil,
+            now: Date(timeIntervalSince1970: 1_800_000_123)
+        )
+
+        try repositoryA.save(selection)
+        XCTAssertEqual(repositoryA.selection(), selection)
+        XCTAssertNil(repositoryB.selection())
+        XCTAssertThrowsError(try repositoryB.save(selection)) {
+            XCTAssertEqual($0 as? PersonalSyncBootstrapRepositoryError, .profileMismatch)
+        }
+        repositoryA.clear()
+        XCTAssertNil(repositoryA.selection())
+    }
+
+    func testPersonalSyncRemoteContractMatchesServerJSON() throws {
+        let inventoryJSON = Data(#"{"schemaVersion":1,"recordCount":2,"tombstoneCount":1,"highWaterRevision":8,"fingerprint":"abc","entities":{"task":{"recordCount":2,"tombstoneCount":1}}}"#.utf8)
+        let inventory = try JSONDecoder().decode(PersonalSyncServerInventory.self, from: inventoryJSON)
+        XCTAssertEqual(inventory.recordCount, 2)
+        XCTAssertEqual(inventory.entities["task"]?.tombstoneCount, 1)
+
+        let changeJSON = Data(#"{"schemaVersion":1,"changes":[{"revision":8,"entity":"task","recordID":"task-1","operation":"upsert","serverVersion":2,"contentHash":"hash","payload":{"title":"Private"},"deletedAt":null,"changedAt":"2026-11-13T12:00:00Z"}],"nextRevision":8,"highWaterRevision":8,"hasMore":false}"#.utf8)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let page = try decoder.decode(PersonalSyncChangePage.self, from: changeJSON)
+        XCTAssertEqual(page.changes.first?.payload, .object(["title": .string("Private")]))
+        XCTAssertFalse(page.hasMore)
+
+        let mutation = PersonalSyncServerMutation(
+            clientMutationID: UUID(),
+            entity: .task,
+            recordID: "task-1",
+            operation: .upsert,
+            baseServerVersion: 1,
+            payload: .object(["title": .string("Private")])
+        )
+        let encoded = try JSONEncoder().encode(mutation)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        XCTAssertEqual(object["entity"] as? String, "task")
+        XCTAssertEqual(object["recordID"] as? String, "task-1")
+        XCTAssertEqual(object["baseServerVersion"] as? Int, 1)
+        XCTAssertEqual((object["payload"] as? [String: Any])?["title"] as? String, "Private")
+    }
+
+    func testCursorIsProfileAndAccountBoundAndNeverRegresses() throws {
+        let suiteName = "PersonalSyncCursorTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let profile = LocalProfileID(rawValue: "cursor-profile")
+        let accountID = UUID()
+        let repository = UserDefaultsPersonalSyncCursorRepository(profileID: profile, defaults: defaults)
+        let first = PersonalSyncCursor(
+            profileID: profile,
+            accountUserID: accountID,
+            revision: 8,
+            highWaterRevision: 10,
+            updatedAt: Date(timeIntervalSince1970: 1_800_010_000)
+        )
+
+        try repository.save(first)
+        XCTAssertEqual(try repository.load(accountUserID: accountID), first)
+        XCTAssertThrowsError(try repository.load(accountUserID: UUID())) {
+            XCTAssertEqual($0 as? PersonalSyncCursorRepositoryError, .accountMismatch)
+        }
+        XCTAssertThrowsError(try repository.save(PersonalSyncCursor(
+            profileID: profile,
+            accountUserID: accountID,
+            revision: 7,
+            highWaterRevision: 10,
+            updatedAt: Date()
+        ))) {
+            XCTAssertEqual($0 as? PersonalSyncCursorRepositoryError, .revisionRegressed)
+        }
+        XCTAssertEqual(try repository.load(accountUserID: accountID), first)
+    }
+
+    func testAcknowledgementsApplyAtomicallyAndKeepConflictsVisible() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "ack-profile")
+        let accountID = UUID()
+        let task = TenoraTask(title: "Local only")
+        container.mainContext.insert(StoredTask(task: task))
+        try container.mainContext.save()
+        _ = try PersonalSyncMetadataStore(modelContext: container.mainContext).backfill(profileID: profile)
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
+        let mutation = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: task.id.uuidString,
+            operation: .upsert,
+            payload: Data(#"{"title":"Local only"}"#.utf8)
+        )
+        try outbox.enqueue(mutation)
+        let serverMutation = try PersonalSyncMutationEncoder.serverMutation(from: mutation)
+        let batch = PersonalSyncBatch(preparationID: UUID(), mutations: [serverMutation])
+        let acknowledgement = PersonalSyncMutationAcknowledgement(
+            clientMutationID: mutation.id,
+            entity: .task,
+            recordID: task.id.uuidString,
+            status: .applied,
+            failureCode: nil,
+            deduplicated: false,
+            serverVersion: 1,
+            currentServerVersion: nil,
+            serverRevision: 4,
+            contentHash: "content-hash",
+            ordinal: 1
+        )
+
+        try PersonalSyncLocalStateStore(modelContext: container.mainContext).apply(
+            PersonalSyncBatchResult(
+                batchID: batch.batchID,
+                preparationID: batch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: [acknowledgement],
+                highWaterRevision: 4
+            ),
+            for: batch,
+            localMutations: [mutation],
+            profileID: profile,
+            accountUserID: accountID,
+            acknowledgedAt: Date(timeIntervalSince1970: 1_800_010_100)
+        )
+
+        XCTAssertTrue(try outbox.pending(profileID: profile).isEmpty)
+        var metadata = try XCTUnwrap(PersonalSyncMetadataStore(modelContext: container.mainContext).allMetadata().first)
+        XCTAssertEqual(metadata.state, .synchronized)
+        XCTAssertEqual(metadata.ownerUserID, accountID)
+        XCTAssertEqual(metadata.serverVersion, 1)
+
+        let conflicting = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: task.id.uuidString,
+            operation: .upsert,
+            payload: Data(#"{"title":"Changed again"}"#.utf8),
+            baseServerVersion: 1
+        )
+        try outbox.enqueue(conflicting)
+        let conflictBatch = PersonalSyncBatch(
+            preparationID: UUID(),
+            mutations: [try PersonalSyncMutationEncoder.serverMutation(from: conflicting)]
+        )
+        let conflict = PersonalSyncMutationAcknowledgement(
+            clientMutationID: conflicting.id,
+            entity: .task,
+            recordID: task.id.uuidString,
+            status: .conflict,
+            failureCode: "server_version_mismatch",
+            deduplicated: nil,
+            serverVersion: nil,
+            currentServerVersion: 2,
+            serverRevision: 5,
+            contentHash: "remote-hash",
+            ordinal: 1
+        )
+        try PersonalSyncLocalStateStore(modelContext: container.mainContext).apply(
+            PersonalSyncBatchResult(
+                batchID: conflictBatch.batchID,
+                preparationID: conflictBatch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: [conflict],
+                highWaterRevision: 5
+            ),
+            for: conflictBatch,
+            localMutations: [conflicting],
+            profileID: profile,
+            accountUserID: accountID,
+            acknowledgedAt: Date(timeIntervalSince1970: 1_800_010_200)
+        )
+
+        let blocked = try XCTUnwrap(outbox.pending(profileID: profile).first)
+        XCTAssertEqual(blocked.state, .blocked)
+        XCTAssertEqual(blocked.lastFailureCode, "server_version_mismatch")
+        metadata = try XCTUnwrap(PersonalSyncMetadataStore(modelContext: container.mainContext).allMetadata().first)
+        XCTAssertEqual(metadata.state, .conflicted)
+    }
+
+    func testMalformedAcknowledgementLeavesEntireBatchUntouched() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "atomic-profile")
+        let accountID = UUID()
+        let firstTask = TenoraTask(title: "First")
+        let secondTask = TenoraTask(title: "Second")
+        container.mainContext.insert(StoredTask(task: firstTask))
+        container.mainContext.insert(StoredTask(task: secondTask))
+        try container.mainContext.save()
+        _ = try PersonalSyncMetadataStore(modelContext: container.mainContext).backfill(profileID: profile)
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
+        let mutations = [firstTask, secondTask].map {
+            LocalMutation(
+                profileID: profile,
+                entity: .task,
+                recordID: $0.id.uuidString,
+                operation: .upsert,
+                payload: Data(#"{"title":"Local"}"#.utf8)
+            )
+        }
+        try mutations.forEach(outbox.enqueue)
+        let batch = PersonalSyncBatch(
+            preparationID: UUID(),
+            mutations: try mutations.map(PersonalSyncMutationEncoder.serverMutation)
+        )
+        let valid = PersonalSyncMutationAcknowledgement(
+            clientMutationID: mutations[0].id,
+            entity: .task,
+            recordID: mutations[0].recordID,
+            status: .applied,
+            failureCode: nil,
+            deduplicated: false,
+            serverVersion: 1,
+            currentServerVersion: nil,
+            serverRevision: 1,
+            contentHash: "hash",
+            ordinal: 1
+        )
+        let malformed = PersonalSyncMutationAcknowledgement(
+            clientMutationID: nil,
+            entity: .task,
+            recordID: mutations[1].recordID,
+            status: .rejected,
+            failureCode: "invalid_mutation_id",
+            deduplicated: nil,
+            serverVersion: nil,
+            currentServerVersion: nil,
+            serverRevision: nil,
+            contentHash: nil,
+            ordinal: 2
+        )
+
+        XCTAssertThrowsError(try PersonalSyncLocalStateStore(modelContext: container.mainContext).apply(
+            PersonalSyncBatchResult(
+                batchID: batch.batchID,
+                preparationID: batch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: [valid, malformed],
+                highWaterRevision: 1
+            ),
+            for: batch,
+            localMutations: mutations,
+            profileID: profile,
+            accountUserID: accountID,
+            acknowledgedAt: Date()
+        )) {
+            XCTAssertEqual($0 as? PersonalSyncAcknowledgementError, .missingMutationID)
+        }
+        XCTAssertEqual(try outbox.pending(profileID: profile).count, 2)
+        XCTAssertTrue(try PersonalSyncMetadataStore(modelContext: container.mainContext)
+            .allMetadata().allSatisfy { $0.state == .localOnly })
+    }
+
+    func testCoordinatorUsesOnlyInjectedServicesAndAdvancesCursorAfterInboundApply() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "coordinator-profile")
+        let accountID = UUID()
+        let task = TenoraTask(title: "Queued")
+        container.mainContext.insert(StoredTask(task: task))
+        try container.mainContext.save()
+        _ = try PersonalSyncMetadataStore(modelContext: container.mainContext).backfill(profileID: profile)
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
+        let mutation = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: task.id.uuidString,
+            operation: .upsert,
+            payload: Data(#"{"title":"Queued"}"#.utf8)
+        )
+        try outbox.enqueue(mutation)
+        let remote = FakePersonalSyncRemoteService()
+        remote.batchHandler = { batch in
+            PersonalSyncBatchResult(
+                batchID: batch.batchID,
+                preparationID: batch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: batch.mutations.enumerated().map { index, item in
+                    PersonalSyncMutationAcknowledgement(
+                        clientMutationID: item.clientMutationID,
+                        entity: item.entity,
+                        recordID: item.recordID,
+                        status: .applied,
+                        failureCode: nil,
+                        deduplicated: false,
+                        serverVersion: 1,
+                        currentServerVersion: nil,
+                        serverRevision: Int64(index + 1),
+                        contentHash: "hash-\(index)",
+                        ordinal: index + 1
+                    )
+                },
+                highWaterRevision: 1
+            )
+        }
+        remote.changePage = PersonalSyncChangePage(
+            schemaVersion: 1,
+            changes: [PersonalSyncServerChange(
+                revision: 1,
+                entity: .task,
+                recordID: task.id.uuidString,
+                operation: .upsert,
+                serverVersion: 1,
+                contentHash: "hash-0",
+                payload: .object(["title": .string("Queued")]),
+                deletedAt: nil,
+                changedAt: Date(timeIntervalSince1970: 1_800_010_300)
+            )],
+            nextRevision: 1,
+            highWaterRevision: 1,
+            hasMore: false
+        )
+        let suiteName = "PersonalSyncCoordinatorTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let cursor = UserDefaultsPersonalSyncCursorRepository(profileID: profile, defaults: defaults)
+        let inbound = FakePersonalSyncInboundApplier()
+        let report = readyReport()
+        let inventory = serverInventory(recordCount: 0, fingerprint: "empty", revision: 0)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+        let coordinator = PersonalSyncReconciliationCoordinator(
+            remote: remote,
+            outbox: outbox,
+            localState: PersonalSyncLocalStateStore(modelContext: container.mainContext),
+            cursorRepository: cursor,
+            inboundApplier: inbound,
+            profileID: profile,
+            accountUserID: accountID,
+            selection: selection,
+            currentLocalReport: report,
+            currentServerInventory: inventory,
+            policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: true),
+            makeBatchID: { UUID(uuidString: "00000000-0000-0000-0000-000000000555")! }
+        )
+
+        let result = try await coordinator.reconcile(now: Date(timeIntervalSince1970: 1_800_010_400))
+
+        XCTAssertEqual(result.uploadedCount, 1)
+        XCTAssertEqual(result.downloadedCount, 1)
+        XCTAssertEqual(result.cursorRevision, 1)
+        XCTAssertEqual(remote.appliedBatchCount, 1)
+        XCTAssertEqual(remote.readCount, 1)
+        XCTAssertEqual(inbound.receivedChanges, remote.changePage.changes)
+        XCTAssertEqual(try cursor.load(accountUserID: accountID)?.revision, 1)
+        XCTAssertTrue(try outbox.pending(profileID: profile).isEmpty)
+    }
+
+    func testProductionGatesPreventCoordinatorFromCallingRemoteServices() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "gated-profile")
+        let accountID = UUID()
+        let remote = FakePersonalSyncRemoteService()
+        let inbound = FakePersonalSyncInboundApplier()
+        let suiteName = "PersonalSyncDisabledTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let report = readyReport()
+        let inventory = serverInventory(recordCount: 1, fingerprint: "cloud", revision: 1)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+        let coordinator = PersonalSyncReconciliationCoordinator(
+            remote: remote,
+            outbox: SwiftDataMutationOutbox(modelContext: container.mainContext),
+            localState: PersonalSyncLocalStateStore(modelContext: container.mainContext),
+            cursorRepository: UserDefaultsPersonalSyncCursorRepository(profileID: profile, defaults: defaults),
+            inboundApplier: inbound,
+            profileID: profile,
+            accountUserID: accountID,
+            selection: selection
+        )
+
+        let result = try await coordinator.reconcile()
+        XCTAssertEqual(result, .noWork)
+        XCTAssertEqual(remote.appliedBatchCount, 0)
+        XCTAssertEqual(remote.readCount, 0)
+        XCTAssertTrue(inbound.receivedChanges.isEmpty)
+    }
+
+    func testInboundFailureDoesNotAdvanceCursor() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "inbound-failure-profile")
+        let accountID = UUID()
+        let remote = FakePersonalSyncRemoteService()
+        remote.changePage = PersonalSyncChangePage(
+            schemaVersion: 1,
+            changes: [PersonalSyncServerChange(
+                revision: 1,
+                entity: .task,
+                recordID: UUID().uuidString,
+                operation: .delete,
+                serverVersion: 2,
+                contentHash: "deleted-hash",
+                payload: nil,
+                deletedAt: Date(),
+                changedAt: Date()
+            )],
+            nextRevision: 1,
+            highWaterRevision: 1,
+            hasMore: false
+        )
+        let inbound = FakePersonalSyncInboundApplier()
+        inbound.error = FakePersonalSyncError.expected
+        let suiteName = "PersonalSyncInboundFailureTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let cursor = UserDefaultsPersonalSyncCursorRepository(profileID: profile, defaults: defaults)
+        let report = readyReport()
+        let inventory = serverInventory(recordCount: 1, fingerprint: "cloud", revision: 1)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+        let coordinator = PersonalSyncReconciliationCoordinator(
+            remote: remote,
+            outbox: SwiftDataMutationOutbox(modelContext: container.mainContext),
+            localState: PersonalSyncLocalStateStore(modelContext: container.mainContext),
+            cursorRepository: cursor,
+            inboundApplier: inbound,
+            profileID: profile,
+            accountUserID: accountID,
+            selection: selection,
+            currentLocalReport: report,
+            currentServerInventory: inventory,
+            policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: false)
+        )
+
+        do {
+            _ = try await coordinator.reconcile()
+            XCTFail("Inbound application should fail")
+        } catch {
+            XCTAssertEqual(error as? FakePersonalSyncError, .expected)
+        }
+        XCTAssertNil(try cursor.load(accountUserID: accountID))
+    }
+
+    func testEmptyInboundPageCannotSkipCursorForward() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let profile = LocalProfileID(rawValue: "cursor-skip-profile")
+        let accountID = UUID()
+        let remote = FakePersonalSyncRemoteService()
+        remote.changePage = PersonalSyncChangePage(
+            schemaVersion: 1,
+            changes: [],
+            nextRevision: 1,
+            highWaterRevision: 1,
+            hasMore: false
+        )
+        let suiteName = "PersonalSyncCursorSkipTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let cursor = UserDefaultsPersonalSyncCursorRepository(profileID: profile, defaults: defaults)
+        let report = readyReport()
+        let inventory = serverInventory(recordCount: 1, fingerprint: "cloud", revision: 1)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+        let coordinator = PersonalSyncReconciliationCoordinator(
+            remote: remote,
+            outbox: SwiftDataMutationOutbox(modelContext: container.mainContext),
+            localState: PersonalSyncLocalStateStore(modelContext: container.mainContext),
+            cursorRepository: cursor,
+            inboundApplier: FakePersonalSyncInboundApplier(),
+            profileID: profile,
+            accountUserID: accountID,
+            selection: selection,
+            currentLocalReport: report,
+            currentServerInventory: inventory,
+            policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: false)
+        )
+
+        do {
+            _ = try await coordinator.reconcile()
+            XCTFail("An empty page must not advance past the requested cursor")
+        } catch {
+            XCTAssertEqual(error as? PersonalSyncReconciliationError, .invalidChangePage)
+        }
+        XCTAssertNil(try cursor.load(accountUserID: accountID))
+    }
+
+    func testFirstCopyStagerCreatesDeterministicCanonicalJournalForEveryEntity() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "first-copy-profile")
+        let now = Date(timeIntervalSince1970: 1_800_020_000)
+        let task = TenoraTask(title: "First copy", createdAt: now)
+        let habit = Habit(name: "Water", createdAt: now)
+        let completion = HabitCompletion(
+            habitID: habit.id,
+            completionDate: now,
+            xpAwarded: 10,
+            createdAt: now
+        )
+        context.insert(StoredTask(task: task))
+        context.insert(StoredHabit(habit: habit))
+        context.insert(StoredHabitCompletion(completion: completion))
+        context.insert(StoredPlayerProgress(progress: PlayerProgress(totalCompletions: 1)))
+        context.insert(StoredGameUnlock(id: "legacy-leaf", kind: "retired", unlockedAt: now))
+        try context.save()
+        _ = try PersonalSyncMetadataStore(modelContext: context).backfill(profileID: profile, now: now)
+
+        let deletedHabitID = UUID()
+        try PersonalSyncMetadataStore(modelContext: context).recordLocalDeletion(
+            entity: .habit,
+            recordID: deletedHabitID.uuidString,
+            profileID: profile,
+            deletedAt: now
+        )
+        let oldTaskMutation = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: task.id.uuidString,
+            operation: .upsert,
+            payload: try JSONEncoder().encode(task)
+        )
+        let transitionMutation = LocalMutation(
+            profileID: profile,
+            entity: .transitionPlan,
+            recordID: "transition-1",
+            operation: .upsert,
+            payload: Data(#"{"state":"pending"}"#.utf8)
+        )
+        let outbox = SwiftDataMutationOutbox(modelContext: context)
+        try outbox.enqueue(oldTaskMutation)
+        try outbox.enqueue(transitionMutation)
+
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraFirstCopy-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let report = try PersonalSyncPreparationService.prepare(
+            context: context,
+            transitionPlans: [],
+            profileID: profile,
+            now: now,
+            directory: directory
+        ).report
+        let stager = PersonalSyncFirstCopyStager(modelContext: context)
+
+        let first = try stager.stage(report: report, profileID: profile)
+        let firstJournal = try outbox.pending(profileID: profile)
+        let firstSyncMutations = firstJournal.filter { $0.entity != .transitionPlan }
+        let firstIDs = firstSyncMutations.map(\.id)
+
+        XCTAssertEqual(first.mutationCount, 6)
+        XCTAssertEqual(first.mutationIDs, firstIDs.sorted { $0.uuidString < $1.uuidString })
+        XCTAssertEqual(first.replacedMutationCount, 1)
+        XCTAssertEqual(firstJournal.filter { $0.entity == .transitionPlan }, [transitionMutation])
+        XCTAssertEqual(Set(firstSyncMutations.map(\.entity)), Set([
+            .task, .habit, .habitCompletion, .playerProgress, .gameUnlock
+        ]))
+        XCTAssertTrue(firstSyncMutations.allSatisfy { $0.baseServerVersion == 0 })
+        for mutation in firstSyncMutations {
+            XCTAssertNoThrow(try PersonalSyncMutationEncoder.serverMutation(from: mutation))
+        }
+        XCTAssertEqual(
+            firstSyncMutations.first { $0.recordID == deletedHabitID.uuidString }?.operation,
+            .delete
+        )
+        XCTAssertTrue(try PersonalSyncMetadataStore(modelContext: context)
+            .allMetadata().allSatisfy { $0.state == .pendingUpload })
+
+        let second = try stager.stage(report: report, profileID: profile)
+        let secondSyncMutations = try outbox.pending(profileID: profile)
+            .filter { $0.entity != .transitionPlan }
+        XCTAssertEqual(second.mutationIdentifierDigest, first.mutationIdentifierDigest)
+        XCTAssertEqual(Set(secondSyncMutations.map(\.id)), Set(firstIDs))
+        XCTAssertEqual(second.replacedMutationCount, 6)
+        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
+    }
+
+    func testBootstrapSessionRepositoryRejectsIdentityChangesAndProgressRegression() throws {
+        let profile = LocalProfileID(rawValue: "bootstrap-session-profile")
+        let accountID = UUID()
+        let mutationID = UUID()
+        let suiteName = "PersonalSyncBootstrapSessionRepositoryTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let repository = UserDefaultsPersonalSyncBootstrapSessionRepository(
+            profileID: profile,
+            defaults: defaults
+        )
+        let startedAt = Date(timeIntervalSince1970: 1_800_030_000)
+        let session = PersonalSyncBootstrapSession(
+            schemaVersion: 1,
+            sessionID: UUID(),
+            profileID: profile,
+            accountUserID: accountID,
+            choice: .uploadThisDevice,
+            preparationID: UUID(),
+            backupDigest: "backup",
+            initialServerFingerprint: "empty",
+            initialServerHighWaterRevision: 0,
+            mutationIdentifierDigest: "mutation-ids",
+            mutationIDs: [mutationID],
+            confirmedMutationCount: 0,
+            blockedMutationCount: 0,
+            lastServerHighWaterRevision: 0,
+            phase: .uploading,
+            startedAt: startedAt,
+            updatedAt: startedAt
+        )
+
+        try repository.save(session)
+        XCTAssertEqual(try repository.load(accountUserID: accountID), session)
+        XCTAssertThrowsError(try repository.load(accountUserID: UUID())) {
+            XCTAssertEqual($0 as? PersonalSyncBootstrapSessionRepositoryError, .accountMismatch)
+        }
+        let advanced = session.updating(
+            confirmedMutationCount: 1,
+            lastServerHighWaterRevision: 1,
+            phase: .awaitingDownload,
+            at: startedAt.addingTimeInterval(1)
+        )
+        try repository.save(advanced)
+        XCTAssertThrowsError(try repository.save(session)) {
+            XCTAssertEqual($0 as? PersonalSyncBootstrapSessionRepositoryError, .progressRegressed)
+        }
+    }
+
+    func testBootstrapUploadResumesAcrossBatchesAfterCloudBecomesNonempty() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "bootstrap-resume-profile")
+        let accountID = UUID()
+        let preparedAt = Date(timeIntervalSince1970: 1_800_031_000)
+        for index in 0..<205 {
+            context.insert(StoredTask(task: TenoraTask(
+                title: "Task \(index)",
+                createdAt: preparedAt.addingTimeInterval(Double(index))
+            )))
+        }
+        try context.save()
+        _ = try PersonalSyncMetadataStore(modelContext: context).backfill(
+            profileID: profile,
+            now: preparedAt
+        )
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraBootstrapResume-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let report = try PersonalSyncPreparationService.prepare(
+            context: context,
+            transitionPlans: [],
+            profileID: profile,
+            now: preparedAt,
+            directory: directory
+        ).report
+        let initialInventory = serverInventory(recordCount: 0, fingerprint: "empty", revision: 0)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: initialInventory
+        )
+        let suiteName = "PersonalSyncBootstrapResumeTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let sessionRepository = UserDefaultsPersonalSyncBootstrapSessionRepository(
+            profileID: profile,
+            defaults: defaults
+        )
+        let outbox = SwiftDataMutationOutbox(modelContext: context)
+        let session = try PersonalSyncBootstrapSessionService(
+            stager: PersonalSyncFirstCopyStager(modelContext: context),
+            repository: sessionRepository
+        ).beginUpload(
+            selection: selection,
+            report: report,
+            serverInventory: initialInventory,
+            profileID: profile,
+            accountUserID: accountID,
+            now: preparedAt
+        )
+        XCTAssertEqual(session.mutationCount, 205)
+
+        let unrelated = LocalMutation(
+            profileID: profile,
+            entity: .transitionPlan,
+            recordID: "leave-queued",
+            operation: .upsert,
+            payload: Data(#"{"state":"pending"}"#.utf8)
+        )
+        try outbox.enqueue(unrelated)
+        let postSnapshotEdit = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: UUID().uuidString,
+            operation: .upsert,
+            payload: try JSONEncoder().encode(TenoraTask(title: "Created during bootstrap"))
+        )
+        try outbox.enqueue(postSnapshotEdit)
+        let remote = FakePersonalSyncRemoteService()
+        var serverRevision: Int64 = 0
+        remote.batchHandler = { batch in
+            let firstRevision = serverRevision + 1
+            serverRevision += Int64(batch.mutations.count)
+            return PersonalSyncBatchResult(
+                batchID: batch.batchID,
+                preparationID: batch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: batch.mutations.enumerated().map { index, mutation in
+                    PersonalSyncMutationAcknowledgement(
+                        clientMutationID: mutation.clientMutationID,
+                        entity: mutation.entity,
+                        recordID: mutation.recordID,
+                        status: .applied,
+                        failureCode: nil,
+                        deduplicated: false,
+                        serverVersion: 1,
+                        currentServerVersion: nil,
+                        serverRevision: firstRevision + Int64(index),
+                        contentHash: "hash-\(firstRevision + Int64(index))",
+                        ordinal: index + 1
+                    )
+                },
+                highWaterRevision: serverRevision
+            )
+        }
+        var uploadedCounts: [Int] = []
+        for batchIndex in 0..<3 {
+            let coordinator = PersonalSyncReconciliationCoordinator(
+                remote: remote,
+                outbox: outbox,
+                localState: PersonalSyncLocalStateStore(modelContext: context),
+                cursorRepository: UserDefaultsPersonalSyncCursorRepository(
+                    profileID: profile,
+                    defaults: defaults
+                ),
+                inboundApplier: FakePersonalSyncInboundApplier(),
+                profileID: profile,
+                accountUserID: accountID,
+                selection: selection,
+                currentLocalReport: nil,
+                currentServerInventory: serverInventory(
+                    recordCount: max(1, Int(serverRevision)),
+                    fingerprint: "cloud-is-now-nonempty",
+                    revision: serverRevision
+                ),
+                bootstrapSessionRepository: sessionRepository,
+                policy: PersonalSyncExecutionPolicy(allowRead: false, allowWrite: true)
+            )
+            uploadedCounts.append(try await coordinator.reconcile(
+                now: preparedAt.addingTimeInterval(Double(batchIndex + 1))
+            ).uploadedCount)
+        }
+
+        XCTAssertEqual(uploadedCounts, [100, 100, 5])
+        XCTAssertEqual(remote.appliedBatchCount, 3)
+        let completedUpload = try XCTUnwrap(sessionRepository.load(accountUserID: accountID))
+        XCTAssertEqual(completedUpload.confirmedMutationCount, 205)
+        XCTAssertEqual(completedUpload.blockedMutationCount, 0)
+        XCTAssertEqual(completedUpload.lastServerHighWaterRevision, 205)
+        XCTAssertEqual(completedUpload.phase, .awaitingDownload)
+        XCTAssertEqual(
+            Set(try outbox.pending(profileID: profile).map(\.id)),
+            Set([unrelated.id, postSnapshotEdit.id])
+        )
+        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
+    }
+
+    func testBootstrapSessionCompletesOnlyAfterFinalDownloadPage() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "bootstrap-download-profile")
+        let accountID = UUID()
+        let preparedAt = Date(timeIntervalSince1970: 1_800_032_000)
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraBootstrapDownload-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let report = try PersonalSyncPreparationService.prepare(
+            context: context,
+            transitionPlans: [],
+            profileID: profile,
+            now: preparedAt,
+            directory: directory
+        ).report
+        let inventory = serverInventory(recordCount: 0, fingerprint: "empty", revision: 0)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .uploadThisDevice,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+        let suiteName = "PersonalSyncBootstrapDownloadTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let sessionRepository = UserDefaultsPersonalSyncBootstrapSessionRepository(
+            profileID: profile,
+            defaults: defaults
+        )
+        let session = try PersonalSyncBootstrapSessionService(
+            stager: PersonalSyncFirstCopyStager(modelContext: context),
+            repository: sessionRepository
+        ).beginUpload(
+            selection: selection,
+            report: report,
+            serverInventory: inventory,
+            profileID: profile,
+            accountUserID: accountID,
+            now: preparedAt
+        )
+        XCTAssertEqual(session.phase, .awaitingDownload)
+
+        let result = try await PersonalSyncReconciliationCoordinator(
+            remote: FakePersonalSyncRemoteService(),
+            outbox: SwiftDataMutationOutbox(modelContext: context),
+            localState: PersonalSyncLocalStateStore(modelContext: context),
+            cursorRepository: UserDefaultsPersonalSyncCursorRepository(
+                profileID: profile,
+                defaults: defaults
+            ),
+            inboundApplier: FakePersonalSyncInboundApplier(),
+            profileID: profile,
+            accountUserID: accountID,
+            selection: selection,
+            bootstrapSessionRepository: sessionRepository,
+            policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: false)
+        ).reconcile(now: preparedAt.addingTimeInterval(1))
+
+        XCTAssertEqual(result.downloadedCount, 0)
+        XCTAssertEqual(result.cursorRevision, 0)
+        XCTAssertEqual(
+            try sessionRepository.load(accountUserID: accountID)?.phase,
+            .complete
+        )
+        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
+    }
+
+    func testFirstCopyStagerRejectsContentChangedAfterSafetyBackup() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "stale-first-copy-profile")
+        let task = TenoraTask(title: "Backed up value")
+        context.insert(StoredTask(task: task))
+        try context.save()
+        _ = try PersonalSyncMetadataStore(modelContext: context).backfill(profileID: profile)
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraStaleFirstCopy-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let report = try PersonalSyncPreparationService.prepare(
+            context: context,
+            transitionPlans: [],
+            profileID: profile,
+            directory: directory
+        ).report
+        let stored = try XCTUnwrap(context.fetch(FetchDescriptor<StoredTask>()).first)
+        stored.title = "Changed after backup"
+        try context.save()
+
+        XCTAssertThrowsError(try PersonalSyncFirstCopyStager(modelContext: context).stage(
+            report: report,
+            profileID: profile
+        )) {
+            XCTAssertEqual($0 as? PersonalSyncFirstCopyStagingError, .stalePreparation)
+        }
+        XCTAssertTrue(try SwiftDataMutationOutbox(modelContext: context).pending(profileID: profile).isEmpty)
+        XCTAssertEqual(
+            try PersonalSyncMetadataStore(modelContext: context).allMetadata().first?.state,
+            .localOnly
+        )
+    }
+
+    func testInboundApplierPersistsAllEntitiesAndReplaysWithoutDuplicates() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "inbound-all-profile")
+        let accountID = UUID()
+        let now = Date(timeIntervalSince1970: 1_800_021_000)
+        let task = TenoraTask(title: "Cloud task", createdAt: now)
+        let habit = Habit(name: "Cloud habit", createdAt: now)
+        let completion = HabitCompletion(
+            habitID: habit.id,
+            completionDate: now,
+            xpAwarded: 0,
+            createdAt: now
+        )
+        let progress = PlayerProgress(totalCompletions: 3, currentMomentum: 2)
+        let unlock = GameUnlockBackup(StoredGameUnlock(id: "cloud-leaf", kind: "retired", unlockedAt: now))
+        let changes = [
+            serverChange(revision: 1, entity: .task, recordID: task.id.uuidString, value: task, changedAt: now),
+            serverChange(revision: 2, entity: .habit, recordID: habit.id.uuidString, value: habit, changedAt: now),
+            serverChange(revision: 3, entity: .habitCompletion, recordID: completion.id.uuidString, value: completion, changedAt: now),
+            serverChange(revision: 4, entity: .playerProgress, recordID: "local-player", value: progress, changedAt: now),
+            serverChange(revision: 5, entity: .gameUnlock, recordID: unlock.id, value: unlock, changedAt: now)
+        ]
+        let applier = SwiftDataPersonalSyncInboundChangeApplier(modelContext: context)
+
+        try applier.apply(changes, profileID: profile, accountUserID: accountID)
+        try applier.apply(changes, profileID: profile, accountUserID: accountID)
+
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).map(\.domainModel), [task])
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredHabit>()).map(\.domainModel), [habit])
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredHabitCompletion>()).map(\.domainModel), [completion])
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredPlayerProgress>()).map(\.domainModel), [progress])
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredGameUnlock>()).map(GameUnlockBackup.init), [unlock])
+        let metadata = try PersonalSyncMetadataStore(modelContext: context).allMetadata()
+        XCTAssertEqual(metadata.count, 5)
+        XCTAssertTrue(metadata.allSatisfy {
+            $0.ownerUserID == accountID && $0.state == .synchronized && $0.serverVersion == 1
+        })
+
+        let deletedAt = now.addingTimeInterval(60)
+        try applier.apply([PersonalSyncServerChange(
+            revision: 6,
+            entity: .task,
+            recordID: task.id.uuidString,
+            operation: .delete,
+            serverVersion: 2,
+            contentHash: "deleted-task",
+            payload: nil,
+            deletedAt: deletedAt,
+            changedAt: deletedAt
+        )], profileID: profile, accountUserID: accountID)
+
+        XCTAssertTrue(try context.fetch(FetchDescriptor<StoredTask>()).isEmpty)
+        let taskMetadata = try XCTUnwrap(PersonalSyncMetadataStore(modelContext: context)
+            .allMetadata().first { $0.entity == .task })
+        XCTAssertEqual(taskMetadata.deletedAt, deletedAt)
+        XCTAssertEqual(taskMetadata.serverVersion, 2)
+    }
+
+    func testInboundApplierRefusesPendingMutationAndLeavesWholePageUntouched() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "inbound-conflict-profile")
+        let accountID = UUID()
+        let localTask = TenoraTask(title: "Local pending")
+        context.insert(StoredTask(task: localTask))
+        try context.save()
+        _ = try PersonalSyncMetadataStore(modelContext: context).backfill(profileID: profile)
+        try SwiftDataMutationOutbox(modelContext: context).enqueue(LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: localTask.id.uuidString,
+            operation: .upsert,
+            payload: try JSONEncoder().encode(localTask)
+        ))
+        let remoteHabit = Habit(name: "Must not appear")
+        let changes = [
+            serverChange(revision: 1, entity: .habit, recordID: remoteHabit.id.uuidString, value: remoteHabit),
+            serverChange(revision: 2, entity: .task, recordID: localTask.id.uuidString, value: localTask)
+        ]
+
+        XCTAssertThrowsError(try SwiftDataPersonalSyncInboundChangeApplier(modelContext: context).apply(
+            changes,
+            profileID: profile,
+            accountUserID: accountID
+        )) {
+            XCTAssertEqual($0 as? PersonalSyncInboundApplicationError, .localMutationConflict)
+        }
+        XCTAssertTrue(try context.fetch(FetchDescriptor<StoredHabit>()).isEmpty)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).first?.domainModel, localTask)
+    }
+
+    func testInboundApplierDoesNotSilentlyMergeLocalOnlyContent() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "local-only-profile")
+        let accountID = UUID()
+        let localTask = TenoraTask(title: "Keep local")
+        let remoteTask = TenoraTask(id: localTask.id, title: "Cloud replacement")
+        context.insert(StoredTask(task: localTask))
+        try context.save()
+
+        XCTAssertThrowsError(try SwiftDataPersonalSyncInboundChangeApplier(modelContext: context).apply(
+            [serverChange(revision: 1, entity: .task, recordID: remoteTask.id.uuidString, value: remoteTask)],
+            profileID: profile,
+            accountUserID: accountID
+        )) {
+            XCTAssertEqual($0 as? PersonalSyncInboundApplicationError, .localOnlyRecordConflict)
+        }
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).first?.domainModel, localTask)
+        XCTAssertTrue(try context.fetch(FetchDescriptor<StoredSyncMetadata>()).isEmpty)
+    }
+
+    func testAllPersonalSyncGatesRemainDisabled() {
+        XCTAssertFalse(TenoraFeatures.personalSyncSetupEnabled)
+        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
+        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
+    }
+
+    private func readyReport(backupDigest: String = "backup-a") -> PersonalSyncReconciliationReport {
+        PersonalSyncReconciliationReport(
+            format: PersonalSyncReconciliationReport.format,
+            version: PersonalSyncReconciliationReport.currentVersion,
+            preparationID: UUID(uuidString: "00000000-0000-0000-0000-000000000100")!,
+            preparedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            profileFingerprint: "profile",
+            backupFilename: "Pre-Upload Backup.json",
+            backupByteCount: 128,
+            backupDigest: backupDigest,
+            entities: [],
+            transitionPlanCount: 0,
+            transitionPlanIdentifierDigest: "transitions",
+            transitionPlanContentDigest: "transition-content",
+            journal: PersonalSyncJournalReconciliation(
+                mutationCount: 0,
+                pendingCount: 0,
+                retryScheduledCount: 0,
+                blockedCount: 0,
+                invalidEntryCount: 0,
+                identifierDigest: "journal-ids",
+                mutationDigest: "journal"
+            ),
+            issues: []
+        )
+    }
+
+    private func serverInventory(
+        recordCount: Int,
+        fingerprint: String,
+        revision: Int64
+    ) -> PersonalSyncServerInventory {
+        PersonalSyncServerInventory(
+            schemaVersion: 1,
+            recordCount: recordCount,
+            tombstoneCount: 0,
+            highWaterRevision: revision,
+            fingerprint: fingerprint,
+            entities: [:]
+        )
+    }
+
+    private func serverChange<Value: Encodable>(
+        revision: Int64,
+        entity: SyncEntity,
+        recordID: String,
+        value: Value,
+        changedAt: Date = Date(timeIntervalSince1970: 1_800_022_000)
+    ) -> PersonalSyncServerChange {
+        PersonalSyncServerChange(
+            revision: revision,
+            entity: entity,
+            recordID: recordID,
+            operation: .upsert,
+            serverVersion: 1,
+            contentHash: "hash-\(revision)",
+            payload: try! JSONDecoder().decode(
+                PersonalSyncJSONValue.self,
+                from: JSONEncoder().encode(value)
+            ),
+            deletedAt: nil,
+            changedAt: changedAt
+        )
+    }
+}
+
+@MainActor
+private final class FakePersonalSyncRemoteService: PersonalSyncRemoteService {
+    var appliedBatchCount = 0
+    var readCount = 0
+    var batchHandler: ((PersonalSyncBatch) throws -> PersonalSyncBatchResult)?
+    var changePage = PersonalSyncChangePage(
+        schemaVersion: 1,
+        changes: [],
+        nextRevision: 0,
+        highWaterRevision: 0,
+        hasMore: false
+    )
+
+    func fetchPersonalSyncInventory() async throws -> PersonalSyncServerInventory {
+        PersonalSyncServerInventory(
+            schemaVersion: 1,
+            recordCount: 0,
+            tombstoneCount: 0,
+            highWaterRevision: 0,
+            fingerprint: "empty",
+            entities: [:]
+        )
+    }
+
+    func applyPersonalSyncBatch(_ batch: PersonalSyncBatch) async throws -> PersonalSyncBatchResult {
+        appliedBatchCount += 1
+        guard let batchHandler else { throw FakePersonalSyncError.expected }
+        return try batchHandler(batch)
+    }
+
+    func readPersonalSyncChanges(afterRevision: Int64, limit: Int) async throws -> PersonalSyncChangePage {
+        readCount += 1
+        return changePage
+    }
+}
+
+@MainActor
+private final class FakePersonalSyncInboundApplier: PersonalSyncInboundChangeApplier {
+    var receivedChanges: [PersonalSyncServerChange] = []
+    var error: Error?
+
+    func apply(
+        _ changes: [PersonalSyncServerChange],
+        profileID: LocalProfileID,
+        accountUserID: UUID
+    ) throws {
+        if let error { throw error }
+        receivedChanges.append(contentsOf: changes)
+    }
+}
+
+private enum FakePersonalSyncError: Error, Equatable {
+    case expected
 }

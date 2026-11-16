@@ -2,7 +2,7 @@ import Foundation
 
 struct LocalMutation: Identifiable, Codable, Equatable, Sendable {
     enum Entity: String, Codable, Sendable {
-        case task, habit, habitCompletion, transitionPlan
+        case task, habit, habitCompletion, playerProgress, gameUnlock, transitionPlan
     }
 
     enum Operation: String, Codable, Sendable {

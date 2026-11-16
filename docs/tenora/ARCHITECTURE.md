@@ -1,7 +1,7 @@
 # Tenora Family Transition — Architecture Audit and Recommendation
 
 **Audit date:** October 23, 2026
-**Scope:** Repository through the Step 04 household-routine details and editing slice.
+**Scope:** Repository through the Step 04 private per-member household-task attention slice.
 
 ## Executive recommendation
 
@@ -117,14 +117,17 @@ live account switching belongs to Phase 3.
 
 | Location | Information |
 |---|---|
-| Standard `UserDefaults` | `UserDefaultsSettingsRepository` stores Tenora preferences under `profile.<profile>.settings.v1.*`. The offline profile copies and mirrors legacy keys for compatibility. Agent Bridge preferences remain isolated in its disabled subsystem. |
+| Standard `UserDefaults` | `UserDefaultsSettingsRepository` stores Tenora preferences under `profile.<profile>.settings.v1.*`. The offline profile copies and mirrors legacy keys for compatibility. Personal-sync bootstrap evidence, content-free first-upload session, and inbound cursor use separate profile keys; the session and cursor are account-bound and reject regression. Agent Bridge preferences remain isolated in its disabled subsystem. |
 | App Group `UserDefaults` | Active-profile marker plus profile-keyed task/calendar widget snapshot, habit widget snapshot, and queued interactive habit-completion IDs |
-| Application Support JSON | `FileMutationOutbox` stores durable mutation envelopes in one atomic file per local profile. Nothing reads these files for upload yet. |
+| Application Support JSON | `FileMutationOutbox` is now a legacy/import-only queue. Pending Phase 2 envelopes move idempotently into the profile's SwiftData journal before the source file is cleared. |
 | Keychain | Supabase account session through the supported SDK default; disabled Agent Bridge tokens remain in their separate Keychain entry |
 | EventKit | Calendar events are read live and are not persisted in SwiftData |
 
-The profile namespace now prevents ordinary cross-profile reads, but deletion and export
-must still coordinate SwiftData, settings, outbox, App Group state, and Keychain.
+The profile namespace now prevents ordinary cross-profile reads. Task and habit content,
+sync metadata, and mutation envelopes share one SwiftData transaction; a nontransactional
+outbox is rejected and the repository rolls back its pending model changes. Deletion and
+export must still coordinate SwiftData, settings, the legacy import location, App Group
+state, and Keychain.
 
 ### Backup, restore, and deletion
 
@@ -137,6 +140,15 @@ Restore verifies the checksum and record relationships, stages all records in an
 in-memory store, writes a pre-restore recovery backup in Application Support, then replaces
 live SwiftData records inside a transaction. The UI requires explicit confirmation and
 reloads stores, transition plans, and focus afterward.
+
+Before any future personal upload, `PersonalSyncPreparationService` writes and reopens a
+complete backup in a profile-scoped Application Support directory. It then creates a
+separate versioned report containing only counts, state totals, and stable SHA-256
+fingerprints for IDs, record content, metadata, transitions, and pending mutations. The
+report exposes no raw identifiers or user content. Consistency issues make the report not
+ready but do not remove the recovery backup. Both artifacts are removed during local-data
+deletion, and restore invalidates the prior report. No uploader or feature gate consumes
+these artifacts yet.
 
 Remaining gaps:
 
@@ -284,7 +296,14 @@ flowchart LR
 2. **Domain:** Existing priority, availability, resurfacing, recovery, and habit engines remain deterministic and provider-independent.
 3. **Repository:** Task, habit, completion, retained progress, transition, settings, and profile protocols are implemented locally. Household repositories arrive only with the household model. Phase 4 must make local data and outbox writes transactionally consistent before transmission.
 4. **Local database:** Versioned SwiftData contains personal and cached shared records plus sync metadata. Secrets stay in Keychain.
-5. **Sync coordinator:** Uploads idempotent mutations, downloads changes after a cursor, updates local state, resolves expected conflicts, and reports actionable failures without blocking personal use.
+5. **Sync coordinator:** A deterministic injected coordinator now validates and applies
+   acknowledgements, schedules transport retries, validates inbound pages, and advances a
+   durable cursor only after an idempotent applier succeeds. A canonical first-copy stager
+   creates durable mutations for all five personal record types, and the real inbound
+   applier commits a whole page to SwiftData transactionally while rejecting implicit
+   merges. A content-free bootstrap session binds a first upload to the opaque IDs of the
+   exact verified snapshot, resumes it over bounded batches, and completes after the final
+   cursor page. Production still does not construct or schedule the coordinator.
 6. **Auth session:** Owns account state independently from Agent Bridge and maps the provider identity to a stable Tenora user UUID.
 
 ### Server layers
@@ -326,6 +345,7 @@ Implemented identity and Step 03 foundation:
 - `household_tasks(id, household_id, title, notes, status, priority, due_at, scheduled_at, estimated_duration_minutes, assigned_to, created_by, updated_by, completed_by, completed_at, version, created_at, updated_at, deleted_at)`
 - `household_task_events(id, task_id, household_id, actor_user_id, event_type, task_version, occurred_at)`
 - `household_task_comments(id, task_id, household_id, author_user_id, body, created_at)`
+- `household_task_preferences(task_id, household_id, user_id, keep_in_front_until, created_at, updated_at)`
 - `household_routines(id, household_id, title, notes, status, weekdays, assigned_to, created_by, updated_by, version, created_at, updated_at, archived_at)`
 - `household_routine_completions(id, routine_id, household_id, occurrence_date, completed_by, completed_at)`
 
@@ -366,7 +386,10 @@ Tasks screen explicitly names the household scope and supports create, assignmen
 detail editing, completion/reopen, refresh, and soft removal. A task detail timeline reads
 the immutable server events and resolves actors to household member names. The same
 detail surface shows named, timestamped comments as a distinct shared record rather than
-editing task notes. Mutations include the last server version;
+editing task notes. Private per-adult attention rows let one adult keep a shared task in
+front without exposing that choice to another member or changing the shared task. The
+database derives the preference owner, RLS returns only that adult's rows, and the iOS
+store clears the state on household or account changes. Mutations include the last server version;
 a stale write is rejected and followed by a list refresh. No personal SwiftData task is
 read, converted, or uploaded by this flow. Realtime subscriptions, durable offline writes,
 and merge/conflict UI are not yet implemented.
@@ -375,7 +398,7 @@ Planned shared-record and synchronization work after the permission gate:
 
 - `task_participants(task_id, user_id, permission)` only when selected-member sharing is introduced
 - `habits` and `habit_completions` with the same scope rules; keep personal by default
-- `member_task_preferences(user_id, task_id, keep_in_front_until, local_attention_fields…)`
+- Additional private member-task fields only when a concrete ADHD-support workflow needs them
 - `availability_blocks(id, user_id, household_id, starts_at, ends_at, expires_at)` with no event content
 - `sync_changes(sequence, household_id, user_id, entity_type, entity_id, operation, version, changed_at)` or an equivalent change-feed abstraction
 - `audit_events(id, actor_user_id, household_id, action, target_type, target_id, security_context, created_at)`
@@ -426,6 +449,49 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 5. The client downloads changes after its cursor, including tombstones.
 6. Local records are reconciled; accepted mutations leave the outbox only after acknowledgement.
 7. Realtime/APNs wakes sync but never replaces cursor catch-up.
+
+### Implemented server boundary
+
+The development Supabase project now implements the server half of this protocol without
+enabling the client. `personal_sync_records` holds only the latest owner-scoped state,
+`personal_sync_changes` provides a monotonic cursor, and
+`personal_sync_mutation_receipts` makes mutation retries durable. The mobile roles have no
+raw-table privileges. Three authenticated RPCs derive the owner from `auth.uid()`:
+
+- `apply_personal_sync_batch` validates bounded inputs, locks keys in a stable order,
+  applies optimistic versions/tombstones, and returns one durable acknowledgement per
+  valid mutation ID;
+- `personal_sync_inventory` returns counts and a deterministic fingerprint without IDs or
+  content;
+- `read_personal_sync_changes` returns the caller's current record state after a cursor so
+  older log entries cannot resurrect deleted payloads.
+
+These commands intentionally use a restricted `SECURITY DEFINER` boundary because the app
+has no direct table grants. Each command performs an explicit authenticated Tenora identity
+check, uses an empty `search_path`, and filters exclusively by the derived owner. The iOS
+adapter now has typed inventory, mutation-batch, acknowledgement, and change-page contracts
+for these commands. The setup/read/write gates remain false, so no enabled app path invokes
+them yet.
+
+### Starting-copy decision boundary
+
+Tenora does not infer that a newly signed-in account should upload, download, or combine
+data. The bootstrap planner permits only device-only operation, seeding an empty cloud copy
+from this device, or using an existing nonempty cloud copy. Cloud choices require a verified
+local preparation report and a current content-free server inventory. The persisted choice
+is local-profile isolated and binds the account UUID, preparation UUID, backup digest,
+server fingerprint, and high-water revision. A changed account or either changed evidence
+set invalidates the choice. Refresh, restore, and local deletion also clear it. Automatic
+merge is intentionally absent; later reconciliation must present a visible recovery choice
+instead of silently selecting a winner.
+
+For upload-this-device, a durable bootstrap session freezes the exact canonical mutation
+IDs produced from that evidence. It does not expose record identities or content. The
+coordinator may continue that session after its own earlier batches make the cloud
+inventory nonempty, but it cannot absorb transition work or edits created after staging.
+Journal-derived progress makes restart between local acknowledgement and session saving
+recoverable. A blocked snapshot mutation blocks the session, and completion requires the
+final validated cursor page.
 
 ### Conflict policy
 
@@ -491,7 +557,7 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 | Risk | Severity | Evidence | Mitigation |
 |---|---|---|---|
 | SwiftData evolution loses or rejects released stores | Critical after first public release | V1 and a generated legacy-store test exist; pre-release historical fixtures were waived because development data may be discarded | Capture immutable release fixtures before V2 and require upgrade/retry tests for every post-release schema change |
-| Privacy leak across adults/households | Critical | Current records have no scope/owner fields | Explicit scope, RLS, command authorization, adversarial cross-tenant tests |
+| Privacy leak across adults/households | Critical | Local personal metadata and owner-derived server RLS now exist; the client transport and consent flow remain disabled | Keep raw-table grants closed, preserve explicit scope, and require adversarial cross-tenant tests for every command/transport change |
 | Existing records accidentally become shared | Critical | No current notion of personal vs shared | Backfill personal only; explicit share confirmation; migration tests |
 | Whole-snapshot overwrite/data loss | Critical | Agent Bridge replaces one JSON snapshot | New incremental protocol with versions, mutations, tombstones, cursors |
 | Fragmented local state is omitted from migration | High | SwiftData + multiple defaults suites + Keychain + EventKit | Formal data inventory, settings repository, export schema, per-key tests |

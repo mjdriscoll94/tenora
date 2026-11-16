@@ -14,13 +14,14 @@ final class HouseholdTaskStoreTests: XCTestCase {
     }
 
     func testSignedOutRefreshClearsSharedTasks() async {
-        let service = FakeHouseholdTaskService(tasks: [sampleTask])
+        let service = FakeHouseholdTaskService(tasks: [sampleTask], preferences: [samplePreference])
         let store = HouseholdTaskStore(service: service)
         await store.refresh(household: household)
 
         await store.refresh(household: nil)
 
         XCTAssertTrue(store.tasks.isEmpty)
+        XCTAssertTrue(store.attentionPreferencesByTaskID.isEmpty)
     }
 
     func testCreateTrimsTitleAndAddsReturnedTask() async {
@@ -122,8 +123,55 @@ final class HouseholdTaskStoreTests: XCTestCase {
         XCTAssertEqual(store.comments(for: sampleTask.id).first?.authorUserID, memberID)
     }
 
+    func testRefreshLoadsOnlyTheCurrentAdultsAttentionPreferences() async {
+        let service = FakeHouseholdTaskService(tasks: [sampleTask], preferences: [samplePreference])
+        let store = HouseholdTaskStore(service: service, calendar: calendar)
+
+        await store.refresh(household: household)
+
+        XCTAssertTrue(store.isKeptInFront(sampleTask, at: referenceDate))
+        XCTAssertEqual(service.fetchedPreferenceHouseholdID, householdID)
+    }
+
+    func testKeepInFrontUsesTheEndOfTheCurrentLocalDay() async {
+        let service = FakeHouseholdTaskService(tasks: [sampleTask])
+        let store = HouseholdTaskStore(service: service, calendar: calendar)
+        await store.refresh(household: household)
+
+        await store.setKeepInFront(true, for: sampleTask, at: referenceDate)
+
+        XCTAssertEqual(service.setKeepInFrontUntil, nextDay)
+        XCTAssertTrue(store.isKeptInFront(sampleTask, at: referenceDate))
+    }
+
+    func testStopKeepingInFrontRemovesOnlyTheCurrentAdultsPreference() async {
+        let service = FakeHouseholdTaskService(tasks: [sampleTask], preferences: [samplePreference])
+        let store = HouseholdTaskStore(service: service, calendar: calendar)
+        await store.refresh(household: household)
+
+        await store.setKeepInFront(false, for: sampleTask, at: referenceDate)
+
+        XCTAssertEqual(service.setKeepInFrontCallCount, 1)
+        XCTAssertNil(service.setKeepInFrontUntil)
+        XCTAssertFalse(store.isKeptInFront(sampleTask, at: referenceDate))
+    }
+
     private let memberID = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!
     private let householdID = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB")!
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }
+
+    private var referenceDate: Date {
+        calendar.date(from: DateComponents(year: 2026, month: 10, day: 30, hour: 12))!
+    }
+
+    private var nextDay: Date {
+        calendar.date(from: DateComponents(year: 2026, month: 10, day: 31))!
+    }
 
     private var household: HouseholdSnapshot {
         HouseholdSnapshot(
@@ -190,6 +238,17 @@ final class HouseholdTaskStoreTests: XCTestCase {
             createdAt: Date(timeIntervalSince1970: 102)
         )
     }
+
+    private var samplePreference: HouseholdTaskAttentionPreference {
+        HouseholdTaskAttentionPreference(
+            taskID: sampleTask.id,
+            householdID: householdID,
+            userID: memberID,
+            keepInFrontUntil: nextDay,
+            createdAt: referenceDate,
+            updatedAt: referenceDate
+        )
+    }
 }
 
 private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked Sendable {
@@ -203,15 +262,21 @@ private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked S
     var comments: [HouseholdTaskComment]
     var fetchedCommentTaskID: UUID?
     var addedCommentBody: String?
+    var preferences: [HouseholdTaskAttentionPreference]
+    var fetchedPreferenceHouseholdID: UUID?
+    var setKeepInFrontUntil: Date?
+    var setKeepInFrontCallCount = 0
 
     init(
         tasks: [HouseholdTask],
         events: [HouseholdTaskEvent] = [],
-        comments: [HouseholdTaskComment] = []
+        comments: [HouseholdTaskComment] = [],
+        preferences: [HouseholdTaskAttentionPreference] = []
     ) {
         self.tasks = tasks
         self.events = events
         self.comments = comments
+        self.preferences = preferences
     }
 
     func fetchHouseholdTasks(householdID: UUID) async throws -> [HouseholdTask] {
@@ -293,6 +358,34 @@ private final class FakeHouseholdTaskService: HouseholdTaskService, @unchecked S
         )
         comments.append(comment)
         return comment
+    }
+
+    func fetchHouseholdTaskAttentionPreferences(householdID: UUID) async throws -> [HouseholdTaskAttentionPreference] {
+        fetchedPreferenceHouseholdID = householdID
+        return preferences
+    }
+
+    func setHouseholdTaskKeepInFront(
+        _ task: HouseholdTask,
+        until: Date?
+    ) async throws -> HouseholdTaskAttentionPreference? {
+        setKeepInFrontCallCount += 1
+        setKeepInFrontUntil = until
+        guard let until else {
+            preferences.removeAll { $0.taskID == task.id }
+            return nil
+        }
+        let preference = HouseholdTaskAttentionPreference(
+            taskID: task.id,
+            householdID: task.householdID,
+            userID: UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")!,
+            keepInFrontUntil: until,
+            createdAt: Date(timeIntervalSince1970: 100),
+            updatedAt: Date(timeIntervalSince1970: 100)
+        )
+        preferences.removeAll { $0.taskID == task.id }
+        preferences.append(preference)
+        return preference
     }
 }
 

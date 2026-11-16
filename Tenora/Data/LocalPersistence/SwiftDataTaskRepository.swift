@@ -23,50 +23,60 @@ final class SwiftDataTaskRepository: TaskRepository {
     }
 
     func save(_ task: TenoraTask) async throws {
-        let taskID = task.id
-        let descriptor = FetchDescriptor<StoredTask>(
-            predicate: #Predicate { $0.id == taskID }
-        )
+        do {
+            let taskID = task.id
+            let descriptor = FetchDescriptor<StoredTask>(
+                predicate: #Predicate { $0.id == taskID }
+            )
 
-        if let storedTask = try modelContext.fetch(descriptor).first {
-            storedTask.update(from: task)
-        } else {
-            modelContext.insert(StoredTask(task: task))
-        }
-        try syncMetadata.recordLocalUpsert(
-            entity: .task,
-            recordID: task.id.uuidString,
-            profileID: profileID
-        )
-        try outbox?.stage(LocalMutation(
-            profileID: profileID,
-            entity: .task,
-            recordID: task.id.uuidString,
-            operation: .upsert,
-            payload: try JSONEncoder().encode(task)
-        ))
-        try modelContext.save()
-    }
-
-    func delete(id: UUID) async throws {
-        let taskID = id
-        let descriptor = FetchDescriptor<StoredTask>(
-            predicate: #Predicate { $0.id == taskID }
-        )
-        if let storedTask = try modelContext.fetch(descriptor).first {
-            modelContext.delete(storedTask)
-            try syncMetadata.recordLocalDeletion(
+            if let storedTask = try modelContext.fetch(descriptor).first {
+                storedTask.update(from: task)
+            } else {
+                modelContext.insert(StoredTask(task: task))
+            }
+            try syncMetadata.recordLocalUpsert(
                 entity: .task,
-                recordID: id.uuidString,
+                recordID: task.id.uuidString,
                 profileID: profileID
             )
             try outbox?.stage(LocalMutation(
                 profileID: profileID,
                 entity: .task,
-                recordID: id.uuidString,
-                operation: .delete
+                recordID: task.id.uuidString,
+                operation: .upsert,
+                payload: try JSONEncoder().encode(task)
             ))
             try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    func delete(id: UUID) async throws {
+        do {
+            let taskID = id
+            let descriptor = FetchDescriptor<StoredTask>(
+                predicate: #Predicate { $0.id == taskID }
+            )
+            if let storedTask = try modelContext.fetch(descriptor).first {
+                modelContext.delete(storedTask)
+                try syncMetadata.recordLocalDeletion(
+                    entity: .task,
+                    recordID: id.uuidString,
+                    profileID: profileID
+                )
+                try outbox?.stage(LocalMutation(
+                    profileID: profileID,
+                    entity: .task,
+                    recordID: id.uuidString,
+                    operation: .delete
+                ))
+                try modelContext.save()
+            }
+        } catch {
+            modelContext.rollback()
+            throw error
         }
     }
 

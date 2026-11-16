@@ -5,29 +5,44 @@ final class HouseholdTaskStore: ObservableObject {
     @Published private(set) var tasks: [HouseholdTask] = []
     @Published private(set) var eventsByTaskID: [UUID: [HouseholdTaskEvent]] = [:]
     @Published private(set) var commentsByTaskID: [UUID: [HouseholdTaskComment]] = [:]
+    @Published private(set) var attentionPreferencesByTaskID: [UUID: HouseholdTaskAttentionPreference] = [:]
     @Published private(set) var isWorking = false
     @Published var message: String?
 
     let isConfigured: Bool
     private let service: any HouseholdTaskService
+    private let calendar: Calendar
     private var householdID: UUID?
 
-    init(service: any HouseholdTaskService) {
+    init(service: any HouseholdTaskService, calendar: Calendar = .current) {
         self.service = service
+        self.calendar = calendar
         isConfigured = service.isConfigured
     }
 
     func refresh(household: HouseholdSnapshot?) async {
+        if householdID != household?.id {
+            eventsByTaskID = [:]
+            commentsByTaskID = [:]
+            attentionPreferencesByTaskID = [:]
+        }
         householdID = household?.id
         guard let householdID else {
             tasks = []
             eventsByTaskID = [:]
             commentsByTaskID = [:]
+            attentionPreferencesByTaskID = [:]
             message = nil
             return
         }
         await perform {
-            tasks = try await service.fetchHouseholdTasks(householdID: householdID)
+            async let loadedTasks = service.fetchHouseholdTasks(householdID: householdID)
+            async let loadedPreferences = service.fetchHouseholdTaskAttentionPreferences(householdID: householdID)
+            let (tasks, preferences) = try await (loadedTasks, loadedPreferences)
+            self.tasks = tasks
+            attentionPreferencesByTaskID = Dictionary(
+                uniqueKeysWithValues: preferences.map { ($0.taskID, $0) }
+            )
         }
     }
 
@@ -128,6 +143,34 @@ final class HouseholdTaskStore: ObservableObject {
         commentsByTaskID[taskID] ?? []
     }
 
+    func isKeptInFront(_ task: HouseholdTask, at date: Date = Date()) -> Bool {
+        attentionPreferencesByTaskID[task.id]?.isKeptInFront(at: date, calendar: calendar) == true
+    }
+
+    func setKeepInFront(_ keepInFront: Bool, for task: HouseholdTask, at date: Date = Date()) async {
+        guard task.status != .completed else {
+            message = "Reopen this task before keeping it in front."
+            return
+        }
+        await perform {
+            let until: Date?
+            if keepInFront {
+                let startOfDay = calendar.startOfDay(for: date)
+                until = calendar.date(byAdding: .day, value: 1, to: startOfDay)
+            } else {
+                until = nil
+            }
+            guard !keepInFront || until != nil else {
+                throw HouseholdTaskServiceError.service("Tenora couldn't determine the end of today.")
+            }
+            let preference = try await service.setHouseholdTaskKeepInFront(task, until: until)
+            attentionPreferencesByTaskID[task.id] = preference
+            message = keepInFront
+                ? "Kept in front for you today."
+                : "No longer kept in front for you."
+        }
+    }
+
     func addComment(_ body: String, to task: HouseholdTask) async -> Bool {
         let normalizedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...2_000).contains(normalizedBody.count) else {
@@ -154,6 +197,7 @@ final class HouseholdTaskStore: ObservableObject {
             tasks.removeAll { $0.id == task.id }
             eventsByTaskID[task.id] = nil
             commentsByTaskID[task.id] = nil
+            attentionPreferencesByTaskID[task.id] = nil
             message = "Household task removed."
         }
     }

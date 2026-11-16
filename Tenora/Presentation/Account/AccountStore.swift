@@ -136,6 +136,16 @@ final class AccountStore: ObservableObject {
         handle(error)
     }
 
+    func fetchPersonalSyncInventory() async throws -> PersonalSyncServerInventory {
+        guard TenoraFeatures.personalSyncSetupEnabled else {
+            throw PersonalSyncBootstrapError.setupDisabled
+        }
+        guard authenticatedAdult != nil else {
+            throw PersonalSyncBootstrapError.signInRequired
+        }
+        return try await provider.personalSyncRemoteService.fetchPersonalSyncInventory()
+    }
+
     private func accept(_ session: ProviderSession) async throws {
         let adult = try await provider.resolveApplicationUser(for: session)
         guard let association = associations.association(for: adult.userID) else {

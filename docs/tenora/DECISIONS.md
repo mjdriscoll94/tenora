@@ -247,6 +247,12 @@ transaction eliminates that split-brain window for the initial personal-sync ent
 not in the initial personal-sync entity set. They need an explicit storage migration before
 they can receive the same transaction guarantee.
 
+**Enforcement:** Transactional staging is no longer a protocol fallback to ordinary
+`enqueue`. File-backed and other nontransactional queues must reject `stage`, and the task
+and habit repositories roll back their pending SwiftData changes if staging or saving
+fails. This prevents a future dependency substitution from silently recreating the
+content/outbox split-brain window.
+
 ## D-023 — Use narrowly exposed transactional RPCs for household invitations
 
 **Decision:** Invitation creation, preview, acceptance, and revocation are authenticated
@@ -336,3 +342,164 @@ are recorded against a local calendar date, and the detail screen pages through 
 named completion history. Routine definition mutations use a server version for
 optimistic conflict detection; realtime delivery and durable offline reconciliation
 remain later work.
+
+## D-027 — Store shared-task attention choices as private per-adult rows
+
+**Decision:** “Keep in front today” for a household task is stored in
+`household_task_preferences`, keyed by the authenticated adult and shared task. It is not
+a field on `household_tasks`, a shared event, or a household-visible activity entry.
+
+**Why:** The task is collaborative, but needing an extra visual reminder is personal
+executive-function context. A shared pin would let one adult reorder another adult's day
+and could expose attention patterns to the household.
+
+**Authorization:** The database derives `user_id`; the client cannot submit or update it.
+RLS requires active membership and permits each adult to select, insert, update, or delete
+only their own row. Owners and administrators receive no override. Explicit Data API
+grants expose only the columns required to set or clear the expiry. A `SECURITY INVOKER`
+command performs the race-safe insert/update/delete using those same RLS policies and
+column grants; it neither elevates the caller nor broadens identity-column access.
+
+**Client boundary:** The household task store fetches attention preferences alongside
+tasks, presents an isolated “Kept in Front for Me” section, and computes the end of the
+current local day using the same behavior as personal tasks. Account or household changes
+clear the in-memory preferences. This slice does not place shared tasks into the personal
+Today repository or widgets; those integrations require the later sync and redaction work.
+
+## D-028 — Require local safety artifacts before personal upload
+
+**Decision:** A future personal-sync upload must first invoke the local preparation
+service. That service writes and reopens a complete checksummed Tenora backup, then writes
+a separate versioned reconciliation report for the active local profile. Creating these
+artifacts never enables a cloud feature flag or performs a network request.
+
+**Why:** The first upload is the point at which a local-only data set begins acquiring a
+second source of truth. A verified local recovery copy must exist before that boundary is
+crossed. The report makes missing metadata, live orphan metadata, profile mismatch, scope
+mismatch, malformed metadata, malformed journal entries, and duplicate identifiers block
+readiness instead of becoming silent loss or disclosure.
+
+**Privacy:** The report stores counts, state totals, and SHA-256 fingerprints only. It does
+not contain titles, notes, habit names, calendar content, mutation payloads, local profile
+identifiers, or raw record identifiers. Content remains only in the protected local backup.
+Repeated preparation produces stable per-entity fingerprints even for set-backed fields.
+The app removes both artifacts during local-data deletion and invalidates the report after
+a restore.
+
+## D-029 — Expose personal sync only through owner-derived idempotent commands
+
+**Decision:** Personal cloud records use dedicated current-state, monotonic-change, and
+mutation-receipt tables. The mobile roles receive no raw-table privileges. Authenticated
+commands derive `owner_user_id` from the trusted Apple/Supabase identity mapping and never
+accept an owner or household identifier from the client.
+
+**Why:** Personal tasks, habits, and progress can reveal sensitive routines and executive-
+function patterns. A direct table API would make a missing filter or caller-provided owner
+capable of cross-account disclosure. Durable receipts are also required so a network retry
+cannot duplicate a mutation or advance a version twice.
+
+**Contract:** Batches are bounded, valid mutation IDs are idempotency keys, mutable records
+use optimistic server versions, deletes become content-free tombstones, and every valid
+mutation receives an applied, conflict, or rejected acknowledgement. Cursor downloads
+return current state rather than historical payload snapshots so deletion does not retain
+old content in the change log. A separate inventory returns only counts and a deterministic
+fingerprint for reconciliation.
+
+**Security exception:** The three public personal-sync RPCs intentionally use
+`SECURITY DEFINER` while authenticated users have no table grants. Each checks `auth.uid()`
+and the mapped Tenora user, uses an empty `search_path`, scopes every read/write to that
+derived owner, and is adversarially tested. The corresponding Supabase advisor warnings are
+accepted only for these named commands and must be re-reviewed on signature, grant, or body
+changes.
+
+**Rollout:** Server availability does not imply consent. The iOS read and write gates stay
+off until the user chooses the local/cloud data-set behavior and client reconciliation,
+interruption, reinstall, account-switch, and two-device convergence tests pass.
+
+## D-030 — Never infer or merge the personal-sync starting copy
+
+**Decision:** A personal-sync bootstrap records exactly one of three choices: remain
+device-only, seed an empty cloud copy from this device, or use an existing nonempty cloud
+copy. Tenora does not offer an automatic merge and will not overwrite a nonempty cloud copy
+with the device seed.
+
+**Evidence:** A cloud choice requires an authenticated Tenora adult, a successful verified
+local safety report, and a fresh content-free server inventory. The saved decision binds the
+local profile, account UUID, preparation UUID, backup digest, server fingerprint, and
+high-water revision. Any changed identity or evidence makes the choice stale. Refreshing
+the safety backup, restoring local data, or deleting local data clears it.
+
+**Rollout:** The typed Supabase client, planner, repository, and choice UI are compiled but
+the setup, read, and write feature gates remain false. This decision does not authorize an
+upload or download; a later coordinator must revalidate the evidence before every
+source-of-truth transition.
+
+## D-031 — Advance personal-sync state only after complete local application
+
+**Decision:** The iOS client treats a batch response as one acknowledgement set. It
+validates the batch and preparation IDs, schema, exact mutation-ID set, record identities,
+and required status fields before changing SwiftData. Applied mutations are removed only
+in that single save. Conflicts and rejections remain in the journal as blocked work with
+content-free failure codes.
+
+**Inbound cursor:** The cursor is bound to the local profile and authenticated Tenora user,
+cannot regress, and contains no record content. It advances only after an idempotent inbound
+applier completes. If applying content succeeds but saving the cursor fails, the next run
+replays the page rather than skipping it; therefore every real inbound applier must be
+transactional and replay-safe.
+
+**Rollout:** The reconciliation coordinator receives its remote service, outbox, local
+state store, cursor store, inbound applier, and execution policy explicitly. Tests use
+fakes. Production does not construct or schedule it, and the setup/read/write gates remain
+false. First-copy generation and real inbound model writes are now covered by D-032;
+durable bootstrap orchestration, interruption/account-switch/restore coverage, and
+two-device convergence are still required before enabling sync.
+
+## D-032 — Canonicalize the first copy and reject implicit inbound merge
+
+**Decision:** Seeding an empty personal cloud copy starts from the verified preparation,
+not from a chronological replay of pre-sync edits. Tenora creates one canonical mutation
+per live record or tombstone across all five supported entities. It replaces older
+sync-record journal entries that are subsumed by that snapshot, preserves unrelated
+transition-plan entries, uses base server version zero, and derives a stable mutation ID
+from the preparation and record identity.
+
+**Why:** Replaying an arbitrary pre-sync journal can send obsolete intermediate values and
+can conflict with the snapshot it is meant to create. A canonical journal represents the
+exact backed-up local truth. Stable IDs allow the server's durable mutation receipts to
+make a retry safe after an uncertain response.
+
+**Inbound rule:** A server page is decoded and applied to SwiftData as one transaction.
+Equal server versions must match the already-applied local value, older versions are
+ignored, and newer versions update the record and personal metadata together. Tenora
+refuses to apply a page over pending mutations or local-only content and refuses account,
+identity, or immutable-record mismatches. It does not call that situation a merge.
+
+**Rollout:** These engines remain disconnected from production. A later durable bootstrap
+session must preserve progress across batch boundaries and perform the separately
+confirmed “use cloud” local replacement only after the verified backup. All three client
+sync gates remain false.
+
+## D-033 — Bind resumable first upload to exact snapshot mutation IDs
+
+**Decision:** An upload-this-device bootstrap persists one content-free session containing
+the account, local profile, safety-evidence identity, initial server fingerprint/revision,
+and opaque IDs of the exact canonical snapshot mutations. Only those IDs may be sent by
+that session. Progress is recomputed from the transactional mutation journal, advances
+monotonically in batches of at most 100, and completes only after the final cursor page.
+
+**Why:** The cloud correctly becomes nonempty after the first batch, so treating that as a
+new starting-copy conflict would strand every upload larger than 100 records. Conversely,
+uploading every currently queued mutation would let unrelated transition work or edits
+created during bootstrap escape the verified backup boundary. Exact durable IDs solve both
+problems and preserve server idempotency after an uncertain response or app restart.
+
+**Failure rule:** A blocked snapshot mutation blocks the session visibly. Missing mutation
+IDs count as confirmed only because acknowledgement application and mutation removal occur
+in one SwiftData transaction. Session progress can lag that transaction and recover by
+recomputation, but it cannot regress or switch accounts, profiles, evidence, or snapshots.
+
+**Rollout:** The repository and coordinator integration are covered by injected fake
+transport tests. Production construction and scheduling remain absent, and setup/read/write
+gates remain false. This decision does not authorize the separate use-cloud replacement or
+ongoing post-bootstrap edit upload.

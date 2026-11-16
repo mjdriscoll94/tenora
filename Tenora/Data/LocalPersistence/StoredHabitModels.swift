@@ -131,6 +131,19 @@ final class StoredPlayerProgress {
             perfectDays: practical.perfectDays
         )
     }
+
+    var domainModel: PlayerProgress {
+        PlayerProgress(
+            totalXP: totalXP,
+            level: level,
+            xpIntoLevel: xpIntoLevel,
+            xpForNextLevel: xpForNextLevel,
+            totalCompletions: totalCompletions,
+            currentMomentum: currentMomentum,
+            longestMomentum: longestMomentum,
+            perfectDays: perfectDays
+        )
+    }
 }
 
 @Model
