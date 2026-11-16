@@ -1430,18 +1430,11 @@ final class SwiftDataPersonalSyncInboundChangeApplier: PersonalSyncInboundChange
         guard journal.allSatisfy({ $0.domainModel != nil }) else {
             throw PersonalSyncInboundApplicationError.localMutationConflict
         }
-        let pendingKeys = Set(journal.compactMap { item -> String? in
+        let pendingByKey = Dictionary(grouping: journal.compactMap { item -> (String, LocalMutation)? in
             guard let entity = SyncEntity(rawValue: item.entityValue) else { return nil }
-            return StoredSyncMetadata.key(entity: entity, recordID: item.recordID)
-        })
-        guard decoded.allSatisfy({
-            !pendingKeys.contains(StoredSyncMetadata.key(
-                entity: $0.change.entity,
-                recordID: $0.change.recordID
-            ))
-        }) else {
-            throw PersonalSyncInboundApplicationError.localMutationConflict
-        }
+            guard let mutation = item.domainModel else { return nil }
+            return (StoredSyncMetadata.key(entity: entity, recordID: item.recordID), mutation)
+        }, by: \.0).mapValues { $0.map(\.1) }
 
         var records = try fetchRecords()
         try validateMetadata(records.metadata.values, profileID: profileID, accountUserID: accountUserID)
@@ -1449,7 +1442,17 @@ final class SwiftDataPersonalSyncInboundChangeApplier: PersonalSyncInboundChange
         do {
             try modelContext.transaction {
                 for item in decoded {
-                    try apply(item, to: &records, profileID: profileID, accountUserID: accountUserID)
+                    let key = StoredSyncMetadata.key(
+                        entity: item.change.entity,
+                        recordID: item.change.recordID
+                    )
+                    try apply(
+                        item,
+                        pendingMutations: pendingByKey[key] ?? [],
+                        to: &records,
+                        profileID: profileID,
+                        accountUserID: accountUserID
+                    )
                 }
                 try modelContext.save()
             }
@@ -1552,6 +1555,7 @@ final class SwiftDataPersonalSyncInboundChangeApplier: PersonalSyncInboundChange
 
     private func apply(
         _ item: DecodedChange,
+        pendingMutations: [LocalMutation],
         to records: inout Records,
         profileID: LocalProfileID,
         accountUserID: UUID
@@ -1561,6 +1565,20 @@ final class SwiftDataPersonalSyncInboundChangeApplier: PersonalSyncInboundChange
         var metadata = records.metadata[key]
 
         if let metadata {
+            if !pendingMutations.isEmpty {
+                guard let currentVersion = metadata.serverVersion,
+                      metadata.stateValue == SyncRecordState.pendingUpload.rawValue
+                        || metadata.stateValue == SyncRecordState.conflicted.rawValue else {
+                    throw PersonalSyncInboundApplicationError.localMutationConflict
+                }
+                // The page may echo the predecessor just acknowledged locally. Local
+                // content already contains a later successor, so advancing the cursor is
+                // safe only while the server has not moved beyond our known base.
+                guard change.serverVersion <= currentVersion else {
+                    throw PersonalSyncInboundApplicationError.localMutationConflict
+                }
+                return
+            }
             guard metadata.stateValue == SyncRecordState.synchronized.rawValue,
                   let currentVersion = metadata.serverVersion else {
                 throw PersonalSyncInboundApplicationError.localOnlyRecordConflict
@@ -1572,6 +1590,8 @@ final class SwiftDataPersonalSyncInboundChangeApplier: PersonalSyncInboundChange
                 }
                 return
             }
+        } else if !pendingMutations.isEmpty {
+            throw PersonalSyncInboundApplicationError.localMutationConflict
         } else if containsContent(entity: change.entity, recordID: change.recordID, records: records) {
             throw PersonalSyncInboundApplicationError.localOnlyRecordConflict
         }
@@ -2041,6 +2061,12 @@ final class PersonalSyncLocalStateStore {
               Set(localMutations.map(\.id)).count == localMutations.count else {
             throw PersonalSyncAcknowledgementError.duplicateMutation
         }
+        let sentRecordKeys = batch.mutations.map {
+            StoredSyncMetadata.key(entity: $0.entity, recordID: $0.recordID)
+        }
+        guard Set(sentRecordKeys).count == sentRecordKeys.count else {
+            throw PersonalSyncAcknowledgementError.duplicateMutation
+        }
         let sentByID = sentGroups.mapValues { $0[0] }
         guard Set(localMutations.map(\.id)) == Set(sentByID.keys),
               result.acknowledgements.count == batch.mutations.count else {
@@ -2105,19 +2131,48 @@ final class PersonalSyncLocalStateStore {
                   )] else {
                 preconditionFailure("The acknowledgement set was validated before mutation")
             }
+            let successors = storedMutations.filter {
+                $0.id != mutationID
+                    && $0.entityValue == sent.entity.rawValue
+                    && $0.recordID == sent.recordID
+            }
 
             switch acknowledgement.status {
             case .applied:
+                guard let serverVersion = acknowledgement.serverVersion else {
+                    preconditionFailure("Applied acknowledgements require a server version")
+                }
                 syncMetadata.ownerUserID = accountUserID
-                syncMetadata.serverVersion = acknowledgement.serverVersion
-                syncMetadata.stateValue = SyncRecordState.synchronized.rawValue
+                syncMetadata.serverVersion = serverVersion
                 syncMetadata.lastAcknowledgedAt = acknowledgedAt
                 modelContext.delete(stored)
+                if successors.isEmpty {
+                    syncMetadata.stateValue = SyncRecordState.synchronized.rawValue
+                } else if sent.operation == .delete {
+                    syncMetadata.stateValue = SyncRecordState.conflicted.rawValue
+                    successors.forEach {
+                        blockSuccessor($0, failureCode: "edited_after_remote_deletion")
+                    }
+                } else if successors.contains(where: {
+                    $0.stateValue == LocalMutation.State.blocked.rawValue
+                }) {
+                    syncMetadata.stateValue = SyncRecordState.conflicted.rawValue
+                } else {
+                    successors.forEach { $0.baseServerVersion = serverVersion }
+                    syncMetadata.stateValue = SyncRecordState.pendingUpload.rawValue
+                }
             case .conflict:
                 syncMetadata.stateValue = SyncRecordState.conflicted.rawValue
                 markBlocked(stored, acknowledgement: acknowledgement, attemptedAt: acknowledgedAt)
+                successors.forEach {
+                    blockSuccessor($0, failureCode: "predecessor_conflict")
+                }
             case .rejected:
+                syncMetadata.stateValue = SyncRecordState.conflicted.rawValue
                 markBlocked(stored, acknowledgement: acknowledgement, attemptedAt: acknowledgedAt)
+                successors.forEach {
+                    blockSuccessor($0, failureCode: "predecessor_rejected")
+                }
             }
         }
 
@@ -2175,6 +2230,12 @@ final class PersonalSyncLocalStateStore {
         mutation.nextAttemptAt = nil
         mutation.stateValue = LocalMutation.State.blocked.rawValue
         mutation.lastFailureCode = acknowledgement.failureCode ?? "invalid_acknowledgement"
+    }
+
+    private func blockSuccessor(_ mutation: StoredLocalMutation, failureCode: String) {
+        mutation.nextAttemptAt = nil
+        mutation.stateValue = LocalMutation.State.blocked.rawValue
+        mutation.lastFailureCode = failureCode
     }
 }
 
@@ -2587,23 +2648,56 @@ final class PersonalSyncReconciliationCoordinator {
         var uploadedCount = 0
         var blockedCount = 0
         if policy.allowWrite {
+            let leaseID = MutationUploadLease.activeProcessID
+            try outbox.recoverInterruptedClaims(
+                profileID: profileID,
+                activeLeaseID: leaseID,
+                staleBefore: now.addingTimeInterval(-MutationUploadLease.staleInterval)
+            )
             let pending = try outbox.pending(profileID: profileID)
-            let sessionMutationIDs = bootstrapSession.map { Set($0.mutationIDs) }
-            let mayUploadBootstrap = bootstrapSession?.phase == .uploading
-            let ready = pending.filter { mutation in
-                guard SyncEntity(rawValue: mutation.entity.rawValue) != nil,
-                      mutation.state != .blocked,
+            let bootstrapMutationIDs = bootstrapSession.map { Set($0.mutationIDs) }
+            var recordHeads: Set<String> = []
+            let oldestPerRecord = pending.filter { mutation in
+                guard let entity = SyncEntity(rawValue: mutation.entity.rawValue) else {
+                    return false
+                }
+                return recordHeads.insert(StoredSyncMetadata.key(
+                    entity: entity,
+                    recordID: mutation.recordID
+                )).inserted
+            }
+            let eligible = oldestPerRecord.filter { mutation in
+                guard mutation.state == .pending || mutation.state == .retryScheduled,
                       mutation.nextAttemptAt == nil || mutation.nextAttemptAt! <= now else {
                     return false
                 }
-                if let sessionMutationIDs {
-                    return mayUploadBootstrap && sessionMutationIDs.contains(mutation.id)
+                if let session = bootstrapSession {
+                    switch session.phase {
+                    case .uploading:
+                        return bootstrapMutationIDs?.contains(mutation.id) == true
+                    case .complete:
+                        return true
+                    case .awaitingDownload, .downloading, .blocked:
+                        return false
+                    }
                 }
                 return true
-            }.prefix(100)
+            }
+            let readyIDs = eligible.map(\.id).prefix(100)
+            let claimed: [LocalMutation]
+            if readyIDs.isEmpty {
+                claimed = []
+            } else {
+                claimed = try outbox.claim(
+                    ids: Array(readyIDs),
+                    profileID: profileID,
+                    leaseID: leaseID,
+                    claimedAt: now
+                )
+            }
             var localMutations: [LocalMutation] = []
             var serverMutations: [PersonalSyncServerMutation] = []
-            for mutation in ready {
+            for mutation in claimed {
                 do {
                     serverMutations.append(try PersonalSyncMutationEncoder.serverMutation(from: mutation))
                     localMutations.append(mutation)

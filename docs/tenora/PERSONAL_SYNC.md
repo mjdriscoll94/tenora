@@ -70,6 +70,15 @@
 - A content-free replacement checkpoint is saved before the live transaction and before
   cursor advancement. Restart can distinguish an untouched original copy from an already
   applied cloud copy, while a changed local or cloud copy stops for a fresh decision.
+- Repeated edits to an acknowledged record compact only when the superseded envelope is
+  provably unsent. Claimed or attempted envelopes keep their idempotency key and payload;
+  later edits wait as ordered successors.
+- The coordinator durably leases no more than the oldest ready mutation per record.
+  Restart recovers abandoned leases with the same mutation ID, and a delayed predecessor
+  prevents its successor from jumping ahead.
+- Applied acknowledgements advance metadata and rebase a waiting successor in one local
+  save. Conflicts, rejections, and edits queued behind an applied deletion remain blocked
+  and visible instead of being silently discarded or recreated.
 
 ## Safety gates
 
@@ -92,8 +101,8 @@ the source of truth.
 7. [x] Add durable multi-batch first-upload resumption with an exact snapshot boundary.
 8. [x] Add a separately confirmed, backup-gated local replacement step for choosing an
    existing cloud copy.
-9. Add safe per-record compaction/version handling for repeated edits made after initial
-   synchronization.
+9. [x] Add safe per-record compaction/version handling for repeated edits made after
+   initial synchronization.
 10. Prove first upload, retries, interruption, duplicate delivery, conflicts, reinstall restore, account switching, and two-device convergence.
 11. Keep notes and all calendar content outside default consent.
 

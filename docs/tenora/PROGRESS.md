@@ -577,6 +577,30 @@ unit target passes all 192 tests with zero failures or skips. The unsigned iOS d
 build also passes. Full-unit result bundle:
 `/tmp/TenoraCloudReplacementFullTests/Logs/Test/Test-Tenora-2026.11.16_16-47-31--0600.xcresult`.
 
+### Phase 4 ordered post-sync edit compaction
+
+- Synchronized records now stage mutations against their current acknowledged server
+  version. Repeated edits compact to the latest payload only while the older envelope is
+  provably unsent.
+- Before transport, the coordinator durably claims exact journal entries and selects at
+  most the oldest ready mutation for each record. A mutation in flight, blocked, or waiting
+  for backoff prevents a successor from jumping ahead.
+- Editing during an upload creates a successor rather than changing bytes already sent
+  under an idempotency key. An applied acknowledgement advances metadata, removes the
+  predecessor, and rebases that successor to the returned server version in one save.
+- Restart recovers abandoned claims without changing mutation IDs. Conflicts, rejections,
+  and edits queued behind an acknowledged deletion block the remaining record chain with
+  content-free reasons.
+- Canonical base-zero first-copy IDs remain protected, and normal post-bootstrap work can
+  begin only after the bootstrap session is complete. All production gates remain off.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passes all 40 tests on
+iPhone 17 Pro Max / iOS 26.5, including unsent compaction, in-flight successor handling,
+ordered retry, acknowledgement rebasing, abandoned-claim recovery, inbound predecessor
+echo, and delete/edit conflict cases. The complete unit target passes all 198 tests with
+zero failures or skips, and the unsigned iOS device build passes. Full-unit result bundle:
+`/tmp/TenoraCompactionTests/Logs/Test/Test-Tenora-2026.11.16_17-05-44--0600.xcresult`.
+
 ### Phase 3 optional-account foundation
 
 - Added a normal-app adult account state machine independent from the disabled Agent Bridge.
@@ -783,7 +807,7 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 188 unit tests green in the current phase; the latest full UI run remains 10 tests green
+- [x] Automated test gate: 198 unit tests green in the current phase; the latest full UI run remains 10 tests green
 
 ### Missing
 
@@ -803,10 +827,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 
 ## Next decision point
 
-Continue Phase 4 without enabling setup or network sync: add per-record
-compaction/version handling for edits made after a record is synchronized, so repeated
-offline edits cannot create a self-conflicting batch.
-Then test restart during upload/download, duplicate pages and acknowledgements, account
+Continue Phase 4 without enabling setup or network sync: test restart during
+upload/download, duplicate pages and acknowledgements, account
 switching, restore invalidation, deletion/edit conflicts, and two-device convergence. Do
 not open any sync gate until those pass. Provision
 staging/production and finish deletion/export, monitoring, backup, and disclosure gates

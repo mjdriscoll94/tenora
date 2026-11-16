@@ -216,6 +216,8 @@ acknowledgement application, durable inbound cursor, fake-driven coordinator, ca
 first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
 first-upload session are complete. Choosing an existing cloud copy now also has a
 separately confirmed, backup-gated, crash-recoverable local replacement foundation:
+ongoing synchronized edits now use ordered per-record compaction, durable upload claims,
+and acknowledgement-driven version rebasing.
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
 are explicit, and independent read/write kill switches remain off. Supabase has
@@ -235,15 +237,15 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
 5. [x] Reconcile counts and hashes before changing cloud/local source-of-truth behavior.
    The evidence-bound choice refuses implicit merge or overwrite and is persisted per local
    profile; the completed UI remains hidden behind a disabled setup gate.
-6. [~] Implement server batching, acknowledgements, cursor download, and server-version
+6. [x] Implement server batching, acknowledgements, cursor download, and server-version
    application. The bounded/idempotent server, typed transport, atomic acknowledgement
    application, cursor persistence, page validation, retry scheduling, and fake-driven
    coordinator are implemented. Canonical first-copy staging and real inbound content
    application now cover all five record families and tombstones. Durable multi-batch
    first upload is implemented with an exact snapshot boundary. Explicit local replacement
-   for “use cloud” is implemented behind the disabled read gate. Safe compaction of
-   repeated post-sync offline edits against acknowledged server versions remains before
-   any gate can open.
+   for “use cloud” is implemented behind the disabled read gate. Repeated post-sync edits
+   compact only while unsent, serialize per record once attempted, and rebase from applied
+   acknowledgements without changing production gates.
 7. [x] Implement account-linking decisions when a signed-in cloud account and device both contain data. Tenora blocks automatic combination and requires an evidence-bound starting-copy choice.
 8. Keep notes/calendar upload behind separate explicit controls.
 

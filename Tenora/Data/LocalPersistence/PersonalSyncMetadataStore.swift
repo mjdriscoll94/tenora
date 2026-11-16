@@ -81,7 +81,12 @@ final class PersonalSyncMetadataStore {
         if let metadata = try modelContext.fetch(descriptor).first {
             metadata.updatedAt = updatedAt
             metadata.deletedAt = nil
-            metadata.stateValue = SyncRecordState.localOnly.rawValue
+            let hasCloudHistory = metadata.serverVersion != nil
+                || metadata.ownerUserID != nil
+                || metadata.stateValue == SyncRecordState.pendingUpload.rawValue
+            metadata.stateValue = hasCloudHistory
+                ? SyncRecordState.pendingUpload.rawValue
+                : SyncRecordState.localOnly.rawValue
         } else {
             modelContext.insert(StoredSyncMetadata(
                 entity: entity,

@@ -58,6 +58,53 @@ final class FileMutationOutbox: MutationOutbox {
         return legacy
     }
 
+    func claim(
+        ids: [UUID],
+        profileID: LocalProfileID,
+        leaseID: UUID,
+        claimedAt: Date
+    ) throws -> [LocalMutation] {
+        guard Set(ids).count == ids.count else { throw MutationOutboxError.claimUnavailable }
+        var mutations = try pending(profileID: profileID)
+        let indices = try ids.map { id -> Int in
+            guard let index = mutations.firstIndex(where: { $0.id == id }),
+                  mutations[index].state == .pending || mutations[index].state == .retryScheduled,
+                  mutations[index].nextAttemptAt == nil || mutations[index].nextAttemptAt! <= claimedAt else {
+                throw MutationOutboxError.claimUnavailable
+            }
+            return index
+        }
+        for index in indices {
+            mutations[index].state = .uploading
+            mutations[index].lastAttemptAt = claimedAt
+            mutations[index].nextAttemptAt = nil
+            mutations[index].lastFailureCode = MutationUploadLease.marker(for: leaseID)
+        }
+        try write(mutations, profileID: profileID)
+        return indices.map { mutations[$0] }
+    }
+
+    func recoverInterruptedClaims(
+        profileID: LocalProfileID,
+        activeLeaseID: UUID,
+        staleBefore: Date
+    ) throws {
+        var mutations = try pending(profileID: profileID)
+        let marker = MutationUploadLease.marker(for: activeLeaseID)
+        var changed = false
+        for index in mutations.indices where mutations[index].state == .uploading {
+            let belongsToActiveProcess = mutations[index].lastFailureCode == marker
+            let isStale = mutations[index].lastAttemptAt.map { $0 <= staleBefore } ?? true
+            guard !belongsToActiveProcess || isStale else { continue }
+            mutations[index].state = .pending
+            mutations[index].lastAttemptAt = nil
+            mutations[index].nextAttemptAt = nil
+            mutations[index].lastFailureCode = nil
+            changed = true
+        }
+        if changed { try write(mutations, profileID: profileID) }
+    }
+
     func recordAttempt(
         ids: Set<UUID>,
         profileID: LocalProfileID,

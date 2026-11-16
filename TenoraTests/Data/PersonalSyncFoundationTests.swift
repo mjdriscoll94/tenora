@@ -1418,6 +1418,77 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).first?.domainModel, localTask)
     }
 
+    func testInboundEchoAtPendingBaseVersionDoesNotOverwriteLocalSuccessor() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "pending-echo-profile")
+        let accountID = UUID()
+        let oldServerTask = TenoraTask(title: "Acknowledged predecessor")
+        var localTask = oldServerTask
+        localTask.title = "Waiting successor"
+        context.insert(StoredTask(task: localTask))
+        let metadata = StoredSyncMetadata(
+            entity: .task,
+            recordID: localTask.id.uuidString,
+            localOwnerProfileID: profile,
+            updatedAt: localTask.createdAt
+        )
+        metadata.ownerUserID = accountID
+        metadata.serverVersion = 3
+        metadata.stateValue = SyncRecordState.pendingUpload.rawValue
+        context.insert(metadata)
+        try context.save()
+        try SwiftDataMutationOutbox(modelContext: context).enqueue(LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: localTask.id.uuidString,
+            operation: .upsert,
+            payload: try JSONEncoder().encode(localTask),
+            baseServerVersion: 3
+        ))
+        let applier = SwiftDataPersonalSyncInboundChangeApplier(modelContext: context)
+
+        XCTAssertNoThrow(try applier.apply([
+            PersonalSyncServerChange(
+                revision: 9,
+                entity: .task,
+                recordID: oldServerTask.id.uuidString,
+                operation: .upsert,
+                serverVersion: 3,
+                contentHash: "predecessor",
+                payload: try JSONDecoder().decode(
+                    PersonalSyncJSONValue.self,
+                    from: JSONEncoder().encode(oldServerTask)
+                ),
+                deletedAt: nil,
+                changedAt: Date(timeIntervalSince1970: 1_800_050_000)
+            )
+        ], profileID: profile, accountUserID: accountID))
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).first?.domainModel, localTask)
+        XCTAssertEqual(metadata.serverVersion, 3)
+        XCTAssertEqual(metadata.stateValue, SyncRecordState.pendingUpload.rawValue)
+
+        XCTAssertThrowsError(try applier.apply([
+            PersonalSyncServerChange(
+                revision: 10,
+                entity: .task,
+                recordID: oldServerTask.id.uuidString,
+                operation: .upsert,
+                serverVersion: 4,
+                contentHash: "newer-remote",
+                payload: try JSONDecoder().decode(
+                    PersonalSyncJSONValue.self,
+                    from: JSONEncoder().encode(oldServerTask)
+                ),
+                deletedAt: nil,
+                changedAt: Date(timeIntervalSince1970: 1_800_050_100)
+            )
+        ], profileID: profile, accountUserID: accountID)) {
+            XCTAssertEqual($0 as? PersonalSyncInboundApplicationError, .localMutationConflict)
+        }
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).first?.domainModel, localTask)
+    }
+
     func testInboundApplierDoesNotSilentlyMergeLocalOnlyContent() throws {
         let container = try TenoraModelContainerFactory.makeInMemory()
         let context = container.mainContext
@@ -1783,6 +1854,349 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertThrowsError(try service.confirmReplacement()) {
             XCTAssertEqual($0 as? PersonalSyncPreparationError, .backupVerificationFailed)
         }
+    }
+
+    func testRepeatedEditsToSynchronizedRecordCompactToLatestPayloadAndVersion() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "compaction-profile")
+        let accountID = UUID()
+        var task = TenoraTask(title: "Server value")
+        context.insert(StoredTask(task: task))
+        let metadata = StoredSyncMetadata(
+            entity: .task,
+            recordID: task.id.uuidString,
+            localOwnerProfileID: profile,
+            updatedAt: task.createdAt
+        )
+        metadata.ownerUserID = accountID
+        metadata.serverVersion = 7
+        metadata.stateValue = SyncRecordState.synchronized.rawValue
+        context.insert(metadata)
+        try context.save()
+
+        let outbox = SwiftDataMutationOutbox(modelContext: context)
+        let repository = SwiftDataTaskRepository(
+            modelContext: context,
+            profileID: profile,
+            outbox: outbox
+        )
+        task.title = "First offline edit"
+        try await repository.save(task)
+        let firstID = try XCTUnwrap(outbox.pending(profileID: profile).first?.id)
+        task.title = "Latest offline edit"
+        try await repository.save(task)
+
+        let pending = try outbox.pending(profileID: profile)
+        let compacted = try XCTUnwrap(pending.first)
+        XCTAssertEqual(pending.count, 1)
+        XCTAssertNotEqual(compacted.id, firstID)
+        XCTAssertEqual(compacted.baseServerVersion, 7)
+        XCTAssertEqual(try compacted.payload.map { try JSONDecoder().decode(TenoraTask.self, from: $0) }, task)
+        XCTAssertEqual(metadata.stateValue, SyncRecordState.pendingUpload.rawValue)
+        XCTAssertEqual(metadata.ownerUserID, accountID)
+    }
+
+    func testEditDuringUploadWaitsAndRebasesAfterAcknowledgement() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "successor-profile")
+        let accountID = UUID()
+        let now = Date(timeIntervalSince1970: 1_800_060_000)
+        var task = TenoraTask(title: "Server value", createdAt: now)
+        context.insert(StoredTask(task: task))
+        let metadata = StoredSyncMetadata(
+            entity: .task,
+            recordID: task.id.uuidString,
+            localOwnerProfileID: profile,
+            updatedAt: now
+        )
+        metadata.ownerUserID = accountID
+        metadata.serverVersion = 3
+        metadata.stateValue = SyncRecordState.synchronized.rawValue
+        context.insert(metadata)
+        try context.save()
+
+        let outbox = SwiftDataMutationOutbox(modelContext: context)
+        let repository = SwiftDataTaskRepository(
+            modelContext: context,
+            profileID: profile,
+            outbox: outbox
+        )
+        task.title = "Already sending"
+        try await repository.save(task)
+        let first = try XCTUnwrap(outbox.pending(profileID: profile).first)
+        let claimed = try outbox.claim(
+            ids: [first.id],
+            profileID: profile,
+            leaseID: UUID(),
+            claimedAt: now.addingTimeInterval(1)
+        )
+
+        task.title = "Edited while sending"
+        try await repository.save(task)
+        var journal = try outbox.pending(profileID: profile)
+        XCTAssertEqual(journal.count, 2)
+        XCTAssertEqual(journal.filter { $0.state == .uploading }.map(\.id), [first.id])
+        XCTAssertEqual(journal.filter { $0.state == .pending }.first?.baseServerVersion, 3)
+
+        let batch = PersonalSyncBatch(
+            preparationID: UUID(),
+            mutations: try claimed.map(PersonalSyncMutationEncoder.serverMutation)
+        )
+        let acknowledgement = PersonalSyncMutationAcknowledgement(
+            clientMutationID: first.id,
+            entity: .task,
+            recordID: task.id.uuidString,
+            status: .applied,
+            failureCode: nil,
+            deduplicated: false,
+            serverVersion: 4,
+            currentServerVersion: nil,
+            serverRevision: 10,
+            contentHash: "version-four",
+            ordinal: 1
+        )
+        try PersonalSyncLocalStateStore(modelContext: context).apply(
+            PersonalSyncBatchResult(
+                batchID: batch.batchID,
+                preparationID: batch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: [acknowledgement],
+                highWaterRevision: 10
+            ),
+            for: batch,
+            localMutations: claimed,
+            profileID: profile,
+            accountUserID: accountID,
+            acknowledgedAt: now.addingTimeInterval(2)
+        )
+
+        journal = try outbox.pending(profileID: profile)
+        let successor = try XCTUnwrap(journal.first)
+        XCTAssertEqual(journal.count, 1)
+        XCTAssertEqual(successor.baseServerVersion, 4)
+        XCTAssertEqual(successor.state, .pending)
+        XCTAssertEqual(try successor.payload.map { try JSONDecoder().decode(TenoraTask.self, from: $0) }, task)
+        XCTAssertEqual(metadata.serverVersion, 4)
+        XCTAssertEqual(metadata.stateValue, SyncRecordState.pendingUpload.rawValue)
+    }
+
+    func testInterruptedUploadClaimRecoversWithoutChangingIdempotencyKey() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
+        let profile = LocalProfileID(rawValue: "claim-recovery-profile")
+        let mutation = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: UUID().uuidString,
+            operation: .delete
+        )
+        let now = Date(timeIntervalSince1970: 1_800_061_000)
+        let abandonedLease = UUID()
+        try outbox.enqueue(mutation)
+        let claimed = try outbox.claim(
+            ids: [mutation.id],
+            profileID: profile,
+            leaseID: abandonedLease,
+            claimedAt: now
+        )
+        XCTAssertEqual(claimed.first?.state, .uploading)
+
+        try outbox.recoverInterruptedClaims(
+            profileID: profile,
+            activeLeaseID: UUID(),
+            staleBefore: now.addingTimeInterval(-1)
+        )
+        let recovered = try XCTUnwrap(outbox.pending(profileID: profile).first)
+        XCTAssertEqual(recovered.id, mutation.id)
+        XCTAssertEqual(recovered.state, .pending)
+        XCTAssertNil(recovered.lastFailureCode)
+        XCTAssertNil(recovered.lastAttemptAt)
+    }
+
+    func testCoordinatorUploadsOnlyOldestMutationForEachRecordAndRebasesSuccessor() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "ordered-chain-profile")
+        let accountID = UUID()
+        let recordID = UUID().uuidString
+        let metadata = StoredSyncMetadata(
+            entity: .task,
+            recordID: recordID,
+            localOwnerProfileID: profile,
+            updatedAt: Date(timeIntervalSince1970: 1_800_062_000)
+        )
+        metadata.ownerUserID = accountID
+        metadata.serverVersion = 2
+        metadata.stateValue = SyncRecordState.pendingUpload.rawValue
+        context.insert(metadata)
+        try context.save()
+        let outbox = SwiftDataMutationOutbox(modelContext: context)
+        let older = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: recordID,
+            operation: .upsert,
+            payload: try JSONEncoder().encode(TenoraTask(id: UUID(uuidString: recordID)!, title: "Older")),
+            baseServerVersion: 2,
+            attemptCount: 1,
+            nextAttemptAt: Date(timeIntervalSince1970: 1_800_062_050),
+            state: .retryScheduled
+        )
+        let latestTask = TenoraTask(id: UUID(uuidString: recordID)!, title: "Latest")
+        let latest = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: recordID,
+            operation: .upsert,
+            payload: try JSONEncoder().encode(latestTask),
+            baseServerVersion: 2
+        )
+        try outbox.enqueue(older)
+        try outbox.enqueue(latest)
+
+        let report = readyReport()
+        let inventory = serverInventory(recordCount: 1, fingerprint: "existing", revision: 9)
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+        let remote = FakePersonalSyncRemoteService()
+        remote.batchHandler = { batch in
+            XCTAssertEqual(batch.mutations.map(\.clientMutationID), [older.id])
+            return PersonalSyncBatchResult(
+                batchID: batch.batchID,
+                preparationID: batch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: [PersonalSyncMutationAcknowledgement(
+                    clientMutationID: older.id,
+                    entity: .task,
+                    recordID: recordID,
+                    status: .applied,
+                    failureCode: nil,
+                    deduplicated: false,
+                    serverVersion: 3,
+                    currentServerVersion: nil,
+                    serverRevision: 10,
+                    contentHash: "version-three",
+                    ordinal: 1
+                )],
+                highWaterRevision: 10
+            )
+        }
+        let suiteName = "OrderedChain.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let coordinator = PersonalSyncReconciliationCoordinator(
+            remote: remote,
+            outbox: outbox,
+            localState: PersonalSyncLocalStateStore(modelContext: context),
+            cursorRepository: UserDefaultsPersonalSyncCursorRepository(profileID: profile, defaults: defaults),
+            inboundApplier: FakePersonalSyncInboundApplier(),
+            profileID: profile,
+            accountUserID: accountID,
+            selection: selection,
+            currentLocalReport: report,
+            currentServerInventory: inventory,
+            policy: PersonalSyncExecutionPolicy(allowRead: false, allowWrite: true)
+        )
+        let waiting = try await coordinator.reconcile(now: Date(timeIntervalSince1970: 1_800_062_000))
+        XCTAssertEqual(waiting.uploadedCount, 0)
+        XCTAssertEqual(remote.appliedBatchCount, 0, "A successor must not leapfrog a predecessor in backoff")
+
+        let result = try await coordinator.reconcile(now: Date(timeIntervalSince1970: 1_800_062_100))
+
+        XCTAssertEqual(result.uploadedCount, 1)
+        let remaining = try XCTUnwrap(outbox.pending(profileID: profile).first)
+        XCTAssertEqual(try outbox.pending(profileID: profile).count, 1)
+        XCTAssertEqual(remaining.id, latest.id)
+        XCTAssertEqual(remaining.baseServerVersion, 3)
+        XCTAssertEqual(metadata.serverVersion, 3)
+        XCTAssertEqual(metadata.stateValue, SyncRecordState.pendingUpload.rawValue)
+    }
+
+    func testAppliedDeleteBlocksEditQueuedBehindIt() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "delete-successor-profile")
+        let accountID = UUID()
+        let recordID = UUID().uuidString
+        let metadata = StoredSyncMetadata(
+            entity: .task,
+            recordID: recordID,
+            localOwnerProfileID: profile,
+            updatedAt: Date(timeIntervalSince1970: 1_800_063_000)
+        )
+        metadata.ownerUserID = accountID
+        metadata.serverVersion = 4
+        metadata.stateValue = SyncRecordState.pendingUpload.rawValue
+        context.insert(metadata)
+        try context.save()
+        let outbox = SwiftDataMutationOutbox(modelContext: context)
+        let deletion = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: recordID,
+            operation: .delete,
+            baseServerVersion: 4
+        )
+        try outbox.enqueue(deletion)
+        let claimed = try outbox.claim(
+            ids: [deletion.id],
+            profileID: profile,
+            leaseID: UUID(),
+            claimedAt: Date(timeIntervalSince1970: 1_800_063_010)
+        )
+        let successor = LocalMutation(
+            profileID: profile,
+            entity: .task,
+            recordID: recordID,
+            operation: .upsert,
+            payload: try JSONEncoder().encode(TenoraTask(id: UUID(uuidString: recordID)!, title: "Recreated")),
+            baseServerVersion: 4
+        )
+        try outbox.enqueue(successor)
+        let batch = PersonalSyncBatch(
+            preparationID: UUID(),
+            mutations: try claimed.map(PersonalSyncMutationEncoder.serverMutation)
+        )
+        try PersonalSyncLocalStateStore(modelContext: context).apply(
+            PersonalSyncBatchResult(
+                batchID: batch.batchID,
+                preparationID: batch.preparationID,
+                schemaVersion: 1,
+                acknowledgements: [PersonalSyncMutationAcknowledgement(
+                    clientMutationID: deletion.id,
+                    entity: .task,
+                    recordID: recordID,
+                    status: .applied,
+                    failureCode: nil,
+                    deduplicated: false,
+                    serverVersion: 5,
+                    currentServerVersion: nil,
+                    serverRevision: 12,
+                    contentHash: "deleted",
+                    ordinal: 1
+                )],
+                highWaterRevision: 12
+            ),
+            for: batch,
+            localMutations: claimed,
+            profileID: profile,
+            accountUserID: accountID,
+            acknowledgedAt: Date(timeIntervalSince1970: 1_800_063_020)
+        )
+
+        let blocked = try XCTUnwrap(outbox.pending(profileID: profile).first)
+        XCTAssertEqual(blocked.id, successor.id)
+        XCTAssertEqual(blocked.state, .blocked)
+        XCTAssertEqual(blocked.lastFailureCode, "edited_after_remote_deletion")
+        XCTAssertEqual(metadata.serverVersion, 5)
+        XCTAssertEqual(metadata.stateValue, SyncRecordState.conflicted.rawValue)
     }
 
     func testAllPersonalSyncGatesRemainDisabled() {

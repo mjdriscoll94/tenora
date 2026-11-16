@@ -12,6 +12,7 @@ struct LocalMutation: Identifiable, Codable, Equatable, Sendable {
     enum State: String, Codable, Sendable {
         case pending
         case retryScheduled
+        case uploading
         case blocked
     }
 
@@ -61,6 +62,24 @@ struct LocalMutation: Identifiable, Codable, Equatable, Sendable {
         self.lastFailureCode = lastFailureCode
     }
 
+    func rebased(to serverVersion: Int64?) -> LocalMutation {
+        LocalMutation(
+            id: id,
+            profileID: profileID,
+            entity: entity,
+            recordID: recordID,
+            operation: operation,
+            createdAt: createdAt,
+            payload: payload,
+            baseServerVersion: serverVersion,
+            attemptCount: attemptCount,
+            lastAttemptAt: lastAttemptAt,
+            nextAttemptAt: nextAttemptAt,
+            state: state,
+            lastFailureCode: lastFailureCode
+        )
+    }
+
 
     private enum CodingKeys: String, CodingKey {
         case id, profileID, entity, recordID, operation, createdAt, payload
@@ -82,6 +101,15 @@ struct LocalMutation: Identifiable, Codable, Equatable, Sendable {
         nextAttemptAt = try values.decodeIfPresent(Date.self, forKey: .nextAttemptAt)
         state = try values.decodeIfPresent(State.self, forKey: .state) ?? .pending
         lastFailureCode = try values.decodeIfPresent(String.self, forKey: .lastFailureCode)
+    }
+}
+
+enum MutationUploadLease {
+    static let activeProcessID = UUID()
+    static let staleInterval: TimeInterval = 15 * 60
+
+    static func marker(for leaseID: UUID) -> String {
+        "personal_sync_uploading:\(leaseID.uuidString.lowercased())"
     }
 }
 

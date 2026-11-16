@@ -529,3 +529,35 @@ merging. The verified backup remains available for recovery.
 remain false. This decision authorizes no current user-data network call. Ongoing edit
 compaction, convergence, account-switch, restore-invalidation, and beta recovery testing
 remain required before a gate may open.
+
+## D-035 — Serialize post-sync edits as an acknowledged per-record version chain
+
+**Decision:** Once a personal record has an acknowledged server version, Tenora may
+compact repeated local edits only while the superseded mutation is provably unsent. A
+mutation that has been claimed or attempted retains its immutable ID, operation, payload,
+and base version. A later edit becomes a successor and cannot upload until that predecessor
+has an applied acknowledgement.
+
+**Upload lease:** Before a network request, the journal durably marks the exact mutations
+as uploading with a process lease. The coordinator selects no more than the oldest ready
+mutation for each record. A different app process, or the same process after a bounded
+stale interval, may recover an abandoned claim and resend the same ID. Durable server
+receipts make that retry idempotent. Newer work never jumps ahead of an uploading, blocked,
+or backoff-delayed predecessor.
+
+**Version advancement:** An applied acknowledgement updates local metadata to the returned
+server version, removes the acknowledged mutation, and rebases its waiting successor in
+one SwiftData save. If the predecessor conflicts or is rejected, every successor is
+blocked with a content-free reason. If an acknowledged delete has a queued edit behind it,
+that edit becomes a visible deleted-record conflict rather than silently recreating data.
+Immutable completion and unlock events deduplicate identical local envelopes; their
+server identity and payload invariants remain enforced during inbound application.
+
+**Bootstrap boundary:** Canonical first-copy mutations use base version zero and are never
+compacted away by post-snapshot edits. Those edits wait behind the exact IDs recorded by
+the bootstrap session and are eligible only after bootstrap reaches its completed phase.
+
+**Rollout:** This logic remains inside the disabled coordinator foundation. It does not
+enable production reads, writes, or setup. The remaining gate is the interruption,
+duplicate-delivery, account-switch, restore-invalidation, and two-device convergence
+proof matrix.

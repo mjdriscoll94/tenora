@@ -303,7 +303,9 @@ flowchart LR
    applier commits a whole page to SwiftData transactionally while rejecting implicit
    merges. A content-free bootstrap session binds a first upload to the opaque IDs of the
    exact verified snapshot, resumes it over bounded batches, and completes after the final
-   cursor page. Production still does not construct or schedule the coordinator.
+   cursor page. Ongoing synchronized edits use ordered per-record compaction, durable
+   upload leases, and acknowledgement-driven successor rebasing. Production still does
+   not construct or schedule the coordinator.
 6. **Auth session:** Owns account state independently from Agent Bridge and maps the provider identity to a stable Tenora user UUID.
 
 ### Server layers
@@ -505,6 +507,16 @@ part of that transaction. The cursor is saved only after local replacement, and 
 `applying` checkpoint lets restart detect an already committed transaction without
 running an implicit merge. This engine also remains disconnected from production.
 
+After a record has an acknowledged server version, its local journal becomes an ordered
+per-record chain. Repeated edits that have never been claimed or attempted compact to the
+latest payload against that acknowledged base version. A mutation that may have reached
+the server keeps its original ID and payload; later edits wait as a successor. The
+coordinator durably leases at most the oldest mutation for each record, and abandoned
+leases recover with the same idempotency key after restart. A successful acknowledgement
+rebases the waiting successor to the new version in the same SwiftData save. A rejected,
+conflicting, or remotely deleted predecessor blocks its successors instead of silently
+reordering or discarding them.
+
 ### Conflict policy
 
 - Completion, comment, and audit activity are immutable events and deduplicate by mutation UUID.
@@ -608,8 +620,8 @@ running an implicit merge. This engine also remains disconnected from production
 See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 
 - Unsigned generic iPhone build: passed, including Tenora and TenoraWidgets.
-- iOS unit tests: 157/157 passed after the household-routine details and editing slice (the Phase 2 baseline was 105/105).
-- iOS UI tests: 9/9 passed.
+- iOS unit tests: 198/198 passed after the ordered personal-sync compaction slice (the Phase 2 baseline was 105/105).
+- Latest full iOS UI run: 10/10 passed.
 - Agent Bridge TypeScript build: passed.
 - Agent Bridge tests: 6/6 passed.
 - A generated unversioned SwiftData upgrade and backup/restore suite now pass. No released-binary fixture matrix, database integration, RLS adversarial, multi-device sync, or finance security tests exist.
