@@ -601,6 +601,30 @@ echo, and delete/edit conflict cases. The complete unit target passes all 198 te
 zero failures or skips, and the unsigned iOS device build passes. Full-unit result bundle:
 `/tmp/TenoraCompactionTests/Logs/Test/Test-Tenora-2026.11.16_17-05-44--0600.xcresult`.
 
+### Phase 4 interruption and two-device proof matrix
+
+- Added a deterministic stateful server harness that preserves mutation receipts,
+  server versions, revisions, tombstones, and cursor pages across multiple simulated
+  clients.
+- Proved the ambiguous-commit case: when the server applies a batch but its response is
+  lost, Tenora schedules a retry with the same mutation ID; the server returns its durable
+  receipt and produces only one change.
+- Proved two-device convergence after independent offline work. Both clients finish with
+  identical tasks and habits, empty outboxes, and revision 3 cursors.
+- Centralized sync checkpoint invalidation. Successful backup restore and local reset now
+  clear the profile's starting-copy choice, upload session, replacement session, and
+  cursor. Restored content is re-inventoried as local-only with no cloud owner/version.
+- Proved account/profile checkpoint isolation: invalidating one local profile neither
+  exposes nor clears another profile's cursor.
+- No production coordinator, scheduler, or feature gate changed.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passes all 44 tests on
+iPhone 17 Pro Max / iOS 26.5. The complete unit target passes all 202 tests with zero
+failures or skips. Focused result bundle:
+`/tmp/TenoraProofMatrixFocused/Logs/Test/Test-Tenora-2026.11.19_16-58-50--0600.xcresult`.
+Full-unit result bundle:
+`/tmp/TenoraProofMatrixFull/Logs/Test/Test-Tenora-2026.11.19_17-01-04--0600.xcresult`.
+
 ### Phase 3 optional-account foundation
 
 - Added a normal-app adult account state machine independent from the disabled Agent Bridge.
@@ -807,7 +831,7 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 198 unit tests green in the current phase; the latest full UI run remains 10 tests green
+- [x] Automated test gate: 202 unit tests green in the current phase; the latest full UI run remains 10 tests green
 
 ### Missing
 
@@ -819,7 +843,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
   remain.
 - [ ] Bidirectional offline collaboration sync
 - [ ] Server push for remote changes
-- [ ] Multi-device restore/account switching
+- [~] Multi-device restore/account switching: deterministic checkpoint isolation,
+  restore invalidation, and two-device convergence pass; signed-device service testing remains
 - [ ] Privacy-safe household availability
 - [~] RLS integration and adversarial authorization tests: development suites exist;
   ephemeral CI and production-environment verification remain
@@ -827,9 +852,9 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 
 ## Next decision point
 
-Continue Phase 4 without enabling setup or network sync: test restart during
-upload/download, duplicate pages and acknowledgements, account
-switching, restore invalidation, deletion/edit conflicts, and two-device convergence. Do
-not open any sync gate until those pass. Provision
+Keep all three personal-sync gates off. The next safe implementation boundary is
+development-only lifecycle wiring: construct and schedule the already-proven coordinator
+only in an explicitly non-production build, add privacy-safe status/recovery UX, and run
+the same matrix on signed devices against the development service. Provision
 staging/production and finish deletion/export, monitoring, backup, and disclosure gates
 before any public cloud beta.

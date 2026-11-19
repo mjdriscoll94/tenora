@@ -561,3 +561,22 @@ the bootstrap session and are eligible only after bootstrap reaches its complete
 enable production reads, writes, or setup. The remaining gate is the interruption,
 duplicate-delivery, account-switch, restore-invalidation, and two-device convergence
 proof matrix.
+
+## D-036 — Treat a restored local copy as a new sync starting point
+
+**Decision:** Any successful backup restore or destructive local reset invalidates the
+profile's saved starting-copy choice, first-upload session, cloud-replacement session, and
+inbound cursor. Restored records are inventoried again as local-only with no cloud owner or
+server version. A restore cannot resume from evidence or a revision that described the
+copy it replaced.
+
+**Proof boundary:** A deterministic stateful server harness exercises the same typed batch,
+acknowledgement, change-page, cursor, SwiftData journal, metadata, and inbound-applier
+contracts as the disabled coordinator. It proves that a response lost after server commit
+resends the same idempotency key and creates one server change; that profile/account
+checkpoints cannot cross; and that two devices making independent offline edits converge
+to identical records, empty outboxes, and the same cursor revision.
+
+**Rollout:** The deterministic proof matrix closes the client-foundation gate; it is not a
+substitute for a signed-device beta against the development service. Production setup,
+read, and write gates remain false, and no scheduler is added by this decision.

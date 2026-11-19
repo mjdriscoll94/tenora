@@ -1114,6 +1114,34 @@ final class UserDefaultsPersonalSyncCursorRepository: PersonalSyncCursorReposito
     }
 }
 
+/// Clears content-free sync decisions and checkpoints after a local data replacement.
+/// A restored or reset store is a new local copy and must never continue from a cursor
+/// or bootstrap session that described the records it replaced.
+@MainActor
+enum PersonalSyncLocalCheckpointInvalidator {
+    static func invalidate(
+        profileID: LocalProfileID,
+        defaults: UserDefaults = .standard
+    ) {
+        UserDefaultsPersonalSyncBootstrapRepository(
+            profileID: profileID,
+            defaults: defaults
+        ).clear()
+        UserDefaultsPersonalSyncBootstrapSessionRepository(
+            profileID: profileID,
+            defaults: defaults
+        ).clear()
+        UserDefaultsPersonalSyncCloudReplacementSessionRepository(
+            profileID: profileID,
+            defaults: defaults
+        ).clear()
+        UserDefaultsPersonalSyncCursorRepository(
+            profileID: profileID,
+            defaults: defaults
+        ).clear()
+    }
+}
+
 enum PersonalSyncMutationEncodingError: Error, Equatable {
     case unsupportedEntity
     case invalidRecordID

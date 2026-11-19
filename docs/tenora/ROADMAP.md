@@ -210,7 +210,7 @@ privacy-disclosure updates remain mandatory public-cloud release gates.
 
 **User-visible household features:** Multi-device private backup/sync for opted-in accounts.
 
-**Status (November 16, 2026):** In progress. The local safety foundation, isolated server
+**Status (November 19, 2026):** In progress. The local safety foundation, isolated server
 contract, explicit starting-copy decision, disabled iOS transport contract, atomic local
 acknowledgement application, durable inbound cursor, fake-driven coordinator, canonical
 first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
@@ -218,6 +218,10 @@ first-upload session are complete. Choosing an existing cloud copy now also has 
 separately confirmed, backup-gated, crash-recoverable local replacement foundation:
 ongoing synchronized edits now use ordered per-record compaction, durable upload claims,
 and acknowledgement-driven version rebasing.
+The deterministic proof matrix now covers response loss after server commit, idempotent
+retry, duplicate delivery, interruption recovery, restore checkpoint invalidation,
+account/profile isolation, conflicts, and two-device convergence. This closes the local
+client-foundation proof, not the signed-device or production rollout gates.
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
 are explicit, and independent read/write kill switches remain off. Supabase has
@@ -251,11 +255,13 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
 
 ### Tests
 
-- First upload, retry, interrupted upload, duplicate mutation, and reinstallation restore.
-- Two devices create/update/delete different records and converge.
-- Simultaneous edit conflict and deletion/edit conflict.
-- Account switch with no cross-profile data or widget leakage.
-- Offline personal use for extended periods.
+- [x] First upload, retry, interrupted upload, duplicate mutation, and reinstallation restore.
+- [x] Two devices create and update different records and converge through cursor replay.
+- [x] Version conflict and deletion/edit conflict remain visible rather than merging.
+- [x] Account switch checkpoints remain profile/account isolated; restore invalidates the
+  replaced profile without touching another profile.
+- [x] Offline edits retain ordered durable mutations until reconnection.
+- [ ] Repeat the matrix on two signed devices against the development service before beta.
 
 ### Exit criteria
 

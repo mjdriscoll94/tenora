@@ -304,8 +304,12 @@ flowchart LR
    merges. A content-free bootstrap session binds a first upload to the opaque IDs of the
    exact verified snapshot, resumes it over bounded batches, and completes after the final
    cursor page. Ongoing synchronized edits use ordered per-record compaction, durable
-   upload leases, and acknowledgement-driven successor rebasing. Production still does
-   not construct or schedule the coordinator.
+   upload leases, and acknowledgement-driven successor rebasing. Backup restore and local
+   reset invalidate every starting-copy decision, bootstrap/replacement session, and
+   cursor for that local profile before sync may be reconsidered. A deterministic
+   stateful server harness proves lost-response retry, receipt deduplication, profile/account
+   isolation, restore invalidation, and two-device convergence. Production still does not
+   construct or schedule the coordinator.
 6. **Auth session:** Owns account state independently from Agent Bridge and maps the provider identity to a stable Tenora user UUID.
 
 ### Server layers

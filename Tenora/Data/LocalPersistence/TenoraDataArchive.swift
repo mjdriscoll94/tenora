@@ -267,6 +267,10 @@ enum TenoraDataArchive {
             try insert(payload, into: context)
         }
         _ = try PersonalSyncMetadataStore(modelContext: context).backfill(profileID: profileID)
+        PersonalSyncLocalCheckpointInvalidator.invalidate(
+            profileID: profileID,
+            defaults: defaults
+        )
         payload.preferences.apply(to: defaults)
     }
 

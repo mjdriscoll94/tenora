@@ -235,6 +235,9 @@ struct DataPrivacySettingsView: View {
             await ReminderService.shared.removeAllTenoraNotifications()
             try? AppRuntime.shared.outbox?.removeAll(profileID: AppRuntime.shared.profileID)
             try? PersonalSyncMetadataStore(modelContext: modelContext).removeAll()
+            PersonalSyncLocalCheckpointInvalidator.invalidate(
+                profileID: AppRuntime.shared.profileID
+            )
             let removedSafetyArtifacts: Bool
             do {
                 try PersonalSyncPreparationService.removeArtifacts(

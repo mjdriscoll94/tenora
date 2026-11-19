@@ -103,7 +103,9 @@ the source of truth.
    existing cloud copy.
 9. [x] Add safe per-record compaction/version handling for repeated edits made after
    initial synchronization.
-10. Prove first upload, retries, interruption, duplicate delivery, conflicts, reinstall restore, account switching, and two-device convergence.
+10. [x] Prove first upload, retries, interruption, duplicate delivery, conflicts,
+    reinstall restore, account switching, and two-device convergence with the deterministic
+    client/server proof harness. Live-device beta remains a separate rollout gate.
 11. Keep notes and all calendar content outside default consent.
 
 ## Rollback
