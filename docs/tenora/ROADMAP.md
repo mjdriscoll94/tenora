@@ -210,7 +210,7 @@ privacy-disclosure updates remain mandatory public-cloud release gates.
 
 **User-visible household features:** Multi-device private backup/sync for opted-in accounts.
 
-**Status (November 19, 2026):** In progress. The local safety foundation, isolated server
+**Status (November 24, 2026):** In progress. The local safety foundation, isolated server
 contract, explicit starting-copy decision, disabled iOS transport contract, atomic local
 acknowledgement application, durable inbound cursor, fake-driven coordinator, canonical
 first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
@@ -222,6 +222,9 @@ The deterministic proof matrix now covers response loss after server commit, ide
 retry, duplicate delivery, interruption recovery, restore checkpoint invalidation,
 account/profile isolation, conflicts, and two-device convergence. This closes the local
 client-foundation proof, not the signed-device or production rollout gates.
+An explicitly opted-in Debug lifecycle now schedules the proven coordinator and presents
+content-free status/recovery state. It is compiled inert in Release, all three production
+gates remain off, and existing-cloud replacement remains separately confirmation-gated.
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
 are explicit, and independent read/write kill switches remain off. Supabase has
@@ -251,7 +254,9 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
    compact only while unsent, serialize per record once attempted, and rebase from applied
    acknowledgements without changing production gates.
 7. [x] Implement account-linking decisions when a signed-in cloud account and device both contain data. Tenora blocks automatic combination and requires an evidence-bound starting-copy choice.
-8. Keep notes/calendar upload behind separate explicit controls.
+8. [x] Add explicit Debug-only lifecycle wiring and content-free status/recovery UX without
+   changing production gates.
+9. Keep notes/calendar upload behind separate explicit controls.
 
 ### Tests
 

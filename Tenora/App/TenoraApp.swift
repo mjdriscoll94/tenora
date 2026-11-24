@@ -15,6 +15,7 @@ struct TenoraApp: App {
     @StateObject private var householdStore: HouseholdStore
     @StateObject private var householdTaskStore: HouseholdTaskStore
     @StateObject private var householdRoutineStore: HouseholdRoutineStore
+    @StateObject private var personalSyncLifecycle: PersonalSyncLifecycleStore
 
     init() {
         let runtime = AppRuntime.shared
@@ -30,6 +31,16 @@ struct TenoraApp: App {
         _householdStore = StateObject(wrappedValue: HouseholdStore(service: accountProvider.householdService))
         _householdTaskStore = StateObject(wrappedValue: HouseholdTaskStore(service: accountProvider.householdTaskService))
         _householdRoutineStore = StateObject(wrappedValue: HouseholdRoutineStore(service: accountProvider.householdRoutineService))
+        _personalSyncLifecycle = StateObject(wrappedValue: PersonalSyncLifecycleStore(
+            remote: accountProvider.personalSyncRemoteService,
+            modelContext: runtime.container.mainContext,
+            outbox: runtime.outbox,
+            profileID: runtime.profileID,
+            didApplyRemoteChanges: {
+                await runtime.tasks.load()
+                await runtime.habits.load()
+            }
+        ))
     }
 
     var body: some Scene {
@@ -44,6 +55,7 @@ struct TenoraApp: App {
                 .environmentObject(householdStore)
                 .environmentObject(householdTaskStore)
                 .environmentObject(householdRoutineStore)
+                .environmentObject(personalSyncLifecycle)
                 .task { await accountStore.restore() }
         }
         .modelContainer(modelContainer)
@@ -52,30 +64,42 @@ struct TenoraApp: App {
 
 private struct TenoraRootView: View {
     let persistenceIssue: PersistenceIssue?
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var accountStore: AccountStore
+    @EnvironmentObject private var personalSyncLifecycle: PersonalSyncLifecycleStore
 
     @ViewBuilder
     var body: some View {
-        #if DEBUG
-        if requiresAccountPrivacyGate {
-            AccountProfileGateView()
-        } else if ProcessInfo.processInfo.arguments.contains("-habit-tracker-test") {
-            NavigationStack { HabitDashboardView() }
-                .environmentObject(HabitStore.preview(.partial))
-        } else if let persistenceIssue {
-            PersistenceRecoveryView(issue: persistenceIssue)
-        } else {
-            standardRoot
+        Group {
+            #if DEBUG
+            if requiresAccountPrivacyGate {
+                AccountProfileGateView()
+            } else if ProcessInfo.processInfo.arguments.contains("-habit-tracker-test") {
+                NavigationStack { HabitDashboardView() }
+                    .environmentObject(HabitStore.preview(.partial))
+            } else if let persistenceIssue {
+                PersistenceRecoveryView(issue: persistenceIssue)
+            } else {
+                standardRoot
+            }
+            #else
+            if requiresAccountPrivacyGate {
+                AccountProfileGateView()
+            } else if let persistenceIssue {
+                PersistenceRecoveryView(issue: persistenceIssue)
+            } else {
+                standardRoot
+            }
+            #endif
         }
-        #else
-        if requiresAccountPrivacyGate {
-            AccountProfileGateView()
-        } else if let persistenceIssue {
-            PersistenceRecoveryView(issue: persistenceIssue)
-        } else {
-            standardRoot
+        .task(id: lifecycleTaskID) {
+            guard scenePhase == .active else { return }
+            await personalSyncLifecycle.synchronize(accountUserID: accountStore.authenticatedAdult?.userID)
         }
-        #endif
+    }
+
+    private var lifecycleTaskID: String {
+        "\(scenePhase)-\(accountStore.authenticatedAdult?.userID.uuidString ?? "signed-out")"
     }
 
     private var requiresAccountPrivacyGate: Bool {

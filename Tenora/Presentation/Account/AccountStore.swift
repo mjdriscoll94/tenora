@@ -137,7 +137,7 @@ final class AccountStore: ObservableObject {
     }
 
     func fetchPersonalSyncInventory() async throws -> PersonalSyncServerInventory {
-        guard TenoraFeatures.personalSyncSetupEnabled else {
+        guard TenoraFeatures.personalSyncSetupAvailable else {
             throw PersonalSyncBootstrapError.setupDisabled
         }
         guard authenticatedAdult != nil else {

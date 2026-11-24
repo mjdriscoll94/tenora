@@ -8,6 +8,7 @@ struct DataPrivacySettingsView: View {
     @EnvironmentObject private var habitStore: HabitStore
     @EnvironmentObject private var settings: AppSettingsStore
     @EnvironmentObject private var account: AccountStore
+    @EnvironmentObject private var personalSyncLifecycle: PersonalSyncLifecycleStore
     @Environment(\.modelContext) private var modelContext
     @State private var showingExporter = false
     @State private var exportDocument = TenoraExportDocument(data: Data())
@@ -68,8 +69,12 @@ struct DataPrivacySettingsView: View {
                 Text("Creates a verified backup on this device and compares record counts and private fingerprints. It never includes names or notes in the report, and it does not upload anything.")
             }
 
-            if TenoraFeatures.personalSyncSetupEnabled {
+            if TenoraFeatures.personalSyncSetupAvailable {
                 personalSyncChoiceSection
+            }
+
+            if TenoraFeatures.personalSyncDevelopmentEnabled {
+                personalSyncDevelopmentSection
             }
 
             Section {
@@ -92,6 +97,7 @@ struct DataPrivacySettingsView: View {
         .onAppear {
             loadLatestSyncSafetyReport()
             loadSyncBootstrapSelection()
+            personalSyncLifecycle.inspect(accountUserID: account.authenticatedAdult?.userID)
         }
         .fileExporter(
             isPresented: $showingExporter,
@@ -345,7 +351,10 @@ struct DataPrivacySettingsView: View {
             )
             try bootstrapRepository.save(selection)
             syncBootstrapSelection = selection
-            statusMessage = "Your starting-copy choice was saved. Sync is still off."
+            personalSyncLifecycle.inspect(accountUserID: account.authenticatedAdult?.userID)
+            statusMessage = TenoraFeatures.personalSyncDevelopmentEnabled
+                ? "Your starting-copy choice was saved. Use Sync now when you are ready."
+                : "Your starting-copy choice was saved. Sync is still off."
         } catch {
             statusMessage = (error as? LocalizedError)?.errorDescription
                 ?? "Tenora couldn't save that sync choice."
@@ -360,6 +369,84 @@ struct DataPrivacySettingsView: View {
 
     private var bootstrapRepository: UserDefaultsPersonalSyncBootstrapRepository {
         UserDefaultsPersonalSyncBootstrapRepository(profileID: AppRuntime.shared.profileID)
+    }
+
+    @ViewBuilder
+    private var personalSyncDevelopmentSection: some View {
+        Section {
+            LabeledContent("Status", value: personalSyncStatusLabel)
+            if let detail = personalSyncStatusDetail {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if personalSyncCanRun {
+                Button(personalSyncLifecycle.isWorking ? "Syncing…" : "Sync now") {
+                    Task {
+                        await personalSyncLifecycle.synchronize(
+                            accountUserID: account.authenticatedAdult?.userID
+                        )
+                    }
+                }
+                .disabled(personalSyncLifecycle.isWorking)
+            }
+        } header: {
+            Text("Development Sync Test")
+        } footer: {
+            Text("Available only in an explicitly opted-in Debug launch. Status includes counts and timing only, never task or habit content.")
+        }
+    }
+
+    private var personalSyncStatusLabel: String {
+        switch personalSyncLifecycle.status {
+        case .unavailable: return "Off"
+        case .signedOut: return "Sign in required"
+        case .setupRequired: return "Setup required"
+        case .deviceOnly: return "Device only"
+        case .ready: return "Ready"
+        case .syncing: return "Syncing"
+        case .current: return "Up to date"
+        case .retryScheduled: return "Retry scheduled"
+        case .needsAttention: return "Needs attention"
+        case .cloudReplacementRequired: return "Confirmation required"
+        }
+    }
+
+    private var personalSyncStatusDetail: String? {
+        switch personalSyncLifecycle.status {
+        case .ready(let count):
+            return count == 0 ? "Ready to check for changes." : "\(count) private change(s) are ready to send."
+        case .current(let date, let revision):
+            let revisionText = revision.map { " Cloud checkpoint \($0)." } ?? ""
+            return "Last completed \(date.formatted(date: .abbreviated, time: .shortened)).\(revisionText)"
+        case .retryScheduled(let count, let date):
+            let time = date.map { " after \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+            return "\(count) change(s) will be safe to retry\(time)."
+        case .needsAttention(let count):
+            return count > 0
+                ? "\(count) change(s) were paused instead of being overwritten."
+                : "Refresh the safety backup and cloud check before trying again."
+        case .cloudReplacementRequired(let count):
+            let records = count.map { " It contains \($0) record(s)." } ?? ""
+            return "Using a cloud copy requires a separate replacement confirmation.\(records)"
+        case .signedOut:
+            return "Sign in from Account settings before running the development test."
+        case .setupRequired:
+            return "Create a fresh safety backup, check the cloud copy, and choose the starting copy."
+        case .deviceOnly:
+            return "This profile will remain on this device."
+        case .unavailable, .syncing:
+            return nil
+        }
+    }
+
+    private var personalSyncCanRun: Bool {
+        switch personalSyncLifecycle.status {
+        case .ready, .current, .retryScheduled:
+            return account.authenticatedAdult != nil
+        default:
+            return false
+        }
     }
 }
 

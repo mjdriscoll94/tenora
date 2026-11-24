@@ -1,6 +1,6 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** November 16, 2026
+**Last updated:** November 24, 2026
 **Current product step:** Phase 4 — Private personal-sync pilot, with all client sync gates disabled
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
@@ -625,6 +625,34 @@ failures or skips. Focused result bundle:
 Full-unit result bundle:
 `/tmp/TenoraProofMatrixFull/Logs/Test/Test-Tenora-2026.11.19_17-01-04--0600.xcresult`.
 
+### Phase 4 development-only personal-sync lifecycle
+
+- Kept `personalSyncSetupEnabled`, `personalSyncReadEnabled`, and
+  `personalSyncWriteEnabled` hard-disabled for production.
+- Added a second, compile-time-safe development boundary: the lifecycle can execute only
+  in a Debug build launched with `-enable-development-personal-sync`. A normal Debug
+  launch and every Release build remain inert.
+- Wired foreground activation, account changes, and a manual Sync now action to the proven
+  coordinator behind that boundary.
+- Reopened and verified the exact safety backup, refreshed cloud inventory, and revalidated
+  the account/evidence-bound starting-copy choice immediately before first upload.
+- Added bounded reconciliation, durable retry/conflict reporting, and task/habit reloads
+  after inbound application.
+- Added privacy-safe status and recovery UI that shows only counts, checkpoints, retry
+  times, completion times, and non-content failure categories.
+- Kept existing-cloud replacement behind its separate confirmation workflow; it is never
+  selected or performed automatically by this lifecycle.
+- Added tests proving inert default behavior, content-free setup states, durable retry
+  display, and a complete development upload/cursor lifecycle through injected transport.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passes all 48 tests on
+iPhone 17 Pro Max / iOS 26.5. The complete unit target passes all 206 tests with zero
+failures or skips. The unsigned generic-device Release build passes, proving the Debug
+opt-in does not create a Release activation path. Focused result bundle:
+`/tmp/TenoraLifecycleBuild/Logs/Test/Test-Tenora-2026.11.24_12-07-08--0600.xcresult`.
+Full-unit result bundle:
+`/tmp/TenoraLifecycleBuild/Logs/Test/Test-Tenora-2026.11.24_12-09-49--0600.xcresult`.
+
 ### Phase 3 optional-account foundation
 
 - Added a normal-app adult account state machine independent from the disabled Agent Bridge.
@@ -782,9 +810,10 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 ### P1 before cloud beta
 
 1. The normal-app account client, development Supabase schema, and signed-device lifecycle are verified; deletion/export, administrative revocation operations, and staging/production setup remain before cloud beta.
-2. Incremental and bidirectional client sync is not enabled. Local/server tombstones,
-   durable mutation receipts, a transactional local journal, and conflict responses now
-   exist, but the iOS transport and convergence proof do not.
+2. Production incremental and bidirectional client sync is not enabled. Local/server
+   tombstones, durable mutation receipts, a transactional local journal, conflict
+   responses, transport, and deterministic convergence proof exist. Only an explicit
+   Debug launch argument can exercise the development lifecycle.
 3. Household and personal-data RLS suites run against the development database; CI against
    an isolated ephemeral/staging database remains missing.
 4. Local state is fragmented across SwiftData, standard defaults, App Group defaults, Keychain, and EventKit.
@@ -827,11 +856,14 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Backend: household collaboration commands plus an unused private personal-sync
   contract exist in development; production operations and client reconciliation remain
 - [~] Cloud data: the Agent Bridge snapshot remains separate; the normal app has a typed,
-  gated personal-sync contract but no enabled upload/download path
+  gated personal-sync contract and an explicit Debug-only upload/download test path, but
+  no production path
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: 202 unit tests green in the current phase; the latest full UI run remains 10 tests green
+- [x] Automated test gate: the focused personal-sync suite is 48 tests green; the final
+  full-unit count for this slice is recorded in its verification entry; the latest full UI
+  run remains 10 tests green
 
 ### Missing
 
@@ -852,9 +884,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 
 ## Next decision point
 
-Keep all three personal-sync gates off. The next safe implementation boundary is
-development-only lifecycle wiring: construct and schedule the already-proven coordinator
-only in an explicitly non-production build, add privacy-safe status/recovery UX, and run
-the same matrix on signed devices against the development service. Provision
+Keep all three personal-sync gates off. The next safe implementation boundary is to run
+the same matrix through the explicit development lifecycle on signed devices against the
+development service, including interruption and recovery checks. Provision
 staging/production and finish deletion/export, monitoring, backup, and disclosure gates
 before any public cloud beta.

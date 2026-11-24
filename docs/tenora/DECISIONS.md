@@ -580,3 +580,24 @@ to identical records, empty outboxes, and the same cursor revision.
 **Rollout:** The deterministic proof matrix closes the client-foundation gate; it is not a
 substitute for a signed-device beta against the development service. Production setup,
 read, and write gates remain false, and no scheduler is added by this decision.
+
+## D-037 — Require compile-time and explicit runtime consent for development sync
+
+**Decision:** The personal-sync lifecycle may execute the coordinator only when both
+conditions hold: the app is compiled as Debug and the tester supplies the exact local
+launch argument `-enable-development-personal-sync`. The three production setup, read,
+and write gates remain hard-disabled. Release builds compile the development opt-in to
+false, so a launch argument cannot activate sync in an archive.
+
+**Execution boundary:** The lifecycle responds to foreground activation, account changes,
+and an explicit Sync now action. Before first upload it reopens the exact recovery backup,
+refreshes cloud inventory, and revalidates the account/evidence-bound choice. Reconciliation
+is bounded, and inbound application reloads the visible task and habit stores. UI state is
+limited to counts, checkpoints, retry times, completion times, and non-content failure
+categories.
+
+**Recovery boundary:** Blocked mutations pause instead of being overwritten. Selecting an
+existing cloud copy still requires the separate replacement confirmation and is not run by
+this lifecycle. The explicit argument must not be stored in a shared scheme. Signed-device
+testing against the development service remains mandatory before any production gate can
+be reconsidered.

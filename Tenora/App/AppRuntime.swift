@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 
 /// One container and repository shared by the application and its foreground intents.
 @MainActor
@@ -172,4 +173,223 @@ struct PersistenceIssue: Equatable, Sendable {
     let title: String
     let message: String
     let technicalDetails: String
+}
+
+enum PersonalSyncLifecycleStatus: Equatable, Sendable {
+    case unavailable
+    case signedOut
+    case setupRequired
+    case deviceOnly
+    case ready(pendingCount: Int)
+    case syncing
+    case current(lastCompletedAt: Date, cursorRevision: Int64?)
+    case retryScheduled(pendingCount: Int, nextAttemptAt: Date?)
+    case needsAttention(blockedCount: Int)
+    case cloudReplacementRequired(recordCount: Int?)
+}
+
+/// Owns the only app-lifecycle connection to personal sync. It is inert unless the
+/// explicit Debug launch argument is present; production feature gates remain off.
+@MainActor
+final class PersonalSyncLifecycleStore: ObservableObject {
+    @Published private(set) var status: PersonalSyncLifecycleStatus = .unavailable
+    @Published private(set) var isWorking = false
+
+    private let remote: any PersonalSyncRemoteService
+    private let modelContext: ModelContext
+    private let outbox: (any MutationOutbox)?
+    private let profileID: LocalProfileID
+    private let developmentEnabled: Bool
+    private let defaults: UserDefaults
+    private let safetyArtifactDirectory: URL?
+    private let didApplyRemoteChanges: (() async -> Void)?
+
+    init(
+        remote: any PersonalSyncRemoteService,
+        modelContext: ModelContext,
+        outbox: (any MutationOutbox)?,
+        profileID: LocalProfileID,
+        developmentEnabled: Bool = TenoraFeatures.personalSyncDevelopmentEnabled,
+        defaults: UserDefaults = .standard,
+        safetyArtifactDirectory: URL? = nil,
+        didApplyRemoteChanges: (() async -> Void)? = nil
+    ) {
+        self.remote = remote
+        self.modelContext = modelContext
+        self.outbox = outbox
+        self.profileID = profileID
+        self.developmentEnabled = developmentEnabled
+        self.defaults = defaults
+        self.safetyArtifactDirectory = safetyArtifactDirectory
+        self.didApplyRemoteChanges = didApplyRemoteChanges
+    }
+
+    func inspect(accountUserID: UUID?) {
+        guard developmentEnabled, let outbox else {
+            status = .unavailable
+            return
+        }
+        guard let accountUserID else {
+            status = .signedOut
+            return
+        }
+        let selectionRepository = UserDefaultsPersonalSyncBootstrapRepository(
+            profileID: profileID,
+            defaults: defaults
+        )
+        guard let selection = selectionRepository.selection(),
+              selection.profileID == profileID else {
+            status = .setupRequired
+            return
+        }
+        if selection.choice == .deviceOnly {
+            status = .deviceOnly
+            return
+        }
+        guard selection.accountUserID == accountUserID else {
+            status = .setupRequired
+            return
+        }
+        switch selection.choice {
+        case .deviceOnly:
+            preconditionFailure("Device-only selections return before account validation")
+        case .useExistingCloud:
+            status = .cloudReplacementRequired(recordCount: nil)
+        case .uploadThisDevice:
+            do {
+                let mutations = try personalMutations(in: outbox)
+                let blocked = mutations.filter { $0.state == .blocked }.count
+                if blocked > 0 {
+                    status = .needsAttention(blockedCount: blocked)
+                    return
+                }
+                let retrying = mutations.filter { $0.state == .retryScheduled }
+                if !retrying.isEmpty {
+                    status = .retryScheduled(
+                        pendingCount: retrying.count,
+                        nextAttemptAt: retrying.compactMap(\.nextAttemptAt).min()
+                    )
+                    return
+                }
+                let session = try bootstrapSessionRepository.load(accountUserID: accountUserID)
+                if session?.phase == .blocked {
+                    status = .needsAttention(blockedCount: max(1, session?.blockedMutationCount ?? 0))
+                } else if session?.phase == .complete, mutations.isEmpty {
+                    let cursor = try cursorRepository.load(accountUserID: accountUserID)
+                    status = .current(
+                        lastCompletedAt: cursor?.updatedAt ?? session?.updatedAt ?? Date(),
+                        cursorRevision: cursor?.revision
+                    )
+                } else {
+                    status = .ready(pendingCount: mutations.count)
+                }
+            } catch {
+                status = .needsAttention(blockedCount: 0)
+            }
+        }
+    }
+
+    func synchronize(accountUserID: UUID?) async {
+        guard !isWorking else { return }
+        inspect(accountUserID: accountUserID)
+        guard developmentEnabled,
+              let outbox,
+              let accountUserID,
+              let selection = selectionRepository.selection(),
+              selection.profileID == profileID,
+              selection.accountUserID == accountUserID else { return }
+        guard selection.choice == .uploadThisDevice else { return }
+
+        isWorking = true
+        status = .syncing
+        defer { isWorking = false }
+        do {
+            guard let report = try PersonalSyncPreparationService.latestReport(
+                profileID: profileID,
+                directory: safetyArtifactDirectory
+            ),
+                  report.isReady else {
+                status = .setupRequired
+                return
+            }
+            try PersonalSyncPreparationService.verifySafetyBackup(
+                report,
+                profileID: profileID,
+                directory: safetyArtifactDirectory
+            )
+            let inventory = try await remote.fetchPersonalSyncInventory()
+            guard PersonalSyncBootstrapPlanner.isCurrent(
+                selection,
+                profileID: profileID,
+                accountUserID: accountUserID,
+                localReport: report,
+                serverInventory: inventory
+            ) else {
+                status = .setupRequired
+                return
+            }
+
+            _ = try PersonalSyncBootstrapSessionService(
+                stager: PersonalSyncFirstCopyStager(modelContext: modelContext),
+                repository: bootstrapSessionRepository
+            ).beginUpload(
+                selection: selection,
+                report: report,
+                serverInventory: inventory,
+                profileID: profileID,
+                accountUserID: accountUserID
+            )
+
+            let coordinator = PersonalSyncReconciliationCoordinator(
+                remote: remote,
+                outbox: outbox,
+                localState: PersonalSyncLocalStateStore(modelContext: modelContext),
+                cursorRepository: cursorRepository,
+                inboundApplier: SwiftDataPersonalSyncInboundChangeApplier(modelContext: modelContext),
+                profileID: profileID,
+                accountUserID: accountUserID,
+                selection: selection,
+                currentLocalReport: report,
+                currentServerInventory: inventory,
+                bootstrapSessionRepository: bootstrapSessionRepository,
+                policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: true)
+            )
+
+            var downloadedCount = 0
+            for _ in 0..<10 {
+                let result = try await coordinator.reconcile()
+                downloadedCount += result.downloadedCount
+                if result.uploadedCount == 0,
+                   result.downloadedCount == 0,
+                   result.blockedBeforeUploadCount == 0 {
+                    break
+                }
+            }
+            if downloadedCount > 0 {
+                await didApplyRemoteChanges?()
+            }
+            inspect(accountUserID: accountUserID)
+        } catch {
+            inspect(accountUserID: accountUserID)
+            if case .ready = status {
+                status = .needsAttention(blockedCount: 0)
+            }
+        }
+    }
+
+    private var selectionRepository: UserDefaultsPersonalSyncBootstrapRepository {
+        UserDefaultsPersonalSyncBootstrapRepository(profileID: profileID, defaults: defaults)
+    }
+
+    private var bootstrapSessionRepository: UserDefaultsPersonalSyncBootstrapSessionRepository {
+        UserDefaultsPersonalSyncBootstrapSessionRepository(profileID: profileID, defaults: defaults)
+    }
+
+    private var cursorRepository: UserDefaultsPersonalSyncCursorRepository {
+        UserDefaultsPersonalSyncCursorRepository(profileID: profileID, defaults: defaults)
+    }
+
+    private func personalMutations(in outbox: any MutationOutbox) throws -> [LocalMutation] {
+        try outbox.pending(profileID: profileID).filter { SyncEntity(rawValue: $0.entity.rawValue) != nil }
+    }
 }

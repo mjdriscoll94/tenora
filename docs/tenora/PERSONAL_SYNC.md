@@ -1,6 +1,7 @@
 # Tenora Private Personal Sync
 
-**Status:** Local/server foundations and a gated client contract are implemented. iOS setup, cloud reads, and cloud writes remain disabled.
+**Status:** Local/server foundations and an explicitly development-only lifecycle are
+implemented. Production setup, cloud reads, and cloud writes remain disabled.
 
 ## What exists now
 
@@ -79,13 +80,23 @@
 - Applied acknowledgements advance metadata and rebase a waiting successor in one local
   save. Conflicts, rejections, and edits queued behind an applied deletion remain blocked
   and visible instead of being silently discarded or recreated.
+- A lifecycle store executes the proven coordinator only in a Debug build
+  launched with `-enable-development-personal-sync`. It runs when the app becomes active,
+  when the signed-in account changes, or when the tester chooses Sync now. Status exposes
+  only counts, checkpoints, retry times, and completion times.
+- The development lifecycle reopens the exact safety backup, refreshes cloud inventory,
+  revalidates the account/evidence-bound starting-copy choice, and runs bounded upload and
+  cursor reconciliation. Inbound changes reload the local task and habit stores.
+- The existing-cloud replacement path remains behind its separate confirmation boundary;
+  the development lifecycle never chooses or performs replacement automatically.
 
 ## Safety gates
 
 `personalSyncSetupEnabled`, `personalSyncReadEnabled`, and `personalSyncWriteEnabled` are
-all hard-disabled. Signing in does not change them. The client adapter and hidden setup UI
-compile, but no enabled path uploads the journal, downloads a cursor, or treats Supabase as
-the source of truth.
+all hard-disabled. Signing in does not change them. Release builds cannot enable the
+development lifecycle. A Debug tester must add the exact launch argument
+`-enable-development-personal-sync`; without it the lifecycle is inert and the setup UI is
+hidden. Do not add this argument to a shared scheme or release configuration.
 
 ## Required before the write gate can open
 
@@ -106,11 +117,22 @@ the source of truth.
 10. [x] Prove first upload, retries, interruption, duplicate delivery, conflicts,
     reinstall restore, account switching, and two-device convergence with the deterministic
     client/server proof harness. Live-device beta remains a separate rollout gate.
-11. Keep notes and all calendar content outside default consent.
+11. [x] Wire the proven coordinator into an explicit Debug-only lifecycle with content-free
+    status and recovery UX while keeping all production gates disabled.
+12. Keep notes and all calendar content outside default consent.
+
+## Signed development test
+
+In Xcode, edit the local Run scheme and add `-enable-development-personal-sync` under
+Arguments Passed On Launch. Create a fresh safety backup, sign in, check the cloud copy,
+choose the starting copy, and use Sync now. Repeat the proof matrix on signed devices
+against the development Supabase project before considering any production gate. Remove
+the local argument after testing.
 
 ## Rollback
 
-Turning all three gates off leaves the app fully local. The metadata sidecar is reconstructible
+Turning all three production gates off leaves the app fully local. Release builds also
+compile out the development opt-in. The metadata sidecar is reconstructible
 from the content models and does not alter them. Local content is not deleted after an
 upload or by any enabled path in this release; the replacement engine is not wired into
 production while the gates are off. The unused server schema is

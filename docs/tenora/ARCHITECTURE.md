@@ -117,7 +117,7 @@ live account switching belongs to Phase 3.
 
 | Location | Information |
 |---|---|
-| Standard `UserDefaults` | `UserDefaultsSettingsRepository` stores Tenora preferences under `profile.<profile>.settings.v1.*`. The offline profile copies and mirrors legacy keys for compatibility. Personal-sync bootstrap evidence, content-free first-upload session, and inbound cursor use separate profile keys; the session and cursor are account-bound and reject regression. Agent Bridge preferences remain isolated in its disabled subsystem. |
+| Standard `UserDefaults` | `UserDefaultsSettingsRepository` stores Tenora preferences under `profile.<profile>.settings.v1.*`. The offline profile copies and mirrors legacy keys for compatibility. Personal-sync bootstrap evidence, content-free first-upload session, and inbound cursor use separate profile keys; the lifecycle derives its status from those account-bound records, which reject regression. Agent Bridge preferences remain isolated in its disabled subsystem. |
 | App Group `UserDefaults` | Active-profile marker plus profile-keyed task/calendar widget snapshot, habit widget snapshot, and queued interactive habit-completion IDs |
 | Application Support JSON | `FileMutationOutbox` is now a legacy/import-only queue. Pending Phase 2 envelopes move idempotently into the profile's SwiftData journal before the source file is cleared. |
 | Keychain | Supabase account session through the supported SDK default; disabled Agent Bridge tokens remain in their separate Keychain entry |
@@ -147,8 +147,9 @@ separate versioned report containing only counts, state totals, and stable SHA-2
 fingerprints for IDs, record content, metadata, transitions, and pending mutations. The
 report exposes no raw identifiers or user content. Consistency issues make the report not
 ready but do not remove the recovery backup. Both artifacts are removed during local-data
-deletion, and restore invalidates the prior report. No uploader or feature gate consumes
-these artifacts yet.
+deletion, and restore invalidates the prior report. An explicitly opted-in Debug lifecycle
+now consumes these artifacts before test uploads; normal Debug launches and every Release
+build remain local-only.
 
 Remaining gaps:
 
@@ -308,8 +309,12 @@ flowchart LR
    reset invalidate every starting-copy decision, bootstrap/replacement session, and
    cursor for that local profile before sync may be reconsidered. A deterministic
    stateful server harness proves lost-response retry, receipt deduplication, profile/account
-   isolation, restore invalidation, and two-device convergence. Production still does not
-   construct or schedule the coordinator.
+   isolation, restore invalidation, and two-device convergence. An app-root lifecycle may
+   execute the coordinator only in Debug with the exact explicit development
+   launch argument. It revalidates the safety backup, account, evidence, and fresh inventory;
+   runs bounded reconciliation; reloads stores after inbound application; and reports only
+   content-free state. Release builds and ordinary Debug launches remain inert. Existing-cloud
+   replacement still requires its separate confirmation and is never automatic.
 6. **Auth session:** Owns account state independently from Agent Bridge and maps the provider identity to a stable Tenora user UUID.
 
 ### Server layers
