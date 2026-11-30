@@ -27,8 +27,40 @@ struct WidgetSnapshot: Codable {
 
     static func storageKey(profileID: String) -> String { key + "." + profileID }
 
+    func isFresh(at date: Date) -> Bool {
+        date.timeIntervalSince(updatedAt) < 6 * 3600
+    }
+
+    func visibilityTransitionDates(after date: Date) -> [Date] {
+        let expires = updatedAt.addingTimeInterval(48 * 3600)
+        let changes = tasks.compactMap { task -> Date? in
+            guard task.status == .scheduled, task.returnTrigger == nil,
+                  let scheduled = task.scheduledDate, let resurfaces = task.nextSurfaceAt else { return nil }
+            return max(scheduled, resurfaces)
+        }.filter { $0 > date && $0 < expires }
+        let boundaries = [
+            updatedAt.addingTimeInterval(6 * 3600),
+            expires,
+            Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))
+        ].compactMap { $0 }.filter { $0 > date && $0 <= expires }
+        return Array(Set(changes).sorted().prefix(16)) + boundaries
+    }
+
+    // Cached calendar data can't tell us what fits now after expiry. A user's deliberate
+    // return can still be shown for a bounded time, without claiming there's a free slot.
+    func cachedVisibilityTask(at date: Date) -> TenoraTask? {
+        guard date.timeIntervalSince(updatedAt) < 48 * 3600 else { return nil }
+        return tasks.first { $0.isVisiblePin(at: date) } ?? scheduledReturn(at: date)
+    }
+
+    private func scheduledReturn(at date: Date) -> TenoraTask? {
+        tasks.filter { $0.isScheduledReturnReady(at: date) }.min { lhs, rhs in
+            (lhs.nextSurfaceAt ?? .distantFuture) < (rhs.nextSurfaceAt ?? .distantFuture)
+        }
+    }
+
     func recommendation(at date: Date) -> TenoraTask? {
-        guard date.timeIntervalSince(updatedAt) < 6 * 3600 else { return nil }
+        guard isFresh(at: date) else { return cachedVisibilityTask(at: date) }
         let snapshot = AvailabilityEngine().snapshot(at: date, events: events,
             workingHours: WorkingHours(startHour: startHour, endHour: endHour), schedule: schedule)
         let capacityMode: TaskCapacityMode = {
@@ -43,10 +75,7 @@ struct WidgetSnapshot: Codable {
         let engine = TaskPriorityEngine()
         if let focused = tasks.first(where: { $0.id == focusedTaskID }), engine.isEligible(focused, context: context) { return focused }
         if let kept = tasks
-            .filter({ task in
-                task.isKeptInFront(at: date)
-                    && !(task.snoozeCount > 0 && (task.nextSurfaceAt ?? .distantPast) > date)
-            })
+            .filter({ $0.isVisiblePin(at: date) })
             .max(by: { lhs, rhs in
                 let lhsScore = engine.score(for: lhs, context: context)
                 let rhsScore = engine.score(for: rhs, context: context)
@@ -54,6 +83,7 @@ struct WidgetSnapshot: Codable {
             }) {
             return kept
         }
+        if let ready = scheduledReturn(at: date) { return ready }
         guard snapshot.currentEvent == nil, snapshot.availableMinutes != nil else { return nil }
         return engine.recommendation(from: tasks, context: context)
     }
