@@ -1,6 +1,44 @@
 import Foundation
 
+enum CaptureVisibility: String, CaseIterable, Identifiable {
+    case inbox, today, tomorrow
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .inbox: "Inbox"
+        case .today: "Keep in front today"
+        case .tomorrow: "Bring back tomorrow at 9 AM"
+        }
+    }
+}
+
 struct ResurfacingEngine: Sendable {
+    func applyCaptureVisibility(
+        _ visibility: CaptureVisibility, to task: inout TenoraTask, calendar: Calendar = .current
+    ) {
+        let createdAt = task.createdAt
+        let today = calendar.startOfDay(for: createdAt)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)
+        task.nextSurfaceAt = initialSurfaceDate(for: task, calendar: calendar)
+        switch visibility {
+        case .inbox: break
+        case .today: task.keepInFrontUntil = tomorrow
+        case .tomorrow: scheduleForTomorrow(&task, at: createdAt, calendar: calendar)
+        }
+    }
+
+    func scheduleForTomorrow(_ task: inout TenoraTask, at date: Date, calendar: Calendar = .current) {
+        let returnAt = nextMorning(after: date, calendar: calendar)
+        task.status = .scheduled
+        task.scheduledDate = returnAt
+        task.nextSurfaceAt = returnAt
+        task.returnTrigger = nil
+        task.keepInFrontUntil = nil
+        task.clearJustStart()
+    }
+
     func initialSurfaceDate(
         for task: TenoraTask,
         calendar: Calendar = .current
@@ -29,6 +67,21 @@ struct ResurfacingEngine: Sendable {
             .sorted {
                 ($0.nextSurfaceAt ?? .distantFuture) < ($1.nextSurfaceAt ?? .distantFuture)
             }
+    }
+
+    func tasksForReview(
+        from tasks: [TenoraTask],
+        excluding recommendedID: UUID?,
+        context: TaskPriorityEngine.Context
+    ) -> [TenoraTask] {
+        let ready = tasksToSurface(from: tasks, at: context.now).filter {
+            $0.id != recommendedID && !$0.isVisiblePin(at: context.now, calendar: context.calendar)
+        }
+        let deliberate = ready.filter { $0.isScheduledReturnReady(at: context.now) }
+        let suggested = ready.filter {
+            !$0.isScheduledReturnReady(at: context.now) && TaskPriorityEngine().isEligible($0, context: context)
+        }
+        return deliberate + suggested
     }
 
     func postpone(

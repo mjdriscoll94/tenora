@@ -5,6 +5,7 @@ struct AddTaskView: View {
     @EnvironmentObject private var taskStore: TaskStore
     @State private var title = ""
     @State private var notes = ""
+    @State private var visibility: CaptureVisibility = .inbox
     @State private var estimatedDurationMinutes: Int?
     @FocusState private var isTitleFocused: Bool
     @State private var saving = false
@@ -42,6 +43,18 @@ struct AddTaskView: View {
                         .focused($isTitleFocused)
                         .submitLabel(.done)
                         .onSubmit(save)
+                    Picker("Show in", selection: $visibility) {
+                        ForEach(CaptureVisibility.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("capture-visibility")
+                    if visibility == .tomorrow {
+                        Text("It will come back in Today. Phone notifications use your existing reminder settings.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Section("Optional") {
@@ -94,7 +107,8 @@ struct AddTaskView: View {
             if await taskStore.createTask(
                 title: title,
                 notes: notes,
-                estimatedDurationMinutes: estimatedDurationMinutes
+                estimatedDurationMinutes: estimatedDurationMinutes,
+                visibility: visibility
             ) {
                 if capturedReturnID != nil { isTitleFocused = false; captured = true }
                 else { dismiss() }

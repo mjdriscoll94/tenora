@@ -2,6 +2,37 @@ import XCTest
 @testable import Tenora
 
 final class WidgetSnapshotTests: XCTestCase {
+    func testCachedScheduleReturnsOnTimeButNeverShowsCompletedWork() {
+        let calendar = Calendar.current
+        let now = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: Date())!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+        let returnAt = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow)!
+        let task = TenoraTask(title: "Idea", createdAt: now, status: .scheduled, scheduledDate: returnAt, nextSurfaceAt: returnAt)
+        var done = task
+        done.complete(at: now)
+        let snapshot = WidgetSnapshot(updatedAt: now, tasks: [task], events: [], calendarKnown: true, startHour: 8, endHour: 18)
+        let completed = WidgetSnapshot(updatedAt: now, tasks: [done], events: [], calendarKnown: false, startHour: 8, endHour: 18)
+
+        XCTAssertFalse(snapshot.isFresh(at: returnAt))
+        XCTAssertNil(snapshot.recommendation(at: returnAt.addingTimeInterval(-1)))
+        XCTAssertEqual(snapshot.recommendation(at: returnAt)?.id, task.id)
+        XCTAssertTrue(snapshot.visibilityTransitionDates(after: now).contains(returnAt))
+        XCTAssertFalse(completed.visibilityTransitionDates(after: now).contains(returnAt))
+        XCTAssertNil(snapshot.recommendation(at: now.addingTimeInterval(48 * 3600)))
+        XCTAssertNil(completed.recommendation(at: returnAt))
+    }
+
+    func testStaleWidgetKeepsSameDayPinButNotTomorrow() {
+        let calendar = Calendar.current
+        let now = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: Date())!
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+        let task = TenoraTask(title: "Important", createdAt: now, keepInFrontUntil: tomorrow)
+        let snapshot = WidgetSnapshot(updatedAt: now, tasks: [task], events: [], calendarKnown: true, startHour: 8, endHour: 18)
+
+        XCTAssertEqual(snapshot.recommendation(at: now.addingTimeInterval(10 * 3600))?.id, task.id)
+        XCTAssertNil(snapshot.recommendation(at: tomorrow))
+    }
+
     func testRoundTripAndStaleSnapshotDoNotOfferOldTask() throws {
         let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
         let task = TenoraTask(title: "Call", createdAt: now)

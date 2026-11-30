@@ -2,6 +2,31 @@ import XCTest
 
 final class AttentionLoopUITests: XCTestCase {
     @MainActor
+    func testQuickCaptureCanPinSomethingToday() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
+        app.launch()
+        app.buttons["Add task"].tap()
+        let title = app.textFields["What do you need to remember?"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.typeText("Keep the quote in sight")
+
+        let visibility = app.buttons["capture-visibility"]
+        XCTAssertTrue(visibility.waitForExistence(timeout: 5))
+        visibility.tap()
+        app.buttons["Keep in front today"].tap()
+        app.buttons["Add"].tap()
+
+        app.tabBars.buttons["Inbox"].tap()
+        let task = app.staticTexts["Keep the quote in sight"]
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        task.tap()
+        let pin = app.switches["Keep in front today"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        XCTAssertEqual(pin.value as? String, "1")
+    }
+
+    @MainActor
     func testHabitTrackerShowsPracticalProgressWithoutGameLanguage() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-habit-tracker-test"]

@@ -3,6 +3,29 @@ import XCTest
 
 @MainActor
 final class TaskStoreTests: XCTestCase {
+    func testCaptureVisibilityPersistsAcrossReloadAndShortcutsKeepTheirDefault() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 12))!
+        let tomorrow = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 9))!
+        let repository = MemoryTasks(tasks: [])
+        let store = TaskStore(repository: repository, clock: FixedClock(now: now), calendar: calendar)
+
+        let ideaSaved = await store.createTask(title: "  Family project idea ", visibility: .tomorrow)
+        let shortcutSaved = await store.createTask(title: "Quick thought", source: .shortcut)
+        XCTAssertTrue(ideaSaved)
+        XCTAssertTrue(shortcutSaved)
+
+        let reopened = TaskStore(repository: repository, clock: FixedClock(now: tomorrow), calendar: calendar)
+        await reopened.load()
+        let scheduled = try XCTUnwrap(reopened.tasks.first { $0.title == "Family project idea" })
+        XCTAssertEqual(reopened.resurfacedTasks.map(\.id).contains(scheduled.id), true)
+        XCTAssertEqual(scheduled.nextSurfaceAt, tomorrow)
+        let shortcut = try XCTUnwrap(reopened.tasks.first { $0.source == .shortcut })
+        XCTAssertNil(shortcut.scheduledDate)
+        XCTAssertEqual(shortcut.status, .inbox)
+    }
+
     func testCompletingTaskImmediatelyReleasesDependentTask() async {
         let previous = UserDefaults.standard.string(forKey: "focusedTask")
         defer { UserDefaults.standard.set(previous, forKey: "focusedTask") }
