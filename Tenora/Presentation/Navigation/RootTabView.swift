@@ -21,7 +21,7 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                TodayView()
+                TodayView(onAddTask: presentCapture)
                     .toolbar { addButton }
             }
             .tabItem { Label("Today", systemImage: "sun.max") }
@@ -126,6 +126,11 @@ struct RootTabView: View {
         settings.capacityMode(at: Date())
     }
 
+    private func presentCapture() {
+        captureTitle = ""
+        isAddingTask = true
+    }
+
     private func handleScenePhase() async {
         guard scenePhase == .active else { return }
         if TenoraFeatures.agentBridgeEnabled { await AgentBridgeSyncService.shared.warmUp() }
@@ -167,10 +172,7 @@ struct RootTabView: View {
             NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
         }
         ToolbarItem(placement: .primaryAction) {
-            Button {
-                captureTitle = ""
-                isAddingTask = true
-            } label: {
+            Button(action: presentCapture) {
                 Label("Add task", systemImage: "plus")
             }
         }

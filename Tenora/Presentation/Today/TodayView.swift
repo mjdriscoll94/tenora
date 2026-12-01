@@ -11,6 +11,7 @@ struct TodayView: View {
     @State private var justStartTask: TenoraTask?
     @State private var stuckTask: TenoraTask?
     @State private var showAllResurfaced = false
+    var onAddTask: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -18,6 +19,15 @@ struct TodayView: View {
                 Text(calendarStore.currentDate.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+
+                if taskStore.inboxTasks.isEmpty {
+                    Button(action: onAddTask) {
+                        Label("Add your first task", systemImage: "plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TenoraPrimaryButtonStyle())
+                    .accessibilityIdentifier("first-task-cta")
+                }
 
                 lostTrackCard
                 if let task = taskStore.activeJustStartTask {

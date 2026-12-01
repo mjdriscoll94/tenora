@@ -2,6 +2,65 @@ import XCTest
 
 final class AttentionLoopUITests: XCTestCase {
     @MainActor
+    func testFirstUseEmptyStateStartsDefaultCaptureAtLargeText() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-testing",
+            "-UIPreferredContentSizeCategoryName",
+            "UICTContentSizeCategoryAccessibilityExtraExtraExtraLarge"
+        ]
+        app.launch()
+
+        XCTAssertFalse(app.buttons["Create Tenora account"].exists)
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.waitForExistence(timeout: 1))
+
+        let firstTask = app.buttons["first-task-cta"]
+        XCTAssertTrue(firstTask.waitForExistence(timeout: 5))
+        XCTAssertTrue(firstTask.isHittable)
+        firstTask.tap()
+
+        let title = app.textFields["What do you need to remember?"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        title.typeText("Plan the beta check-in")
+        app.buttons["Add"].tap()
+
+        app.tabBars.buttons["Inbox"].tap()
+        XCTAssertTrue(app.staticTexts["Plan the beta check-in"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["first-task-cta"].exists)
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Tenora first task at accessibility text size"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    @MainActor
+    func testDefaultCapturePersistsAcrossProductionRelaunch() {
+        let app = XCUIApplication()
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Add task"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Create Tenora account"].exists)
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.waitForExistence(timeout: 1))
+
+        app.buttons["Add task"].tap()
+        let title = app.textFields["What do you need to remember?"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        title.typeText("First-use persistence smoke")
+        app.buttons["Add"].tap()
+
+        app.tabBars.buttons["Inbox"].tap()
+        XCTAssertTrue(app.staticTexts["First-use persistence smoke"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["Inbox"].tap()
+        XCTAssertTrue(app.staticTexts["First-use persistence smoke"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testCaptureCanBringTaskBackNextWeekWithoutChangingDefaultCapture() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing"]
