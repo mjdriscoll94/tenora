@@ -1,6 +1,6 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** October 29, 2026
+**Last updated:** November 30, 2026
 **Current product step:** Step 04 — Household permissions, with the Step 03 signed-device gate pending
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
@@ -9,6 +9,30 @@ exposing or deleting personal data. Private sync remains disabled and no shared
 productivity data is enabled. Step 03 still requires a signed-device, two-adult lifecycle
 check before it is closed. Historical-data gates were waived for the initial pre-release
 rollout because current development data may be discarded.
+
+## Personal beta readiness — scheduled returns
+
+The local personal capture loop now has an optional collapsed “Bring back” control with
+Tomorrow, Next week, and Pick a date. Default title-to-Add capture is unchanged. Returns
+are anchored at 9 a.m. in the user's local calendar; Next week means seven calendar days,
+and the UI displays the actual date and says it is not a due date. The slice reuses the
+existing local `scheduledDate`/`nextSurfaceAt` fields, Today resurfacing, profile-scoped
+widget snapshot, and notification opt-in. It adds no schema migration, cloud write,
+household sharing, or notification permission request.
+
+**Verification:** All 151 iOS unit tests pass on iPhone 17 Pro / iOS 26.5, including DST,
+date validation, persistence/reload, Today, widget, and unchanged Shortcut coverage. The
+targeted Add-button return flow passes, as do the existing default title-only and Keep
+today capture flows. The unsigned Release simulator build also passes.
+
+**Remaining personal-beta gates:** Exercise the selected-date transition on a physical
+iPhone and Home Screen widget, verify reminders off and on, test VoiceOver and large
+Dynamic Type, and complete a real week of personal use. TestFlight/publication and signing
+were not initiated by this slice.
+
+**Separate household/cloud gates:** The signed two-adult invitation/revocation and privacy
+isolation lifecycle remains pending. Personal scheduled returns neither satisfy nor depend
+on that gate, and personal tasks remain structurally separate from household tasks.
 
 ## Work completed
 

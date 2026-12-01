@@ -222,7 +222,8 @@ final class TaskStore: ObservableObject {
         notes: String = "",
         estimatedDurationMinutes: Int? = nil,
         source: TaskSource = .manual,
-        visibility: CaptureVisibility = .inbox
+        visibility: CaptureVisibility = .inbox,
+        scheduledReturnDay: Date? = nil
     ) async -> Bool {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty else { return false }
@@ -231,7 +232,19 @@ final class TaskStore: ObservableObject {
             var task = TenoraTask(title: cleanTitle, notes: notes, createdAt: clock.now)
             task.estimatedDurationMinutes = estimatedDurationMinutes
             task.source = source
-            resurfacingEngine.applyCaptureVisibility(visibility, to: &task, calendar: calendar)
+            if let scheduledReturnDay {
+                guard resurfacingEngine.schedule(
+                    &task,
+                    on: scheduledReturnDay,
+                    after: clock.now,
+                    calendar: calendar
+                ) else {
+                    errorMessage = "Choose tomorrow or a later date to bring this task back."
+                    return false
+                }
+            } else {
+                resurfacingEngine.applyCaptureVisibility(visibility, to: &task, calendar: calendar)
+            }
             try await repository.save(task)
             tasks = try await repository.fetchTasks()
             errorMessage = nil

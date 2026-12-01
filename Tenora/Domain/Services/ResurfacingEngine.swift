@@ -30,13 +30,50 @@ struct ResurfacingEngine: Sendable {
     }
 
     func scheduleForTomorrow(_ task: inout TenoraTask, at date: Date, calendar: Calendar = .current) {
-        let returnAt = nextMorning(after: date, calendar: calendar)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
+        _ = schedule(&task, on: tomorrow, after: date, calendar: calendar)
+    }
+
+    @discardableResult
+    func schedule(
+        _ task: inout TenoraTask,
+        on day: Date,
+        after captureDate: Date,
+        calendar: Calendar = .current
+    ) -> Bool {
+        guard let returnAt = scheduledReturnDate(on: day, after: captureDate, calendar: calendar) else {
+            return false
+        }
         task.status = .scheduled
         task.scheduledDate = returnAt
         task.nextSurfaceAt = returnAt
         task.returnTrigger = nil
         task.keepInFrontUntil = nil
         task.clearJustStart()
+        return true
+    }
+
+    func scheduledReturnDate(
+        on day: Date,
+        after captureDate: Date,
+        calendar: Calendar = .current
+    ) -> Date? {
+        let captureDay = calendar.startOfDay(for: captureDate)
+        guard let earliestDay = calendar.date(byAdding: .day, value: 1, to: captureDay) else { return nil }
+        let requestedDay = calendar.startOfDay(for: day)
+        guard requestedDay >= earliestDay else { return nil }
+        return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: requestedDay)
+    }
+
+    // “Next week” is deliberately stable: seven calendar days after capture,
+    // at the same established 9 a.m. local return time.
+    func nextWeekReturnDate(after captureDate: Date, calendar: Calendar = .current) -> Date? {
+        guard let day = calendar.date(
+            byAdding: .day,
+            value: 7,
+            to: calendar.startOfDay(for: captureDate)
+        ) else { return nil }
+        return scheduledReturnDate(on: day, after: captureDate, calendar: calendar)
     }
 
     func initialSurfaceDate(
@@ -120,6 +157,6 @@ struct ResurfacingEngine: Sendable {
 
     private func nextMorning(after date: Date, calendar: Calendar) -> Date {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
-        return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow
+        return scheduledReturnDate(on: tomorrow, after: date, calendar: calendar) ?? tomorrow
     }
 }

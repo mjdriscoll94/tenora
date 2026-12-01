@@ -2,6 +2,37 @@ import XCTest
 
 final class AttentionLoopUITests: XCTestCase {
     @MainActor
+    func testCaptureCanBringTaskBackNextWeekWithoutChangingDefaultCapture() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
+        app.launch()
+
+        app.buttons["Add task"].tap()
+        let title = app.textFields["What do you need to remember?"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.typeText("Renew library card")
+
+        let disclosure = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Bring back")
+        ).firstMatch
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
+        disclosure.tap()
+        let nextWeek = app.buttons["bring-back-next-week"]
+        XCTAssertTrue(nextWeek.waitForExistence(timeout: 5))
+        nextWeek.tap()
+
+        let confirmation = app.descendants(matching: .any)["bring-back-confirmation"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirmation.label.contains("Returns in Today"))
+        XCTAssertTrue(confirmation.label.contains("9:00"))
+        XCTAssertTrue(confirmation.label.contains("not a due date"))
+
+        app.buttons["Add"].tap()
+        app.tabBars.buttons["Inbox"].tap()
+        XCTAssertTrue(app.staticTexts["Renew library card"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testQuickCaptureCanPinSomethingToday() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing"]
