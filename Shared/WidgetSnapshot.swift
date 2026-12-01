@@ -1,6 +1,10 @@
 import Foundation
 
 struct WidgetSnapshot: Codable {
+    private static let generalCacheLifetime: TimeInterval = 48 * 3600
+    private static let scheduledReturnVisibilityLifetime: TimeInterval = 24 * 3600
+    private static let maximumVisibilityTransitionCount = 16
+
     static let groupID = "group.com.tenora.app"
     static let key = "tenora.widget.snapshot.v1"
     static let activeProfileKey = "tenora.widget.active-profile.v1"
@@ -32,31 +36,47 @@ struct WidgetSnapshot: Codable {
     }
 
     func visibilityTransitionDates(after date: Date) -> [Date] {
-        let expires = updatedAt.addingTimeInterval(48 * 3600)
-        let changes = tasks.compactMap { task -> Date? in
-            guard task.status == .scheduled, task.returnTrigger == nil,
-                  let scheduled = task.scheduledDate, let resurfaces = task.nextSurfaceAt else { return nil }
-            return max(scheduled, resurfaces)
-        }.filter { $0 > date && $0 < expires }
-        let boundaries = [
+        let generalCacheExpires = updatedAt.addingTimeInterval(Self.generalCacheLifetime)
+        let generalBoundaries = [
             updatedAt.addingTimeInterval(6 * 3600),
-            expires,
+            generalCacheExpires,
             Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))
-        ].compactMap { $0 }.filter { $0 > date && $0 <= expires }
-        return Array(Set(changes).sorted().prefix(16)) + boundaries
+        ].compactMap { $0 }.filter { $0 > date && $0 <= generalCacheExpires }
+        let deliberateReturnBoundaries = tasks.compactMap(deliberateReturnDate)
+            .flatMap { [$0, $0.addingTimeInterval(Self.scheduledReturnVisibilityLifetime)] }
+            .filter { $0 > date }
+        return Array(
+            Set(generalBoundaries + deliberateReturnBoundaries)
+                .sorted()
+                .prefix(Self.maximumVisibilityTransitionCount)
+        )
     }
 
     // Cached calendar data can't tell us what fits now after expiry. A user's deliberate
     // return can still be shown for a bounded time, without claiming there's a free slot.
     func cachedVisibilityTask(at date: Date) -> TenoraTask? {
-        guard date.timeIntervalSince(updatedAt) < 48 * 3600 else { return nil }
-        return tasks.first { $0.isVisiblePin(at: date) } ?? scheduledReturn(at: date)
+        if date.timeIntervalSince(updatedAt) < Self.generalCacheLifetime,
+           let pinned = tasks.first(where: { $0.isVisiblePin(at: date) }) {
+            return pinned
+        }
+        return scheduledReturn(at: date)
     }
 
     private func scheduledReturn(at date: Date) -> TenoraTask? {
-        tasks.filter { $0.isScheduledReturnReady(at: date) }.min { lhs, rhs in
+        tasks.filter {
+            guard $0.isScheduledReturnReady(at: date),
+                  let returnDate = deliberateReturnDate(for: $0) else { return false }
+            return date < returnDate.addingTimeInterval(Self.scheduledReturnVisibilityLifetime)
+        }.min { lhs, rhs in
             (lhs.nextSurfaceAt ?? .distantFuture) < (rhs.nextSurfaceAt ?? .distantFuture)
         }
+    }
+
+    private func deliberateReturnDate(for task: TenoraTask) -> Date? {
+        guard task.status == .scheduled, task.returnTrigger == nil,
+              let scheduled = task.scheduledDate,
+              let resurfaces = task.nextSurfaceAt else { return nil }
+        return max(scheduled, resurfaces)
     }
 
     func recommendation(at date: Date) -> TenoraTask? {

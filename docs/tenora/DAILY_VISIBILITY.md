@@ -21,24 +21,29 @@ as a demand. Turning off notifications must not make an idea disappear.
   morning without opening its editor.
 - The existing widget can retain a current-day pin or show a due scheduled return
   even after its saved calendar snapshot expires. It labels this as “Keep in view”
-  instead of implying current availability. No cached task is offered with a
-  snapshot 48 hours or older, and stale calendar details are not shown. WidgetKit
-  controls refresh timing, so this is not an alarm.
+  instead of implying current availability. Calendar-derived recommendations expire
+  after six hours; ordinary recommendations and pins still expire after 48 hours.
+  Only an explicit personal scheduled return can survive that boundary, beginning at
+  its promised time and ending 24 hours later. WidgetKit controls refresh timing, so
+  the date is eligibility rather than a guaranteed wall-clock alarm.
 - No new permission requests, notifications, migrations, sync, or sharing defaults.
   Optional phone reminders still follow the existing delivery window and caps.
   All changes use the current local task persistence and profile-scoped widget.
 
-## Bring-back verification (November 30, 2026)
+## Bring-back verification (December 1, 2026)
 
-- All 151 iOS unit tests pass. Focused coverage validates local 9 a.m. anchoring,
+- All 155 iOS unit tests pass. Focused coverage validates local 9 a.m. anchoring,
   both daylight-saving transitions, rejection of today/past dates, persistence
   and reload, Today resurfacing, unchanged Shortcut capture, and widget selection.
 - The Add-button UI regression passes through title entry, the optional disclosure,
   Next week selection, the explicit “not a due date” confirmation, save, and Inbox.
   The unchanged title-only and Keep today capture paths pass alongside it.
-- The widget test uses a fresh profile-scoped snapshot and proves a chosen-date
-  return appears when due without claiming calendar availability. WidgetKit controls
-  refresh timing, and the existing 48-hour stale-snapshot safety remains intact.
+- A deterministic retained-snapshot test proves a seven-day return is absent early,
+  eligible when due without another app publication, and gone after 24 hours. Separate
+  tests prove stale calendar data, ordinary tasks and pins do not revive; moving or
+  deleting the return replaces its eligibility; profile isolation remains enforced;
+  and visibility transitions remain capped at 16. The snapshot schema and payload are
+  unchanged.
 - Automated UI testing runs with reminders disabled and triggers no permission prompt.
   Production reminder delivery remains behind the existing user opt-in.
 
