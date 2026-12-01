@@ -3,6 +3,20 @@
 **Planning baseline:** October 27, 2026
 **Source of truth:** The five numbered product steps below define delivery order.
 
+## Personal beta readiness (local-first)
+
+**Status (November 30, 2026):** The optional scheduled-return slice is implemented without
+changing one-step default capture. Tomorrow, seven-calendar-day Next week, and a selected
+future date return at local 9 a.m. and are explicitly described as revisits rather than due
+dates. Existing local persistence, Today resurfacing, widget isolation, notification opt-in,
+and household separation remain in force. All 151 unit tests and the targeted Add-button UI
+flow pass; the unsigned Release simulator build passes.
+
+Remaining personal-beta gates are a physical-iPhone Today/widget date-transition check,
+reminders-off/on checks, VoiceOver and large Dynamic Type, and a real week of personal use.
+These are separate from the household/cloud roadmap below. No TestFlight publication,
+deployment, signing change, cloud enablement, or household-data path is part of this slice.
+
 ## Product roadmap
 
 ### Step 01 — Architecture and local data isolation

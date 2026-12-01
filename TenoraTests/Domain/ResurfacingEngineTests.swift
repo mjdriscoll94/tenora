@@ -32,6 +32,31 @@ final class ResurfacingEngineTests: XCTestCase {
         XCTAssertTrue(idea.isScheduledReturnReady(at: tomorrow))
     }
 
+    func testNextWeekMeansSevenCalendarDaysAtLocalNineAcrossDaylightSaving() {
+        var chicago = calendar
+        chicago.timeZone = TimeZone(identifier: "America/Chicago")!
+        let captured = chicago.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 18))!
+        let expected = chicago.date(from: DateComponents(year: 2026, month: 3, day: 14, hour: 9))!
+
+        XCTAssertEqual(engine.nextWeekReturnDate(after: captured, calendar: chicago), expected)
+        XCTAssertEqual(chicago.dateComponents([.day], from: chicago.startOfDay(for: captured), to: chicago.startOfDay(for: expected)).day, 7)
+    }
+
+    func testChosenReturnDateUsesLocalNineAndRejectsTodayOrThePast() {
+        var chicago = calendar
+        chicago.timeZone = TimeZone(identifier: "America/Chicago")!
+        let captured = chicago.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 22))!
+        let chosen = chicago.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 17))!
+        let expected = chicago.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 9))!
+        var task = TenoraTask(title: "After DST", createdAt: captured)
+
+        XCTAssertFalse(engine.schedule(&task, on: captured, after: captured, calendar: chicago))
+        XCTAssertTrue(engine.schedule(&task, on: chosen, after: captured, calendar: chicago))
+        XCTAssertEqual(task.scheduledDate, expected)
+        XCTAssertEqual(task.nextSurfaceAt, expected)
+        XCTAssertNil(task.dueDate)
+    }
+
     func testChooseTomorrowClearsOldReturnConditionWithoutMovingDeadline() {
         let now = date(year: 2024, month: 9, day: 1, hour: 11)
         let due = date(year: 2024, month: 9, day: 3, hour: 12)

@@ -22,6 +22,30 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertNil(completed.recommendation(at: returnAt))
     }
 
+    func testChosenDateReturnAppearsWhenDueWithoutCalendarAvailability() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let returnAt = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9))!
+        let task = TenoraTask(
+            title: "Renew library card",
+            createdAt: calendar.date(byAdding: .day, value: -7, to: returnAt)!,
+            status: .scheduled,
+            scheduledDate: returnAt,
+            nextSurfaceAt: returnAt
+        )
+        let snapshot = WidgetSnapshot(
+            updatedAt: returnAt.addingTimeInterval(-3600),
+            tasks: [task],
+            events: [],
+            calendarKnown: false,
+            startHour: 8,
+            endHour: 18
+        )
+
+        XCTAssertNil(snapshot.recommendation(at: returnAt.addingTimeInterval(-1)))
+        XCTAssertEqual(snapshot.recommendation(at: returnAt)?.id, task.id)
+    }
+
     func testStaleWidgetKeepsSameDayPinButNotTomorrow() {
         let calendar = Calendar.current
         let now = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: Date())!
