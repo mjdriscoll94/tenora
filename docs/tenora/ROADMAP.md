@@ -5,12 +5,14 @@
 
 ## Personal beta readiness (local-first)
 
-**Status (November 30, 2026):** The optional scheduled-return slice is implemented without
+**Status (December 1, 2026):** The optional scheduled-return slice is implemented without
 changing one-step default capture. Tomorrow, seven-calendar-day Next week, and a selected
 future date return at local 9 a.m. and are explicitly described as revisits rather than due
 dates. Existing local persistence, Today resurfacing, widget isolation, notification opt-in,
-and household separation remain in force. All 151 unit tests and the targeted Add-button UI
-flow pass; the unsigned Release simulator build passes.
+and household separation remain in force. The widget keeps six-hour calendar freshness and
+48-hour general cache limits while retaining only explicit scheduled returns for 24 hours
+after their promised date. All 155 unit tests and the targeted Add-button UI flow pass; the
+unsigned Release simulator build passes.
 
 Remaining personal-beta gates are a physical-iPhone Today/widget date-transition check,
 reminders-off/on checks, VoiceOver and large Dynamic Type, and a real week of personal use.

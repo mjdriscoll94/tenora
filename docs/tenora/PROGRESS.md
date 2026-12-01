@@ -1,6 +1,6 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** November 30, 2026
+**Last updated:** December 1, 2026
 **Current product step:** Step 04 — Household permissions, with the Step 03 signed-device gate pending
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
@@ -20,7 +20,13 @@ existing local `scheduledDate`/`nextSurfaceAt` fields, Today resurfacing, profil
 widget snapshot, and notification opt-in. It adds no schema migration, cloud write,
 household sharing, or notification permission request.
 
-**Verification:** All 151 iOS unit tests pass on iPhone 17 Pro / iOS 26.5, including DST,
+The widget retains the existing six-hour calendar freshness and 48-hour ordinary-task/pin
+cache limits. Only an explicit scheduled personal return can remain eligible beyond 48
+hours, from its promised time through a 24-hour window. The snapshot format and payload
+are unchanged, profile-key isolation and replacement invalidation remain in force, and
+WidgetKit refresh timing is not presented as an alarm guarantee.
+
+**Verification:** All 155 iOS unit tests pass on iPhone 17 Pro / iOS 26.5, including DST,
 date validation, persistence/reload, Today, widget, and unchanged Shortcut coverage. The
 targeted Add-button return flow passes, as do the existing default title-only and Keep
 today capture flows. The unsigned Release simulator build also passes.

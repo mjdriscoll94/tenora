@@ -46,6 +46,143 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.recommendation(at: returnAt)?.id, task.id)
     }
 
+    func testSevenDayReturnSurvivesBaseSnapshotUntilBoundedReturnWindow() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let capturedAt = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 8))!
+        let returnAt = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9))!
+        let task = TenoraTask(
+            title: "Renew library card",
+            createdAt: capturedAt,
+            status: .scheduled,
+            scheduledDate: returnAt,
+            nextSurfaceAt: returnAt
+        )
+        let snapshot = WidgetSnapshot(
+            updatedAt: capturedAt,
+            tasks: [task],
+            events: [],
+            calendarKnown: true,
+            startHour: 8,
+            endHour: 18
+        )
+
+        XCTAssertNil(snapshot.recommendation(at: returnAt.addingTimeInterval(-1)))
+        XCTAssertTrue(snapshot.visibilityTransitionDates(after: capturedAt).contains(returnAt))
+        XCTAssertEqual(snapshot.recommendation(at: returnAt)?.id, task.id)
+        XCTAssertNil(snapshot.recommendation(at: returnAt.addingTimeInterval(24 * 3600)))
+    }
+
+    func testStaleSnapshotDoesNotReviveCalendarPinsOrOrdinaryTasks() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let capturedAt = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 8))!
+        let aWeekLater = calendar.date(byAdding: .day, value: 7, to: capturedAt)!
+        let pin = TenoraTask(
+            title: "Old pin",
+            createdAt: capturedAt,
+            keepInFrontUntil: calendar.date(byAdding: .day, value: 8, to: capturedAt)
+        )
+        let ordinary = TenoraTask(
+            title: "Old recommendation",
+            createdAt: capturedAt,
+            dueDate: aWeekLater,
+            priority: .critical
+        )
+        let event = CalendarEvent(
+            externalIdentifier: "stale-event",
+            title: "Old calendar data",
+            startDate: aWeekLater.addingTimeInterval(-600),
+            endDate: aWeekLater.addingTimeInterval(1800),
+            isAllDay: false,
+            calendarName: "Private"
+        )
+        let snapshot = WidgetSnapshot(
+            updatedAt: capturedAt,
+            tasks: [pin, ordinary],
+            events: [event],
+            calendarKnown: true,
+            startHour: 8,
+            endHour: 18
+        )
+
+        XCTAssertFalse(snapshot.isFresh(at: aWeekLater))
+        XCTAssertNil(snapshot.recommendation(at: aWeekLater))
+    }
+
+    func testUpdatedOrDeletedReturnReplacesRetainedEligibility() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let capturedAt = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 8))!
+        let originalReturn = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9))!
+        let movedReturn = calendar.date(byAdding: .day, value: 1, to: originalReturn)!
+        var task = TenoraTask(
+            title: "Renew library card",
+            createdAt: capturedAt,
+            status: .scheduled,
+            scheduledDate: originalReturn,
+            nextSurfaceAt: originalReturn
+        )
+        let original = WidgetSnapshot(
+            updatedAt: capturedAt,
+            tasks: [task],
+            events: [],
+            calendarKnown: false,
+            startHour: 8,
+            endHour: 18
+        )
+        XCTAssertEqual(original.recommendation(at: originalReturn)?.id, task.id)
+
+        task.scheduledDate = movedReturn
+        task.nextSurfaceAt = movedReturn
+        let moved = WidgetSnapshot(
+            updatedAt: capturedAt.addingTimeInterval(3600),
+            tasks: [task],
+            events: [],
+            calendarKnown: false,
+            startHour: 8,
+            endHour: 18
+        )
+        XCTAssertNil(moved.recommendation(at: originalReturn))
+        XCTAssertFalse(moved.visibilityTransitionDates(after: capturedAt).contains(originalReturn))
+        XCTAssertTrue(moved.visibilityTransitionDates(after: capturedAt).contains(movedReturn))
+
+        let deleted = WidgetSnapshot(
+            updatedAt: capturedAt.addingTimeInterval(7200),
+            tasks: [],
+            events: [],
+            calendarKnown: false,
+            startHour: 8,
+            endHour: 18
+        )
+        XCTAssertNil(deleted.recommendation(at: movedReturn))
+        XCTAssertFalse(deleted.visibilityTransitionDates(after: capturedAt).contains(movedReturn))
+    }
+
+    func testVisibilityTransitionDatesRemainBounded() {
+        let capturedAt = Date(timeIntervalSince1970: 2_000_000_000)
+        let tasks = (1...30).map { offset in
+            let returnAt = capturedAt.addingTimeInterval(Double(offset) * 24 * 3600)
+            return TenoraTask(
+                title: "Return \(offset)",
+                createdAt: capturedAt,
+                status: .scheduled,
+                scheduledDate: returnAt,
+                nextSurfaceAt: returnAt
+            )
+        }
+        let snapshot = WidgetSnapshot(
+            updatedAt: capturedAt,
+            tasks: tasks,
+            events: [],
+            calendarKnown: false,
+            startHour: 8,
+            endHour: 18
+        )
+
+        XCTAssertLessThanOrEqual(snapshot.visibilityTransitionDates(after: capturedAt).count, 16)
+    }
+
     func testStaleWidgetKeepsSameDayPinButNotTomorrow() {
         let calendar = Calendar.current
         let now = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: Date())!
@@ -90,4 +227,5 @@ final class WidgetSnapshotTests: XCTestCase {
 
         XCTAssertEqual(snapshot.recommendation(at: now)?.id, quick.id)
     }
+
 }
