@@ -29,6 +29,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>TENORA_SUPABASE_PUBLISHABLE_KEY</key>
 	<string>$(TENORA_SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>TENORA_SUPABASE_URL</key>

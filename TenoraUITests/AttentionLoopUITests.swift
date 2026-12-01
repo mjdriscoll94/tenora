@@ -46,9 +46,10 @@ final class AttentionLoopUITests: XCTestCase {
         title.typeText("Plan the beta check-in")
         app.buttons["Add"].tap()
 
+        app.tabBars.buttons["Today"].tap()
+        XCTAssertFalse(app.buttons["first-task-cta"].exists)
         app.tabBars.buttons["Inbox"].tap()
         XCTAssertTrue(app.staticTexts["Plan the beta check-in"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["first-task-cta"].exists)
 
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Tenora first task at accessibility text size"
@@ -125,6 +126,18 @@ final class AttentionLoopUITests: XCTestCase {
         app.buttons["trash"].tap()
         app.alerts.buttons["Delete Habit"].tap()
         XCTAssertTrue(app.staticTexts["A clearer way to keep track"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testReturningUserWithOnlyFinishedWorkGetsGenericCapturePrompt() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-completed-task-fixture"]
+        app.launch()
+
+        let capture = app.buttons["first-task-cta"]
+        XCTAssertTrue(capture.waitForExistence(timeout: 5))
+        XCTAssertEqual(capture.label, "Add a task")
+        XCTAssertFalse(app.buttons["Add your first task"].exists)
     }
 
     @MainActor
