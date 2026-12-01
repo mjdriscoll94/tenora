@@ -22,7 +22,7 @@ struct TodayView: View {
 
                 if taskStore.inboxTasks.isEmpty {
                     Button(action: onAddTask) {
-                        Label("Add your first task", systemImage: "plus")
+                        Label(emptyCaptureTitle, systemImage: "plus")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(TenoraPrimaryButtonStyle())
@@ -412,6 +412,10 @@ struct TodayView: View {
 
     private var capacityMode: TaskCapacityMode {
         settings.capacityMode(at: calendarStore.currentDate)
+    }
+
+    private var emptyCaptureTitle: String {
+        taskStore.tasks.isEmpty ? "Add your first task" : "Add a task"
     }
 
     private func selectCapacity(_ mode: TaskCapacityMode) {

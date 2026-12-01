@@ -120,6 +120,12 @@ final class AppRuntime {
                     container.mainContext.insert(StoredTask(task: TenoraTask(title: "Swipe action task")))
                     try container.mainContext.save()
                 }
+                if ProcessInfo.processInfo.arguments.contains("-completed-task-fixture") {
+                    var task = TenoraTask(title: "Finished setup")
+                    task.complete(at: Date())
+                    container.mainContext.insert(StoredTask(task: task))
+                    try container.mainContext.save()
+                }
                 return
             }
             #endif
