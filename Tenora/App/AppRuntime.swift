@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// One container and repository shared by the application and its foreground intents.
+/// One container and repository shared by the application and its App Intents.
 @MainActor
 final class AppRuntime {
     static let shared = AppRuntime()
