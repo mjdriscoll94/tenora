@@ -208,6 +208,7 @@ enum PersonalSyncLifecycleStatus: Equatable, Sendable {
 final class PersonalSyncLifecycleStore: ObservableObject {
     @Published private(set) var status: PersonalSyncLifecycleStatus = .unavailable
     @Published private(set) var isWorking = false
+    @Published private(set) var validationRun: PersonalSyncValidationRun?
 
     private let remote: any PersonalSyncRemoteService
     private let modelContext: ModelContext
@@ -236,9 +237,16 @@ final class PersonalSyncLifecycleStore: ObservableObject {
         self.defaults = defaults
         self.safetyArtifactDirectory = safetyArtifactDirectory
         self.didApplyRemoteChanges = didApplyRemoteChanges
+        self.validationRun = developmentEnabled
+            ? try? UserDefaultsPersonalSyncValidationRepository(
+                profileID: profileID,
+                defaults: defaults
+            ).load()
+            : nil
     }
 
     func inspect(accountUserID: UUID?) {
+        defer { recordValidationObservationIfPossible() }
         guard developmentEnabled, let outbox else {
             status = .unavailable
             return
@@ -305,6 +313,41 @@ final class PersonalSyncLifecycleStore: ObservableObject {
         } catch {
             status = .needsAttention(blockedCount: 0)
         }
+    }
+
+    func startValidation(as role: PersonalSyncValidationDeviceRole) {
+        guard developmentEnabled else { return }
+        let run = PersonalSyncValidationRun.start(
+            role: role,
+            cursorRevision: currentCursorRevision,
+            at: Date()
+        )
+        do {
+            try validationRepository.replace(with: run)
+            validationRun = run
+        } catch {
+            validationRun = nil
+        }
+    }
+
+    func confirmValidationInterruptionRecovery() {
+        guard developmentEnabled,
+              let run = validationRun,
+              run.laterChangeObservedAt != nil else { return }
+        saveValidationRun(run.confirmingInterruptionRecovery(at: Date()))
+    }
+
+    func confirmValidationConvergence() {
+        guard developmentEnabled,
+              let run = validationRun,
+              run.laterChangeObservedAt != nil else { return }
+        saveValidationRun(run.confirmingConvergence(at: Date()))
+    }
+
+    func resetValidation() {
+        guard developmentEnabled else { return }
+        validationRepository.clear()
+        validationRun = nil
     }
 
     func synchronize(accountUserID: UUID?) async {
@@ -505,6 +548,48 @@ final class PersonalSyncLifecycleStore: ObservableObject {
             profileID: profileID,
             defaults: defaults
         )
+    }
+
+    private var validationRepository: UserDefaultsPersonalSyncValidationRepository {
+        UserDefaultsPersonalSyncValidationRepository(profileID: profileID, defaults: defaults)
+    }
+
+    private var currentCursorRevision: Int64? {
+        guard case .current(_, let revision) = status else { return nil }
+        return revision
+    }
+
+    private func recordValidationObservationIfPossible() {
+        guard developmentEnabled else {
+            validationRun = nil
+            return
+        }
+        do {
+            guard let stored = try validationRepository.load() else {
+                validationRun = nil
+                return
+            }
+            guard let revision = currentCursorRevision else {
+                validationRun = stored
+                return
+            }
+            let observed = stored.observing(cursorRevision: revision, at: Date())
+            if observed != stored {
+                try validationRepository.save(observed)
+            }
+            validationRun = observed
+        } catch {
+            validationRun = nil
+        }
+    }
+
+    private func saveValidationRun(_ run: PersonalSyncValidationRun) {
+        do {
+            try validationRepository.save(run)
+            validationRun = run
+        } catch {
+            validationRun = nil
+        }
     }
 
     private func updateStatus(

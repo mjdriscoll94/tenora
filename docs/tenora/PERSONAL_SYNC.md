@@ -134,14 +134,22 @@ In Xcode, edit each device's local Run scheme and add
 argument to the shared scheme.
 
 1. On device A, create a fresh safety backup, sign in, verify the cloud is empty, choose
-   this device as the starting copy, and use Sync now.
+   this device as the starting copy, start the validation checklist as the first device,
+   and use Sync now.
 2. On device B, sign in to the same account, create its safety backup, refresh the cloud
-   check, choose the existing cloud copy, then separately confirm replacement.
+   check, choose the existing cloud copy, start the checklist as the second device, then
+   separately confirm replacement.
 3. Verify both devices show the same content-free cloud checkpoint. Make independent
    offline edits, reconnect one device at a time, and verify convergence without silent
    loss, duplication, or replacement.
 4. Exercise force-quit during upload/download, retry, conflict, account switching, and
-   local backup recovery. Remove the local launch argument after testing.
+   local backup recovery. Confirm recovery and convergence on each device's checklist.
+   Remove the local launch argument after testing.
+
+The checklist advances its first two items only from monotonic cloud checkpoints. The
+last two items remain manual because only the tester can compare physical devices and
+confirm the interrupted operation recovered. Its stored evidence contains no account or
+record identifiers and no private content.
 
 This signed-device matrix must pass against the development Supabase project before any
 production gate is considered.

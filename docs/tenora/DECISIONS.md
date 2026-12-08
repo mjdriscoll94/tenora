@@ -624,3 +624,15 @@ cloud nonempty; later launches do not incorrectly demand a new starting-copy dec
 **Rollout:** This action and its continuation path require the Debug launch argument.
 Release builds remain inert, all three production gates remain false, and the two-signed-
 device development-service matrix remains a manual rollout gate.
+
+## D-039 — Keep signed-device validation evidence local and content-free
+
+**Decision:** The explicit development sync screen may persist a per-device validation
+checklist, but it stores only the device role, opaque run ID, timestamps, and monotonic
+cloud cursor revisions. It never stores or exports account IDs, record IDs, titles, notes,
+payloads, or content hashes.
+
+**Boundary:** Tenora records the starting checkpoint and a later received checkpoint
+automatically. A tester must still confirm forced-quit recovery and visual convergence on
+both devices because a single client cannot prove either fact. Checklist completion is
+test evidence only; it does not enable production sync or replace the signed-device gate.

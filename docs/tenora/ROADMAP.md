@@ -261,7 +261,9 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
    changing production gates.
 9. [x] Connect existing-cloud adoption to a separate destructive Debug-only confirmation
    and continue incremental sync from its durable completion checkpoint.
-10. Keep notes/calendar upload behind separate explicit controls.
+10. [x] Add a Debug-only, content-free signed-device validation checklist without changing
+    any production gate.
+11. Keep notes/calendar upload behind separate explicit controls.
 
 ### Tests
 

@@ -925,8 +925,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: the focused personal-sync suite is 50 tests green and the
-  complete unit target is 208 tests green; the latest full UI run remains 10 tests green
+- [x] Automated test gate: the focused personal-sync suite is 53 tests green and the
+  complete unit target is 211 tests green; the latest full UI run remains 10 tests green
 
 ### Missing
 
@@ -952,3 +952,17 @@ run the documented two-device matrix through the explicit development lifecycle 
 devices against the development service, including interruption and recovery checks. Provision
 staging/production and finish deletion/export, monitoring, backup, and disclosure gates
 before any public cloud beta.
+
+### Phase 4 signed-device validation harness
+
+- Added a development-only first-device/second-device checklist beside the existing sync
+  controls. Tenora automatically records the initial cloud checkpoint and a later monotonic
+  checkpoint, while forced-quit recovery and cross-device convergence require explicit
+  tester confirmation.
+- Persisted only an opaque run ID, role, timestamps, and cursor revisions in a profile-
+  isolated local record. Account IDs, record IDs, content hashes, payloads, titles, and
+  notes are excluded.
+- Kept the harness inert without the explicit Debug launch argument. It does not change
+  the three disabled production gates or substitute for the manual two-device result.
+- Verification: all 53 focused personal-sync tests and all 211 unit tests pass with zero
+  failures or skips. The unsigned generic-device Release build also succeeds.

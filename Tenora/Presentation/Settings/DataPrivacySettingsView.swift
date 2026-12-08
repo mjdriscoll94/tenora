@@ -425,11 +425,60 @@ struct DataPrivacySettingsView: View {
                 }
                 .disabled(personalSyncLifecycle.isWorking)
             }
+            Divider()
+            if let run = personalSyncLifecycle.validationRun {
+                LabeledContent("Validation device", value: run.deviceRole.displayName)
+                validationRow("Starting copy established", isComplete: run.startingCopyEstablishedAt != nil)
+                validationRow("Later cloud change received", isComplete: run.laterChangeObservedAt != nil)
+                validationRow("Interruption recovery checked", isComplete: run.interruptionRecoveryConfirmedAt != nil)
+                validationRow("Both devices match", isComplete: run.convergenceConfirmedAt != nil)
+
+                if run.isComplete {
+                    Label("Signed-device checklist complete", systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(Color.tenoraForest)
+                } else if run.laterChangeObservedAt != nil {
+                    Button("Confirm forced-quit recovery passed") {
+                        personalSyncLifecycle.confirmValidationInterruptionRecovery()
+                    }
+                    .disabled(run.interruptionRecoveryConfirmedAt != nil)
+                    Button("Confirm both devices match") {
+                        personalSyncLifecycle.confirmValidationConvergence()
+                    }
+                    .disabled(run.convergenceConfirmedAt != nil)
+                } else {
+                    Text("Sync a later change from the other device to advance this checklist.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button("Reset validation checklist", role: .destructive) {
+                    personalSyncLifecycle.resetValidation()
+                }
+            } else {
+                Text("Track this device's two-device test without saving task or habit content.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("Start as first device") {
+                        personalSyncLifecycle.startValidation(as: .firstDevice)
+                    }
+                    Spacer()
+                    Button("Start as second device") {
+                        personalSyncLifecycle.startValidation(as: .secondDevice)
+                    }
+                }
+                .disabled(account.authenticatedAdult == nil)
+            }
         } header: {
             Text("Development Sync Test")
         } footer: {
-            Text("Available only in an explicitly opted-in Debug launch. Status includes counts and timing only, never task or habit content.")
+            Text("Available only in an explicitly opted-in Debug launch. Status and validation evidence include counts, timing, and cloud checkpoints only—never task or habit content.")
         }
+    }
+
+    private func validationRow(_ title: String, isComplete: Bool) -> some View {
+        Label(title, systemImage: isComplete ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(isComplete ? Color.tenoraForest : .secondary)
     }
 
     private var personalSyncStatusLabel: String {

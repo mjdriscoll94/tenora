@@ -2603,6 +2603,104 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertFalse(TenoraFeatures.personalSyncSetupAvailable)
     }
 
+    func testSignedDeviceValidationPersistsOnlyContentFreeProgress() throws {
+        let suiteName = "PersonalSyncValidation.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let repository = UserDefaultsPersonalSyncValidationRepository(
+            profileID: LocalProfileID(rawValue: "validation-a"),
+            defaults: defaults
+        )
+        let startedAt = Date(timeIntervalSince1970: 1_900_000_000)
+        var run = PersonalSyncValidationRun.start(
+            role: .firstDevice,
+            cursorRevision: nil,
+            at: startedAt
+        )
+        try repository.save(run)
+        run = run.observing(cursorRevision: 4, at: startedAt.addingTimeInterval(10))
+        try repository.save(run)
+        XCTAssertEqual(run.stage, .waitingForLaterChange)
+        run = run.observing(cursorRevision: 7, at: startedAt.addingTimeInterval(20))
+        try repository.save(run)
+        run = run.confirmingInterruptionRecovery(at: startedAt.addingTimeInterval(30))
+        try repository.save(run)
+        run = run.confirmingConvergence(at: startedAt.addingTimeInterval(40))
+        try repository.save(run)
+
+        XCTAssertEqual(try repository.load(), run)
+        XCTAssertTrue(run.isComplete)
+        XCTAssertEqual(run.baselineCursorRevision, 4)
+        XCTAssertEqual(run.latestCursorRevision, 7)
+
+        let encoded = try JSONEncoder().encode(run)
+        let keys = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any]).keys
+        XCTAssertFalse(keys.contains("accountUserID"))
+        XCTAssertFalse(keys.contains("recordID"))
+        XCTAssertFalse(keys.contains("payload"))
+        XCTAssertFalse(keys.contains("contentHash"))
+    }
+
+    func testSignedDeviceValidationIsProfileIsolatedAndCannotRegress() throws {
+        let suiteName = "PersonalSyncValidationIsolation.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let firstRepository = UserDefaultsPersonalSyncValidationRepository(
+            profileID: LocalProfileID(rawValue: "validation-first"),
+            defaults: defaults
+        )
+        let otherRepository = UserDefaultsPersonalSyncValidationRepository(
+            profileID: LocalProfileID(rawValue: "validation-other"),
+            defaults: defaults
+        )
+        let start = Date(timeIntervalSince1970: 1_900_000_000)
+        let current = PersonalSyncValidationRun.start(
+            role: .secondDevice,
+            cursorRevision: 5,
+            at: start
+        ).observing(cursorRevision: 8, at: start.addingTimeInterval(10))
+        try firstRepository.save(current)
+
+        XCTAssertNil(try otherRepository.load())
+
+        let regressed = PersonalSyncValidationRun(
+            schemaVersion: current.schemaVersion,
+            runID: current.runID,
+            deviceRole: current.deviceRole,
+            startedAt: current.startedAt,
+            baselineCursorRevision: 5,
+            latestCursorRevision: 7,
+            startingCopyEstablishedAt: current.startingCopyEstablishedAt,
+            laterChangeObservedAt: current.laterChangeObservedAt,
+            interruptionRecoveryConfirmedAt: nil,
+            convergenceConfirmedAt: nil,
+            updatedAt: start.addingTimeInterval(20)
+        )
+        XCTAssertThrowsError(try firstRepository.save(regressed)) { error in
+            XCTAssertEqual(
+                error as? PersonalSyncValidationRepositoryError,
+                .progressRegressed
+            )
+        }
+    }
+
+    func testDisabledLifecycleCannotCreateValidationEvidence() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let lifecycle = PersonalSyncLifecycleStore(
+            remote: FakePersonalSyncRemoteService(),
+            modelContext: container.mainContext,
+            outbox: SwiftDataMutationOutbox(modelContext: container.mainContext),
+            profileID: LocalProfileID(rawValue: "validation-disabled"),
+            developmentEnabled: false
+        )
+
+        lifecycle.startValidation(as: .firstDevice)
+        lifecycle.confirmValidationInterruptionRecovery()
+        lifecycle.confirmValidationConvergence()
+
+        XCTAssertNil(lifecycle.validationRun)
+    }
+
     func testLifecycleIsInertWithoutExplicitDevelopmentOptIn() throws {
         let container = try TenoraModelContainerFactory.makeInMemory()
         let remote = FakePersonalSyncRemoteService()

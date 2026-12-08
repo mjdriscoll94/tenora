@@ -1153,6 +1153,257 @@ enum PersonalSyncLocalCheckpointInvalidator {
     }
 }
 
+// MARK: - Development signed-device validation
+
+enum PersonalSyncValidationDeviceRole: String, Codable, CaseIterable, Sendable {
+    case firstDevice
+    case secondDevice
+
+    var displayName: String {
+        switch self {
+        case .firstDevice: "First device"
+        case .secondDevice: "Second device"
+        }
+    }
+}
+
+enum PersonalSyncValidationStage: String, Equatable, Sendable {
+    case waitingForStartingCopy
+    case waitingForLaterChange
+    case waitingForRecoveryCheck
+    case waitingForDeviceComparison
+    case complete
+}
+
+/// Local, content-free evidence for the manual two-device gate. It intentionally
+/// excludes account IDs, record IDs, titles, notes, payloads, and content hashes.
+struct PersonalSyncValidationRun: Codable, Equatable, Sendable {
+    static let schemaVersion = 1
+
+    let schemaVersion: Int
+    let runID: UUID
+    let deviceRole: PersonalSyncValidationDeviceRole
+    let startedAt: Date
+    let baselineCursorRevision: Int64?
+    let latestCursorRevision: Int64?
+    let startingCopyEstablishedAt: Date?
+    let laterChangeObservedAt: Date?
+    let interruptionRecoveryConfirmedAt: Date?
+    let convergenceConfirmedAt: Date?
+    let updatedAt: Date
+
+    var stage: PersonalSyncValidationStage {
+        if startingCopyEstablishedAt == nil { return .waitingForStartingCopy }
+        if laterChangeObservedAt == nil { return .waitingForLaterChange }
+        if interruptionRecoveryConfirmedAt == nil { return .waitingForRecoveryCheck }
+        if convergenceConfirmedAt == nil { return .waitingForDeviceComparison }
+        return .complete
+    }
+
+    var isComplete: Bool { stage == .complete }
+
+    static func start(
+        role: PersonalSyncValidationDeviceRole,
+        cursorRevision: Int64?,
+        at date: Date
+    ) -> PersonalSyncValidationRun {
+        PersonalSyncValidationRun(
+            schemaVersion: schemaVersion,
+            runID: UUID(),
+            deviceRole: role,
+            startedAt: date,
+            baselineCursorRevision: cursorRevision,
+            latestCursorRevision: cursorRevision,
+            startingCopyEstablishedAt: cursorRevision == nil ? nil : date,
+            laterChangeObservedAt: nil,
+            interruptionRecoveryConfirmedAt: nil,
+            convergenceConfirmedAt: nil,
+            updatedAt: date
+        )
+    }
+
+    func observing(cursorRevision: Int64, at date: Date) -> PersonalSyncValidationRun {
+        if startingCopyEstablishedAt != nil,
+           cursorRevision <= (latestCursorRevision ?? cursorRevision) {
+            return self
+        }
+        let baseline = baselineCursorRevision ?? cursorRevision
+        let latest = max(latestCursorRevision ?? cursorRevision, cursorRevision)
+        return PersonalSyncValidationRun(
+            schemaVersion: schemaVersion,
+            runID: runID,
+            deviceRole: deviceRole,
+            startedAt: startedAt,
+            baselineCursorRevision: baseline,
+            latestCursorRevision: latest,
+            startingCopyEstablishedAt: startingCopyEstablishedAt ?? date,
+            laterChangeObservedAt: laterChangeObservedAt ?? (latest > baseline ? date : nil),
+            interruptionRecoveryConfirmedAt: interruptionRecoveryConfirmedAt,
+            convergenceConfirmedAt: convergenceConfirmedAt,
+            updatedAt: date
+        )
+    }
+
+    func confirmingInterruptionRecovery(at date: Date) -> PersonalSyncValidationRun {
+        PersonalSyncValidationRun(
+            schemaVersion: schemaVersion,
+            runID: runID,
+            deviceRole: deviceRole,
+            startedAt: startedAt,
+            baselineCursorRevision: baselineCursorRevision,
+            latestCursorRevision: latestCursorRevision,
+            startingCopyEstablishedAt: startingCopyEstablishedAt,
+            laterChangeObservedAt: laterChangeObservedAt,
+            interruptionRecoveryConfirmedAt: interruptionRecoveryConfirmedAt ?? date,
+            convergenceConfirmedAt: convergenceConfirmedAt,
+            updatedAt: date
+        )
+    }
+
+    func confirmingConvergence(at date: Date) -> PersonalSyncValidationRun {
+        PersonalSyncValidationRun(
+            schemaVersion: schemaVersion,
+            runID: runID,
+            deviceRole: deviceRole,
+            startedAt: startedAt,
+            baselineCursorRevision: baselineCursorRevision,
+            latestCursorRevision: latestCursorRevision,
+            startingCopyEstablishedAt: startingCopyEstablishedAt,
+            laterChangeObservedAt: laterChangeObservedAt,
+            interruptionRecoveryConfirmedAt: interruptionRecoveryConfirmedAt,
+            convergenceConfirmedAt: convergenceConfirmedAt ?? date,
+            updatedAt: date
+        )
+    }
+}
+
+enum PersonalSyncValidationRepositoryError: Error, Equatable {
+    case corruptState
+    case unsupportedSchema
+    case invalidRun
+    case runIdentityChanged
+    case progressRegressed
+}
+
+@MainActor
+final class UserDefaultsPersonalSyncValidationRepository {
+    private let profileID: LocalProfileID
+    private let defaults: UserDefaults
+
+    init(profileID: LocalProfileID, defaults: UserDefaults = .standard) {
+        self.profileID = profileID
+        self.defaults = defaults
+    }
+
+    func load() throws -> PersonalSyncValidationRun? {
+        guard let data = defaults.data(forKey: storageKey) else { return nil }
+        guard let run = try? decoder.decode(PersonalSyncValidationRun.self, from: data) else {
+            throw PersonalSyncValidationRepositoryError.corruptState
+        }
+        try validate(run)
+        return run
+    }
+
+    func save(_ run: PersonalSyncValidationRun) throws {
+        try validate(run)
+        if let current = try load() {
+            guard current.runID == run.runID,
+                  current.deviceRole == run.deviceRole,
+                  abs(current.startedAt.timeIntervalSince(run.startedAt)) < 0.001 else {
+                throw PersonalSyncValidationRepositoryError.runIdentityChanged
+            }
+            guard run.updatedAt.timeIntervalSince(current.updatedAt) >= -0.001,
+                  (current.baselineCursorRevision == nil
+                    || run.baselineCursorRevision == current.baselineCursorRevision),
+                  didNotClear(current.startingCopyEstablishedAt, in: run.startingCopyEstablishedAt),
+                  didNotClear(current.laterChangeObservedAt, in: run.laterChangeObservedAt),
+                  didNotClear(current.interruptionRecoveryConfirmedAt, in: run.interruptionRecoveryConfirmedAt),
+                  didNotClear(current.convergenceConfirmedAt, in: run.convergenceConfirmedAt),
+                  didNotChange(current.startingCopyEstablishedAt, in: run.startingCopyEstablishedAt),
+                  didNotChange(current.laterChangeObservedAt, in: run.laterChangeObservedAt),
+                  didNotChange(current.interruptionRecoveryConfirmedAt, in: run.interruptionRecoveryConfirmedAt),
+                  didNotChange(current.convergenceConfirmedAt, in: run.convergenceConfirmedAt),
+                  (run.latestCursorRevision ?? -1) >= (current.latestCursorRevision ?? -1) else {
+                throw PersonalSyncValidationRepositoryError.progressRegressed
+            }
+        }
+        defaults.set(try encoder.encode(run), forKey: storageKey)
+    }
+
+    func replace(with run: PersonalSyncValidationRun) throws {
+        clear()
+        try save(run)
+    }
+
+    func clear() {
+        defaults.removeObject(forKey: storageKey)
+    }
+
+    private func validate(_ run: PersonalSyncValidationRun) throws {
+        guard run.schemaVersion == PersonalSyncValidationRun.schemaVersion else {
+            throw PersonalSyncValidationRepositoryError.unsupportedSchema
+        }
+        guard run.updatedAt.timeIntervalSince(run.startedAt) >= -0.001,
+              (run.baselineCursorRevision ?? 0) >= 0,
+              (run.latestCursorRevision ?? 0) >= 0 else {
+            throw PersonalSyncValidationRepositoryError.invalidRun
+        }
+        guard (run.baselineCursorRevision == nil) == (run.startingCopyEstablishedAt == nil),
+              (run.latestCursorRevision == nil) == (run.startingCopyEstablishedAt == nil) else {
+            throw PersonalSyncValidationRepositoryError.invalidRun
+        }
+        if run.laterChangeObservedAt != nil {
+            guard let baseline = run.baselineCursorRevision,
+                  let latest = run.latestCursorRevision,
+                  latest > baseline else {
+                throw PersonalSyncValidationRepositoryError.invalidRun
+            }
+        }
+        if run.interruptionRecoveryConfirmedAt != nil || run.convergenceConfirmedAt != nil {
+            guard run.laterChangeObservedAt != nil else {
+                throw PersonalSyncValidationRepositoryError.invalidRun
+            }
+        }
+        let evidenceDates = [
+            run.startingCopyEstablishedAt,
+            run.laterChangeObservedAt,
+            run.interruptionRecoveryConfirmedAt,
+            run.convergenceConfirmedAt
+        ].compactMap { $0 }
+        guard evidenceDates.allSatisfy({ date in
+            date.timeIntervalSince(run.startedAt) >= -0.001
+                && run.updatedAt.timeIntervalSince(date) >= -0.001
+        }) else {
+            throw PersonalSyncValidationRepositoryError.invalidRun
+        }
+    }
+
+    private func didNotClear(_ old: Date?, in new: Date?) -> Bool {
+        old == nil || new != nil
+    }
+
+    private func didNotChange(_ old: Date?, in new: Date?) -> Bool {
+        guard let old, let new else { return true }
+        return abs(old.timeIntervalSince(new)) < 0.001
+    }
+
+    private var storageKey: String {
+        "profile.\(profileID.storageComponent).personal-sync-validation.v1"
+    }
+
+    private var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        return encoder
+    }
+
+    private var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return decoder
+    }
+}
+
 enum PersonalSyncMutationEncodingError: Error, Equatable {
     case unsupportedEntity
     case invalidRecordID
