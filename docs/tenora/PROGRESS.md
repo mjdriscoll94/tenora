@@ -925,8 +925,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: the focused personal-sync suite is 53 tests green and the
-  complete unit target is 211 tests green; the latest full UI run remains 10 tests green
+- [x] Automated test gate: the focused personal-sync suite is 54 tests green and the
+  complete unit target is 212 tests green; the latest full UI run remains 10 tests green
 
 ### Missing
 
@@ -965,4 +965,16 @@ before any public cloud beta.
 - Kept the harness inert without the explicit Debug launch argument. It does not change
   the three disabled production gates or substitute for the manual two-device result.
 - Verification: all 53 focused personal-sync tests and all 211 unit tests pass with zero
+  failures or skips. The unsigned generic-device Release build also succeeds.
+
+### Phase 4 portable validation evidence
+
+- Added an Export validation report action to the development-only checklist so each
+  signed device can save its rollout result as versioned JSON.
+- The report contains only device role, timestamps, monotonic cloud checkpoint revisions,
+  and completion flags. It excludes the local run ID, profile/account identifiers, record
+  identifiers, hashes, payloads, and private content.
+- The artifact is diagnostic evidence rather than proof of content equality; testers must
+  still compare the devices and complete the signed-device matrix.
+- Verification: all 54 focused personal-sync tests and all 212 unit tests pass with zero
   failures or skips. The unsigned generic-device Release build also succeeds.

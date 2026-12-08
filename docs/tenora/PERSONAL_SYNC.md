@@ -144,12 +144,14 @@ argument to the shared scheme.
    loss, duplication, or replacement.
 4. Exercise force-quit during upload/download, retry, conflict, account switching, and
    local backup recovery. Confirm recovery and convergence on each device's checklist.
-   Remove the local launch argument after testing.
+   Export a validation report from each device, then remove the local launch argument.
 
 The checklist advances its first two items only from monotonic cloud checkpoints. The
 last two items remain manual because only the tester can compare physical devices and
 confirm the interrupted operation recovered. Its stored evidence contains no account or
-record identifiers and no private content.
+record identifiers and no private content. The exported JSON is narrower still: it omits
+the local run and profile identifiers and contains only the role, timestamps, checkpoint
+revisions, and pass/fail flags.
 
 This signed-device matrix must pass against the development Supabase project before any
 production gate is considered.

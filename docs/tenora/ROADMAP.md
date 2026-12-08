@@ -263,7 +263,8 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
    and continue incremental sync from its durable completion checkpoint.
 10. [x] Add a Debug-only, content-free signed-device validation checklist without changing
     any production gate.
-11. Keep notes/calendar upload behind separate explicit controls.
+11. [x] Add a portable, content-free validation report for the signed-device rollout gate.
+12. Keep notes/calendar upload behind separate explicit controls.
 
 ### Tests
 

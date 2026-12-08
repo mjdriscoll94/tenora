@@ -13,6 +13,9 @@ struct DataPrivacySettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var showingExporter = false
     @State private var exportDocument = TenoraExportDocument(data: Data())
+    @State private var showingSyncValidationExporter = false
+    @State private var syncValidationDocument = TenoraExportDocument(data: Data())
+    @State private var syncValidationFilename = "Tenora Sync Validation"
     @State private var showingImporter = false
     @State private var pendingRestore: TenoraBackupPayload?
     @State private var showingRestoreConfirmation = false
@@ -109,6 +112,16 @@ struct DataPrivacySettingsView: View {
             defaultFilename: "Tenora Export"
         ) { result in
             if case .failure = result { statusMessage = "The export was not saved." }
+        }
+        .fileExporter(
+            isPresented: $showingSyncValidationExporter,
+            document: syncValidationDocument,
+            contentType: .json,
+            defaultFilename: syncValidationFilename
+        ) { result in
+            if case .failure = result {
+                statusMessage = "The sync validation report was not saved."
+            }
         }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
             handleImport(result)
@@ -451,6 +464,10 @@ struct DataPrivacySettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Button("Export validation report") {
+                    prepareSyncValidationExport(run)
+                }
+
                 Button("Reset validation checklist", role: .destructive) {
                     personalSyncLifecycle.resetValidation()
                 }
@@ -479,6 +496,17 @@ struct DataPrivacySettingsView: View {
     private func validationRow(_ title: String, isComplete: Bool) -> some View {
         Label(title, systemImage: isComplete ? "checkmark.circle.fill" : "circle")
             .foregroundStyle(isComplete ? Color.tenoraForest : .secondary)
+    }
+
+    private func prepareSyncValidationExport(_ run: PersonalSyncValidationRun) {
+        do {
+            let report = PersonalSyncValidationReport(run: run)
+            syncValidationDocument = TenoraExportDocument(data: try report.encodedData())
+            syncValidationFilename = "Tenora Sync Validation - \(run.deviceRole.displayName)"
+            showingSyncValidationExporter = true
+        } catch {
+            statusMessage = "Tenora couldn't prepare the sync validation report."
+        }
     }
 
     private var personalSyncStatusLabel: String {

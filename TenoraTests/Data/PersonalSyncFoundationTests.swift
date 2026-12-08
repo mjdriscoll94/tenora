@@ -2641,6 +2641,36 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertFalse(keys.contains("contentHash"))
     }
 
+    func testSignedDeviceValidationReportIsPortableAndExcludesLocalIdentifiers() throws {
+        let start = Date(timeIntervalSince1970: 1_900_000_000)
+        let run = PersonalSyncValidationRun.start(
+            role: .secondDevice,
+            cursorRevision: 12,
+            at: start
+        )
+        .observing(cursorRevision: 15, at: start.addingTimeInterval(10))
+        .confirmingInterruptionRecovery(at: start.addingTimeInterval(20))
+        .confirmingConvergence(at: start.addingTimeInterval(30))
+        let report = PersonalSyncValidationReport(
+            run: run,
+            generatedAt: start.addingTimeInterval(40)
+        )
+
+        let data = try report.encodedData()
+        let json = try XCTUnwrap(String(data: data, encoding: .utf8))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        XCTAssertTrue(report.isComplete)
+        XCTAssertEqual(report.baselineCursorRevision, 12)
+        XCTAssertEqual(report.latestCursorRevision, 15)
+        XCTAssertFalse(json.contains(run.runID.uuidString))
+        XCTAssertFalse(object.keys.contains("accountUserID"))
+        XCTAssertFalse(object.keys.contains("profileID"))
+        XCTAssertFalse(object.keys.contains("recordID"))
+        XCTAssertFalse(object.keys.contains("payload"))
+        XCTAssertFalse(object.keys.contains("contentHash"))
+    }
+
     func testSignedDeviceValidationIsProfileIsolatedAndCannotRegress() throws {
         let suiteName = "PersonalSyncValidationIsolation.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

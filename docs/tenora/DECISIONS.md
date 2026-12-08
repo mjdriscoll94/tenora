@@ -636,3 +636,14 @@ payloads, or content hashes.
 automatically. A tester must still confirm forced-quit recovery and visual convergence on
 both devices because a single client cannot prove either fact. Checklist completion is
 test evidence only; it does not enable production sync or replace the signed-device gate.
+
+## D-040 — Export validation evidence without exporting identity or content
+
+**Decision:** A tester may export the current signed-device checklist as a versioned JSON
+report. The portable report contains the device role, timestamps, checkpoint revisions,
+and completion flags only. It deliberately excludes the local run ID, local profile ID,
+account ID, record IDs, hashes, payloads, and all user content.
+
+**Use:** The report is a troubleshooting and rollout artifact, not cryptographic proof.
+It can show which checks a device reached without revealing what the user stored. Manual
+comparison of both devices and the signed-device gate are still required.

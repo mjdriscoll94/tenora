@@ -1277,6 +1277,54 @@ struct PersonalSyncValidationRun: Codable, Equatable, Sendable {
     }
 }
 
+/// A portable support artifact for the signed-device gate. This is deliberately a
+/// narrower contract than the locally persisted run and remains free of user content
+/// and stable account or record identifiers.
+struct PersonalSyncValidationReport: Codable, Equatable, Sendable {
+    static let format = "tenora-personal-sync-validation"
+    static let currentVersion = 1
+
+    let format: String
+    let version: Int
+    let deviceRole: PersonalSyncValidationDeviceRole
+    let startedAt: Date
+    let generatedAt: Date
+    let baselineCursorRevision: Int64?
+    let latestCursorRevision: Int64?
+    let startingCopyEstablished: Bool
+    let laterChangeObserved: Bool
+    let interruptionRecoveryConfirmed: Bool
+    let convergenceConfirmed: Bool
+
+    init(run: PersonalSyncValidationRun, generatedAt: Date = Date()) {
+        self.format = Self.format
+        self.version = Self.currentVersion
+        self.deviceRole = run.deviceRole
+        self.startedAt = run.startedAt
+        self.generatedAt = generatedAt
+        self.baselineCursorRevision = run.baselineCursorRevision
+        self.latestCursorRevision = run.latestCursorRevision
+        self.startingCopyEstablished = run.startingCopyEstablishedAt != nil
+        self.laterChangeObserved = run.laterChangeObservedAt != nil
+        self.interruptionRecoveryConfirmed = run.interruptionRecoveryConfirmedAt != nil
+        self.convergenceConfirmed = run.convergenceConfirmedAt != nil
+    }
+
+    var isComplete: Bool {
+        startingCopyEstablished
+            && laterChangeObserved
+            && interruptionRecoveryConfirmed
+            && convergenceConfirmed
+    }
+
+    func encodedData() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(self)
+    }
+}
+
 enum PersonalSyncValidationRepositoryError: Error, Equatable {
     case corruptState
     case unsupportedSchema
