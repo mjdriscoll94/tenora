@@ -194,10 +194,12 @@ enum PersonalSyncLifecycleStatus: Equatable, Sendable {
     case deviceOnly
     case ready(pendingCount: Int)
     case syncing
+    case replacingCloudCopy
     case current(lastCompletedAt: Date, cursorRevision: Int64?)
     case retryScheduled(pendingCount: Int, nextAttemptAt: Date?)
     case needsAttention(blockedCount: Int)
     case cloudReplacementRequired(recordCount: Int?)
+    case cloudReplacementStopped(recordCount: Int?)
 }
 
 /// Owns the only app-lifecycle connection to personal sync. It is inert unless the
@@ -262,42 +264,46 @@ final class PersonalSyncLifecycleStore: ObservableObject {
             status = .setupRequired
             return
         }
-        switch selection.choice {
-        case .deviceOnly:
-            preconditionFailure("Device-only selections return before account validation")
-        case .useExistingCloud:
-            status = .cloudReplacementRequired(recordCount: nil)
-        case .uploadThisDevice:
-            do {
-                let mutations = try personalMutations(in: outbox)
-                let blocked = mutations.filter { $0.state == .blocked }.count
-                if blocked > 0 {
-                    status = .needsAttention(blockedCount: blocked)
-                    return
-                }
-                let retrying = mutations.filter { $0.state == .retryScheduled }
-                if !retrying.isEmpty {
-                    status = .retryScheduled(
-                        pendingCount: retrying.count,
-                        nextAttemptAt: retrying.compactMap(\.nextAttemptAt).min()
-                    )
-                    return
-                }
+        do {
+            let mutations = try personalMutations(in: outbox)
+            switch selection.choice {
+            case .deviceOnly:
+                preconditionFailure("Device-only selections return before account validation")
+            case .uploadThisDevice:
                 let session = try bootstrapSessionRepository.load(accountUserID: accountUserID)
                 if session?.phase == .blocked {
                     status = .needsAttention(blockedCount: max(1, session?.blockedMutationCount ?? 0))
-                } else if session?.phase == .complete, mutations.isEmpty {
+                } else {
                     let cursor = try cursorRepository.load(accountUserID: accountUserID)
-                    status = .current(
-                        lastCompletedAt: cursor?.updatedAt ?? session?.updatedAt ?? Date(),
+                    updateStatus(
+                        mutations: mutations,
+                        completedAt: session?.phase == .complete
+                            ? cursor?.updatedAt ?? session?.updatedAt
+                            : nil,
+                        cursorRevision: cursor?.revision
+                    )
+                }
+            case .useExistingCloud:
+                let replacement = try cloudReplacementSessionRepository.load(
+                    accountUserID: accountUserID
+                )
+                if let replacement,
+                   replacement.phase == .complete,
+                   replacement.isBound(to: selection) {
+                    let cursor = try cursorRepository.load(accountUserID: accountUserID)
+                    updateStatus(
+                        mutations: mutations,
+                        completedAt: cursor?.updatedAt ?? replacement.updatedAt,
                         cursorRevision: cursor?.revision
                     )
                 } else {
-                    status = .ready(pendingCount: mutations.count)
+                    status = .cloudReplacementRequired(
+                        recordCount: replacement?.serverInventory.recordCount
+                    )
                 }
-            } catch {
-                status = .needsAttention(blockedCount: 0)
             }
+        } catch {
+            status = .needsAttention(blockedCount: 0)
         }
     }
 
@@ -310,7 +316,19 @@ final class PersonalSyncLifecycleStore: ObservableObject {
               let selection = selectionRepository.selection(),
               selection.profileID == profileID,
               selection.accountUserID == accountUserID else { return }
-        guard selection.choice == .uploadThisDevice else { return }
+        guard selection.choice != .deviceOnly else { return }
+
+        let cloudReplacement: PersonalSyncCloudReplacementSession?
+        if selection.choice == .useExistingCloud {
+            guard let replacement = try? cloudReplacementSessionRepository.load(
+                accountUserID: accountUserID
+            ),
+                  replacement.phase == .complete,
+                  replacement.isBound(to: selection) else { return }
+            cloudReplacement = replacement
+        } else {
+            cloudReplacement = nil
+        }
 
         isWorking = true
         status = .syncing
@@ -329,28 +347,40 @@ final class PersonalSyncLifecycleStore: ObservableObject {
                 profileID: profileID,
                 directory: safetyArtifactDirectory
             )
-            let inventory = try await remote.fetchPersonalSyncInventory()
-            guard PersonalSyncBootstrapPlanner.isCurrent(
-                selection,
-                profileID: profileID,
-                accountUserID: accountUserID,
-                localReport: report,
-                serverInventory: inventory
-            ) else {
-                status = .setupRequired
-                return
+            var inventory: PersonalSyncServerInventory?
+            let usesUploadSession = selection.choice == .uploadThisDevice
+            if usesUploadSession {
+                let session = try bootstrapSessionRepository.load(accountUserID: accountUserID)
+                if let session {
+                    guard session.isBound(to: selection) else {
+                        status = .setupRequired
+                        return
+                    }
+                } else {
+                    let freshInventory = try await remote.fetchPersonalSyncInventory()
+                    guard PersonalSyncBootstrapPlanner.isCurrent(
+                        selection,
+                        profileID: profileID,
+                        accountUserID: accountUserID,
+                        localReport: report,
+                        serverInventory: freshInventory
+                    ) else {
+                        status = .setupRequired
+                        return
+                    }
+                    inventory = freshInventory
+                    _ = try PersonalSyncBootstrapSessionService(
+                        stager: PersonalSyncFirstCopyStager(modelContext: modelContext),
+                        repository: bootstrapSessionRepository
+                    ).beginUpload(
+                        selection: selection,
+                        report: report,
+                        serverInventory: freshInventory,
+                        profileID: profileID,
+                        accountUserID: accountUserID
+                    )
+                }
             }
-
-            _ = try PersonalSyncBootstrapSessionService(
-                stager: PersonalSyncFirstCopyStager(modelContext: modelContext),
-                repository: bootstrapSessionRepository
-            ).beginUpload(
-                selection: selection,
-                report: report,
-                serverInventory: inventory,
-                profileID: profileID,
-                accountUserID: accountUserID
-            )
 
             let coordinator = PersonalSyncReconciliationCoordinator(
                 remote: remote,
@@ -363,7 +393,8 @@ final class PersonalSyncLifecycleStore: ObservableObject {
                 selection: selection,
                 currentLocalReport: report,
                 currentServerInventory: inventory,
-                bootstrapSessionRepository: bootstrapSessionRepository,
+                bootstrapSessionRepository: usesUploadSession ? bootstrapSessionRepository : nil,
+                cloudReplacementSession: cloudReplacement,
                 policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: true)
             )
 
@@ -389,6 +420,73 @@ final class PersonalSyncLifecycleStore: ObservableObject {
         }
     }
 
+    /// Runs only after the separate destructive confirmation in Data & Privacy.
+    /// Foreground synchronization never calls this method automatically.
+    func replaceWithSelectedCloudCopy(accountUserID: UUID?) async {
+        guard !isWorking,
+              developmentEnabled,
+              let accountUserID,
+              let selection = selectionRepository.selection(),
+              selection.profileID == profileID,
+              selection.accountUserID == accountUserID,
+              selection.choice == .useExistingCloud else { return }
+
+        isWorking = true
+        status = .replacingCloudCopy
+        defer { isWorking = false }
+        var selectedRecordCount: Int?
+        do {
+            guard let report = try PersonalSyncPreparationService.latestReport(
+                profileID: profileID,
+                directory: safetyArtifactDirectory
+            ),
+                  report.isReady else {
+                status = .setupRequired
+                return
+            }
+            let existingSession = try cloudReplacementSessionRepository.load(
+                accountUserID: accountUserID
+            )
+            let inventory: PersonalSyncServerInventory
+            if let existingSession, existingSession.isBound(to: selection) {
+                inventory = existingSession.serverInventory
+            } else {
+                inventory = try await remote.fetchPersonalSyncInventory()
+            }
+            selectedRecordCount = inventory.recordCount
+            guard PersonalSyncBootstrapPlanner.isCurrent(
+                selection,
+                profileID: profileID,
+                accountUserID: accountUserID,
+                localReport: report,
+                serverInventory: inventory
+            ) else {
+                status = .setupRequired
+                return
+            }
+            let service = PersonalSyncCloudReplacementService(
+                remote: remote,
+                modelContext: modelContext,
+                applier: PersonalSyncCloudReplacementApplier(modelContext: modelContext),
+                cursorRepository: cursorRepository,
+                sessionRepository: cloudReplacementSessionRepository,
+                profileID: profileID,
+                accountUserID: accountUserID,
+                selection: selection,
+                report: report,
+                selectedInventory: inventory,
+                safetyArtifactDirectory: safetyArtifactDirectory,
+                policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: false)
+            )
+            try service.confirmReplacement()
+            _ = try await service.replace()
+            await didApplyRemoteChanges?()
+            inspect(accountUserID: accountUserID)
+        } catch {
+            status = .cloudReplacementStopped(recordCount: selectedRecordCount)
+        }
+    }
+
     private var selectionRepository: UserDefaultsPersonalSyncBootstrapRepository {
         UserDefaultsPersonalSyncBootstrapRepository(profileID: profileID, defaults: defaults)
     }
@@ -399,6 +497,40 @@ final class PersonalSyncLifecycleStore: ObservableObject {
 
     private var cursorRepository: UserDefaultsPersonalSyncCursorRepository {
         UserDefaultsPersonalSyncCursorRepository(profileID: profileID, defaults: defaults)
+    }
+
+    private var cloudReplacementSessionRepository:
+        UserDefaultsPersonalSyncCloudReplacementSessionRepository {
+        UserDefaultsPersonalSyncCloudReplacementSessionRepository(
+            profileID: profileID,
+            defaults: defaults
+        )
+    }
+
+    private func updateStatus(
+        mutations: [LocalMutation],
+        completedAt: Date?,
+        cursorRevision: Int64?
+    ) {
+        let blocked = mutations.filter { $0.state == .blocked }.count
+        if blocked > 0 {
+            status = .needsAttention(blockedCount: blocked)
+            return
+        }
+        let retrying = mutations.filter { $0.state == .retryScheduled }
+        if !retrying.isEmpty {
+            status = .retryScheduled(
+                pendingCount: retrying.count,
+                nextAttemptAt: retrying.compactMap(\.nextAttemptAt).min()
+            )
+        } else if let completedAt, mutations.isEmpty {
+            status = .current(
+                lastCompletedAt: completedAt,
+                cursorRevision: cursorRevision
+            )
+        } else {
+            status = .ready(pendingCount: mutations.count)
+        }
     }
 
     private func personalMutations(in outbox: any MutationOutbox) throws -> [LocalMutation] {

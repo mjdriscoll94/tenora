@@ -210,7 +210,7 @@ privacy-disclosure updates remain mandatory public-cloud release gates.
 
 **User-visible household features:** Multi-device private backup/sync for opted-in accounts.
 
-**Status (November 24, 2026):** In progress. The local safety foundation, isolated server
+**Status (December 8, 2026):** In progress. The local safety foundation, isolated server
 contract, explicit starting-copy decision, disabled iOS transport contract, atomic local
 acknowledgement application, durable inbound cursor, fake-driven coordinator, canonical
 first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
@@ -224,7 +224,10 @@ account/profile isolation, conflicts, and two-device convergence. This closes th
 client-foundation proof, not the signed-device or production rollout gates.
 An explicitly opted-in Debug lifecycle now schedules the proven coordinator and presents
 content-free status/recovery state. It is compiled inert in Release, all three production
-gates remain off, and existing-cloud replacement remains separately confirmation-gated.
+gates remain off, and existing-cloud replacement now requires a separate destructive
+development confirmation. A completed replacement establishes the second device's cursor
+boundary for later incremental reconciliation; automatic foreground sync cannot perform
+the replacement.
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
 are explicit, and independent read/write kill switches remain off. Supabase has
@@ -256,7 +259,9 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
 7. [x] Implement account-linking decisions when a signed-in cloud account and device both contain data. Tenora blocks automatic combination and requires an evidence-bound starting-copy choice.
 8. [x] Add explicit Debug-only lifecycle wiring and content-free status/recovery UX without
    changing production gates.
-9. Keep notes/calendar upload behind separate explicit controls.
+9. [x] Connect existing-cloud adoption to a separate destructive Debug-only confirmation
+   and continue incremental sync from its durable completion checkpoint.
+10. Keep notes/calendar upload behind separate explicit controls.
 
 ### Tests
 

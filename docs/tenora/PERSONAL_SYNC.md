@@ -87,8 +87,12 @@ implemented. Production setup, cloud reads, and cloud writes remain disabled.
 - The development lifecycle reopens the exact safety backup, refreshes cloud inventory,
   revalidates the account/evidence-bound starting-copy choice, and runs bounded upload and
   cursor reconciliation. Inbound changes reload the local task and habit stores.
-- The existing-cloud replacement path remains behind its separate confirmation boundary;
-  the development lifecycle never chooses or performs replacement automatically.
+- The existing-cloud replacement path is available only after its separate destructive
+  confirmation in an explicitly opted-in Debug build. The foreground lifecycle never
+  chooses or performs replacement automatically.
+- Once replacement completes, its durable checkpoint proves the second device's starting
+  copy and later foreground runs continue from the saved cursor. A completed first-upload
+  session similarly remains valid after its own upload makes the cloud nonempty.
 
 ## Safety gates
 
@@ -119,15 +123,28 @@ hidden. Do not add this argument to a shared scheme or release configuration.
     client/server proof harness. Live-device beta remains a separate rollout gate.
 11. [x] Wire the proven coordinator into an explicit Debug-only lifecycle with content-free
     status and recovery UX while keeping all production gates disabled.
-12. Keep notes and all calendar content outside default consent.
+12. [x] Wire existing-cloud adoption behind a second destructive Debug-only confirmation,
+    prove automatic sync cannot invoke it, and continue incremental sync after replacement.
+13. Keep notes and all calendar content outside default consent.
 
 ## Signed development test
 
-In Xcode, edit the local Run scheme and add `-enable-development-personal-sync` under
-Arguments Passed On Launch. Create a fresh safety backup, sign in, check the cloud copy,
-choose the starting copy, and use Sync now. Repeat the proof matrix on signed devices
-against the development Supabase project before considering any production gate. Remove
-the local argument after testing.
+In Xcode, edit each device's local Run scheme and add
+`-enable-development-personal-sync` under Arguments Passed On Launch. Do not commit that
+argument to the shared scheme.
+
+1. On device A, create a fresh safety backup, sign in, verify the cloud is empty, choose
+   this device as the starting copy, and use Sync now.
+2. On device B, sign in to the same account, create its safety backup, refresh the cloud
+   check, choose the existing cloud copy, then separately confirm replacement.
+3. Verify both devices show the same content-free cloud checkpoint. Make independent
+   offline edits, reconnect one device at a time, and verify convergence without silent
+   loss, duplication, or replacement.
+4. Exercise force-quit during upload/download, retry, conflict, account switching, and
+   local backup recovery. Remove the local launch argument after testing.
+
+This signed-device matrix must pass against the development Supabase project before any
+production gate is considered.
 
 ## Rollback
 

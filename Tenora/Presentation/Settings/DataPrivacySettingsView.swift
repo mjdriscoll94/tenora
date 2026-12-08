@@ -16,6 +16,7 @@ struct DataPrivacySettingsView: View {
     @State private var showingImporter = false
     @State private var pendingRestore: TenoraBackupPayload?
     @State private var showingRestoreConfirmation = false
+    @State private var showingCloudReplacementConfirmation = false
     @State private var showingDeleteConfirmation = false
     @State private var deleting = false
     @State private var preparingSyncSafety = false
@@ -131,6 +132,22 @@ struct DataPrivacySettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This cannot be undone. Export first if you want a copy.")
+        }
+        .confirmationDialog(
+            "Replace this device with the cloud copy?",
+            isPresented: $showingCloudReplacementConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Use cloud copy", role: .destructive) {
+                Task {
+                    await personalSyncLifecycle.replaceWithSelectedCloudCopy(
+                        accountUserID: account.authenticatedAdult?.userID
+                    )
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(cloudReplacementConfirmationMessage)
         }
     }
 
@@ -402,6 +419,12 @@ struct DataPrivacySettingsView: View {
                 }
                 .disabled(personalSyncLifecycle.isWorking)
             }
+            if personalSyncCanReplaceCloudCopy {
+                Button("Replace this device with cloud copy", role: .destructive) {
+                    showingCloudReplacementConfirmation = true
+                }
+                .disabled(personalSyncLifecycle.isWorking)
+            }
         } header: {
             Text("Development Sync Test")
         } footer: {
@@ -417,10 +440,12 @@ struct DataPrivacySettingsView: View {
         case .deviceOnly: return "Device only"
         case .ready: return "Ready"
         case .syncing: return "Syncing"
+        case .replacingCloudCopy: return "Replacing from cloud"
         case .current: return "Up to date"
         case .retryScheduled: return "Retry scheduled"
         case .needsAttention: return "Needs attention"
         case .cloudReplacementRequired: return "Confirmation required"
+        case .cloudReplacementStopped: return "Replacement stopped"
         }
     }
 
@@ -441,13 +466,16 @@ struct DataPrivacySettingsView: View {
         case .cloudReplacementRequired(let count):
             let records = count.map { " It contains \($0) record(s)." } ?? ""
             return "Using a cloud copy requires a separate replacement confirmation.\(records)"
+        case .cloudReplacementStopped(let count):
+            let records = count.map { " The selected copy contains \($0) record(s)." } ?? ""
+            return "Nothing further was replaced. Refresh the safety backup and cloud check before trying again.\(records)"
         case .signedOut:
             return "Sign in from Account settings before running the development test."
         case .setupRequired:
             return "Create a fresh safety backup, check the cloud copy, and choose the starting copy."
         case .deviceOnly:
             return "This profile will remain on this device."
-        case .unavailable, .syncing:
+        case .unavailable, .syncing, .replacingCloudCopy:
             return nil
         }
     }
@@ -459,6 +487,22 @@ struct DataPrivacySettingsView: View {
         default:
             return false
         }
+    }
+
+    private var personalSyncCanReplaceCloudCopy: Bool {
+        guard account.authenticatedAdult != nil else { return false }
+        switch personalSyncLifecycle.status {
+        case .cloudReplacementRequired, .cloudReplacementStopped:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private var cloudReplacementConfirmationMessage: String {
+        let count = serverInventory?.recordCount
+        let countText = count.map { " \($0) cloud record(s) will become this device's starting copy." } ?? ""
+        return "Tenora will verify the safety backup first.\(countText) Local tasks, habits, and check-ins will be replaced; settings and calendar access stay on this device. Tenora will not merge the two copies."
     }
 }
 

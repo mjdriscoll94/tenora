@@ -1077,6 +1077,10 @@ final class PersonalSyncFoundationTests: XCTestCase {
             at: startedAt.addingTimeInterval(1)
         )
         try repository.save(advanced)
+        let sameProgressWithinJSONPrecision = advanced.updating(
+            at: advanced.updatedAt.addingTimeInterval(-0.0005)
+        )
+        XCTAssertNoThrow(try repository.save(sameProgressWithinJSONPrecision))
         XCTAssertThrowsError(try repository.save(session)) {
             XCTAssertEqual($0 as? PersonalSyncBootstrapSessionRepositoryError, .progressRegressed)
         }
@@ -2861,6 +2865,207 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertTrue(reloadedAfterInbound)
         XCTAssertTrue(try SwiftDataMutationOutbox(modelContext: container.mainContext)
             .pending(profileID: profile).isEmpty)
+
+        await lifecycle.synchronize(accountUserID: accountID)
+
+        guard case .current(_, let repeatedRevision) = lifecycle.status else {
+            return XCTFail("Expected repeated sync to stay current, got \(lifecycle.status)")
+        }
+        XCTAssertEqual(repeatedRevision, 1)
+        XCTAssertEqual(remote.inventoryReadCount, 1)
+        XCTAssertEqual(remote.appliedBatchCount, 1)
+        XCTAssertEqual(remote.readCount, 3)
+    }
+
+    func testDevelopmentLifecycleNeverReplacesCloudCopyDuringAutomaticSync() async throws {
+        let suiteName = "PersonalSyncLifecycleNoAutomaticReplacement.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "PersonalSyncNoAutomaticReplacement-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "no-automatic-replacement")
+        let accountID = UUID()
+        let localTask = TenoraTask(title: "Keep local until confirmed")
+        context.insert(StoredTask(task: localTask))
+        try context.save()
+        _ = try PersonalSyncMetadataStore(modelContext: context).backfill(profileID: profile)
+        let report = try PersonalSyncPreparationService.prepare(
+            context: context,
+            transitionPlans: [],
+            profileID: profile,
+            defaults: defaults,
+            directory: directory
+        ).report
+        let cloudTask = TenoraTask(title: "Cloud copy")
+        let changes = [serverChange(
+            revision: 1,
+            entity: .task,
+            recordID: cloudTask.id.uuidString,
+            value: cloudTask
+        )]
+        let inventory = try PersonalSyncCloudSnapshotValidator.inventory(
+            for: changes,
+            highWaterRevision: 1
+        )
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: inventory
+        )
+        try UserDefaultsPersonalSyncBootstrapRepository(
+            profileID: profile,
+            defaults: defaults
+        ).save(selection)
+        let remote = FakePersonalSyncRemoteService()
+        remote.inventory = inventory
+        remote.changePageHandler = { _, _ in
+            PersonalSyncChangePage(
+                schemaVersion: 1,
+                changes: changes,
+                nextRevision: 1,
+                highWaterRevision: 1,
+                hasMore: false
+            )
+        }
+        let lifecycle = PersonalSyncLifecycleStore(
+            remote: remote,
+            modelContext: context,
+            outbox: SwiftDataMutationOutbox(modelContext: context),
+            profileID: profile,
+            developmentEnabled: true,
+            defaults: defaults,
+            safetyArtifactDirectory: directory
+        )
+
+        await lifecycle.synchronize(accountUserID: accountID)
+
+        XCTAssertEqual(lifecycle.status, .cloudReplacementRequired(recordCount: nil))
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).map(\.domainModel), [localTask])
+        XCTAssertEqual(remote.inventoryReadCount, 0)
+        XCTAssertEqual(remote.readCount, 0)
+    }
+
+    func testConfirmedDevelopmentCloudReplacementContinuesWithIncrementalSync() async throws {
+        let suiteName = "PersonalSyncLifecycleCloudReplacement.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "PersonalSyncLifecycleCloudReplacement-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let profile = LocalProfileID(rawValue: "lifecycle-cloud-replacement")
+        let accountID = UUID()
+        context.insert(StoredTask(task: TenoraTask(title: "Local starting copy")))
+        try context.save()
+        _ = try PersonalSyncMetadataStore(modelContext: context).backfill(profileID: profile)
+        let report = try PersonalSyncPreparationService.prepare(
+            context: context,
+            transitionPlans: [],
+            profileID: profile,
+            defaults: defaults,
+            directory: directory
+        ).report
+        let cloudTask = TenoraTask(title: "Cloud starting copy")
+        let cloudHabit = Habit(name: "Later device change")
+        let firstChange = serverChange(
+            revision: 1,
+            entity: .task,
+            recordID: cloudTask.id.uuidString,
+            value: cloudTask
+        )
+        let secondChange = serverChange(
+            revision: 2,
+            entity: .habit,
+            recordID: cloudHabit.id.uuidString,
+            value: cloudHabit
+        )
+        let initialInventory = try PersonalSyncCloudSnapshotValidator.inventory(
+            for: [firstChange],
+            highWaterRevision: 1
+        )
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: .useExistingCloud,
+            profileID: profile,
+            accountUserID: accountID,
+            localReport: report,
+            serverInventory: initialInventory
+        )
+        try UserDefaultsPersonalSyncBootstrapRepository(
+            profileID: profile,
+            defaults: defaults
+        ).save(selection)
+        let remote = FakePersonalSyncRemoteService()
+        remote.inventory = initialInventory
+        var includeIncrementalChange = false
+        remote.changePageHandler = { afterRevision, _ in
+            if afterRevision == 0 {
+                return PersonalSyncChangePage(
+                    schemaVersion: 1,
+                    changes: [firstChange],
+                    nextRevision: 1,
+                    highWaterRevision: 1,
+                    hasMore: false
+                )
+            }
+            if includeIncrementalChange, afterRevision == 1 {
+                return PersonalSyncChangePage(
+                    schemaVersion: 1,
+                    changes: [secondChange],
+                    nextRevision: 2,
+                    highWaterRevision: 2,
+                    hasMore: false
+                )
+            }
+            return PersonalSyncChangePage(
+                schemaVersion: 1,
+                changes: [],
+                nextRevision: afterRevision,
+                highWaterRevision: afterRevision,
+                hasMore: false
+            )
+        }
+        var reloadCount = 0
+        let lifecycle = PersonalSyncLifecycleStore(
+            remote: remote,
+            modelContext: context,
+            outbox: SwiftDataMutationOutbox(modelContext: context),
+            profileID: profile,
+            developmentEnabled: true,
+            defaults: defaults,
+            safetyArtifactDirectory: directory,
+            didApplyRemoteChanges: { reloadCount += 1 }
+        )
+
+        await lifecycle.synchronize(accountUserID: accountID)
+        XCTAssertEqual(lifecycle.status, .cloudReplacementRequired(recordCount: nil))
+
+        await lifecycle.replaceWithSelectedCloudCopy(accountUserID: accountID)
+
+        guard case .current(_, let replacementRevision) = lifecycle.status else {
+            return XCTFail("Expected replacement to become current, got \(lifecycle.status)")
+        }
+        XCTAssertEqual(replacementRevision, 1)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredTask>()).map(\.domainModel), [cloudTask])
+        XCTAssertEqual(reloadCount, 1)
+
+        includeIncrementalChange = true
+        await lifecycle.synchronize(accountUserID: accountID)
+
+        guard case .current(_, let incrementalRevision) = lifecycle.status else {
+            return XCTFail("Expected incremental sync to stay current, got \(lifecycle.status)")
+        }
+        XCTAssertEqual(incrementalRevision, 2)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<StoredHabit>()).map(\.domainModel), [cloudHabit])
+        XCTAssertEqual(reloadCount, 2)
+        XCTAssertEqual(remote.inventoryReadCount, 2)
     }
 
     private func readyReport(backupDigest: String = "backup-a") -> PersonalSyncReconciliationReport {

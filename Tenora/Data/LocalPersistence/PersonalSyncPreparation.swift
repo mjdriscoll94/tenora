@@ -328,7 +328,7 @@ final class UserDefaultsPersonalSyncBootstrapSessionRepository: PersonalSyncBoot
             }
             guard session.confirmedMutationCount >= current.confirmedMutationCount,
                   session.lastServerHighWaterRevision >= current.lastServerHighWaterRevision,
-                  session.updatedAt >= current.updatedAt else {
+                  session.updatedAt.addingTimeInterval(0.001) >= current.updatedAt else {
                 throw PersonalSyncBootstrapSessionRepositoryError.progressRegressed
             }
             guard Self.allows(from: current.phase, to: session.phase) else {
@@ -949,7 +949,7 @@ final class UserDefaultsPersonalSyncCloudReplacementSessionRepository:
                   current.expiresAt == session.expiresAt else {
                 throw PersonalSyncCloudReplacementSessionRepositoryError.sessionIdentityChanged
             }
-            guard session.updatedAt >= current.updatedAt else {
+            guard session.updatedAt.addingTimeInterval(0.001) >= current.updatedAt else {
                 throw PersonalSyncCloudReplacementSessionRepositoryError.progressRegressed
             }
             guard Self.allows(from: current.phase, to: session.phase) else {
@@ -2619,6 +2619,7 @@ final class PersonalSyncReconciliationCoordinator {
     private let currentLocalReport: PersonalSyncReconciliationReport?
     private let currentServerInventory: PersonalSyncServerInventory?
     private let bootstrapSessionRepository: PersonalSyncBootstrapSessionRepository?
+    private let cloudReplacementSession: PersonalSyncCloudReplacementSession?
     private let policy: PersonalSyncExecutionPolicy
     private let makeBatchID: () -> UUID
 
@@ -2634,6 +2635,7 @@ final class PersonalSyncReconciliationCoordinator {
         currentLocalReport: PersonalSyncReconciliationReport? = nil,
         currentServerInventory: PersonalSyncServerInventory? = nil,
         bootstrapSessionRepository: PersonalSyncBootstrapSessionRepository? = nil,
+        cloudReplacementSession: PersonalSyncCloudReplacementSession? = nil,
         policy: PersonalSyncExecutionPolicy = .production,
         makeBatchID: @escaping () -> UUID = UUID.init
     ) {
@@ -2648,6 +2650,7 @@ final class PersonalSyncReconciliationCoordinator {
         self.currentLocalReport = currentLocalReport
         self.currentServerInventory = currentServerInventory
         self.bootstrapSessionRepository = bootstrapSessionRepository
+        self.cloudReplacementSession = cloudReplacementSession
         self.policy = policy
         self.makeBatchID = makeBatchID
     }
@@ -2668,6 +2671,11 @@ final class PersonalSyncReconciliationCoordinator {
             bootstrapSession = try refreshBootstrapProgress(session, now: now)
             if bootstrapSession?.phase == .blocked {
                 throw PersonalSyncReconciliationError.bootstrapSessionBlocked
+            }
+        } else if let cloudReplacementSession {
+            guard cloudReplacementSession.phase == .complete,
+                  cloudReplacementSession.isBound(to: selection) else {
+                throw PersonalSyncReconciliationError.invalidBootstrapSelection
             }
         } else {
             if bootstrapSessionRepository != nil, selection.choice == .uploadThisDevice {

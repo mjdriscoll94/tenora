@@ -1,6 +1,6 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** December 2, 2026
+**Last updated:** December 8, 2026
 **Current product step:** Phase 4 — Private personal-sync pilot, with all client sync gates disabled
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
@@ -678,6 +678,45 @@ opt-in does not create a Release activation path. Focused result bundle:
 Full-unit result bundle:
 `/tmp/TenoraLifecycleBuild/Logs/Test/Test-Tenora-2026.11.24_12-09-49--0600.xcresult`.
 
+### Phase 4 separately confirmed second-device cloud adoption
+
+- Connected the already proven cloud-replacement engine only to a separate destructive
+  confirmation in the explicitly opted-in Debug Data & Privacy screen.
+- Kept starting-copy selection non-destructive. Automatic foreground/account-change sync
+  returns without reading or replacing cloud content until the confirmation is given.
+- Revalidates the safety backup, account, evidence-bound choice, and cloud inventory before
+  replacing the five personal record families. Settings, calendar access, and transition
+  work remain local.
+- Preserves the crash-recovery checkpoint and exposes a content-free stopped state instead
+  of retrying destructive work invisibly.
+- Treats a completed replacement checkpoint as durable second-device starting-copy proof,
+  allowing later foreground reconciliation to continue from its saved cursor.
+- Corrected first-device continuation so its completed upload session remains authoritative
+  after the once-empty cloud becomes nonempty.
+- Allowed sub-millisecond timestamp variance caused by JSON millisecond serialization while
+  retaining monotonic count, revision, phase, and material timestamp-regression checks.
+- Reviewed the December 8 Supabase changelog. The repository remains pinned to stable
+  Supabase Swift 2.55.4; the new v3 API is public alpha and is not adopted in this slice.
+
+**Verification:** The focused `PersonalSyncFoundationTests` suite passes all 50 tests on
+iPhone 17 Pro Max / iOS 26.5. It proves no automatic replacement, explicit backup-gated
+replacement, incremental sync after replacement, and repeated first-device sync without a
+false setup reset. The complete unit target passes all 208 tests with zero failures or
+skips. The unsigned generic-device Release build passes, confirming the development-only
+activation boundary remains compiled off. Focused result bundle:
+`/tmp/TenoraCloudReplacementBuild/Logs/Test/Test-Tenora-2026.12.08_13-12-55--0600.xcresult`.
+Full-unit result bundle:
+`/tmp/TenoraCloudReplacementBuild/Logs/Test/Test-Tenora-2026.12.08_13-15-00--0600.xcresult`.
+
+**Development service read-only check:** The three raw personal-sync tables still have RLS
+enabled and expose no select/insert/update/delete privileges to either `anon` or
+`authenticated`. The three public RPCs remain unavailable to `anon` and intentionally
+executable by `authenticated`; each is `SECURITY DEFINER` with an empty search path and an
+explicit session-derived Tenora-user check. Health advisors report no findings. Security
+advisors flag the intentionally authenticated command RPCs and disabled leaked-password
+protection; no schema or project setting was changed in this slice. The authenticated
+signed-device RPC behavior remains part of the manual matrix.
+
 ### Phase 3 optional-account foundation
 
 - Added a normal-app adult account state machine independent from the disabled Agent Bridge.
@@ -886,9 +925,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 - [~] Data portability: comprehensive local backup/restore is implemented; cloud lifecycle remains, while the pre-release physical-device history drill was waived
 - [~] Gamification: legacy data retained, current UI intentionally removed
 - [~] CI: backend workflow only; no iOS CI
-- [x] Automated test gate: the focused personal-sync suite is 48 tests green; the final
-  full-unit count for this slice is recorded in its verification entry; the latest full UI
-  run remains 10 tests green
+- [x] Automated test gate: the focused personal-sync suite is 50 tests green and the
+  complete unit target is 208 tests green; the latest full UI run remains 10 tests green
 
 ### Missing
 
@@ -909,8 +947,8 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 
 ## Next decision point
 
-Keep all three personal-sync gates off. The next safe implementation boundary is to run
-the same matrix through the explicit development lifecycle on signed devices against the
-development service, including interruption and recovery checks. Provision
+Keep all three personal-sync gates off. The next safe boundary is now entirely validation:
+run the documented two-device matrix through the explicit development lifecycle on signed
+devices against the development service, including interruption and recovery checks. Provision
 staging/production and finish deletion/export, monitoring, backup, and disclosure gates
 before any public cloud beta.

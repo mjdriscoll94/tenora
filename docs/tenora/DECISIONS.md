@@ -601,3 +601,26 @@ existing cloud copy still requires the separate replacement confirmation and is 
 this lifecycle. The explicit argument must not be stored in a shared scheme. Signed-device
 testing against the development service remains mandatory before any production gate can
 be reconsidered.
+
+## D-038 — Make cloud adoption an explicit destructive development action
+
+**Decision:** Selecting “Use cloud copy” never replaces local data by itself and the
+foreground lifecycle never invokes replacement. In an explicitly opted-in Debug build,
+Data & Privacy presents a second destructive confirmation that states which local record
+families will be replaced and that the copies will not be merged.
+
+**Execution boundary:** After that confirmation, Tenora reopens the verified safety
+backup, revalidates the account and selected inventory, persists the short-lived
+confirmation checkpoint, downloads and validates the complete cloud snapshot in an
+isolated store, and only then performs the existing atomic local replacement. Interruption
+recovery continues from the evidence-bound checkpoint rather than silently starting over.
+
+**Ongoing sync:** A completed cloud-replacement session is accepted as the durable proof
+that the device has an established starting copy. Later foreground reconciliation starts
+at its saved cursor and may upload or download incremental changes. An initial-upload
+session likewise remains authoritative after its first batch makes the formerly empty
+cloud nonempty; later launches do not incorrectly demand a new starting-copy decision.
+
+**Rollout:** This action and its continuation path require the Debug launch argument.
+Release builds remain inert, all three production gates remain false, and the two-signed-
+device development-service matrix remains a manual rollout gate.

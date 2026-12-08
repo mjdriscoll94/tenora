@@ -314,7 +314,9 @@ flowchart LR
    launch argument. It revalidates the safety backup, account, evidence, and fresh inventory;
    runs bounded reconciliation; reloads stores after inbound application; and reports only
    content-free state. Release builds and ordinary Debug launches remain inert. Existing-cloud
-   replacement still requires its separate confirmation and is never automatic.
+   replacement is now connected only to a separate destructive development confirmation;
+   foreground activation never initiates it. Its completed durable checkpoint establishes
+   the second device's starting copy so later cursor reconciliation can continue normally.
 6. **Auth session:** Owns account state independently from Agent Bridge and maps the provider identity to a stable Tenora user UUID.
 
 ### Server layers
