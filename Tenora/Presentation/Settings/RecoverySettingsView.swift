@@ -20,6 +20,7 @@ struct RecoverySettingsView: View {
                 Text("When Tenora has been in the background long enough, it can restore your last intentional task and smallest next step. The permanent What was I doing? button remains available even when this is off.")
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)

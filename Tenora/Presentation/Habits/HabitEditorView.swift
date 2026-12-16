@@ -95,6 +95,7 @@ struct HabitEditorView: View {
 
                 if let error = store.errorMessage { Section { Text(error).foregroundStyle(.secondary) } }
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
             .scrollContentBackground(.hidden).background(TenoraScreenBackground()).tint(.tenoraForest)
             .navigationTitle(draft.name.isEmpty ? "New Habit" : "Edit Habit")
             .navigationBarTitleDisplayMode(.inline)
@@ -138,6 +139,7 @@ struct HabitEditorView: View {
                 }
                 .padding()
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
             .background(TenoraScreenBackground())
             .navigationTitle("Choose an Icon")
             .navigationBarTitleDisplayMode(.inline)

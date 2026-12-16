@@ -17,6 +17,7 @@ struct CalendarView: View {
                 unavailableView
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 760)
         .background(TenoraScreenBackground())
         .navigationTitle("Calendar")
         .task { await calendarStore.refresh() }

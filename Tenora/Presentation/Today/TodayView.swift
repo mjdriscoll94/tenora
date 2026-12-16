@@ -62,6 +62,7 @@ struct TodayView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 860)
         .background(TenoraScreenBackground())
         .navigationTitle("Today")
         .sheet(item: $reviewKind) { ReviewView(kind: $0) }

@@ -13,6 +13,7 @@ struct AboutSettingsView: View {
                 LabeledContent("Tenora", value: version)
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)
@@ -35,6 +36,7 @@ private struct HowTenoraWorksView: View {
             explanation("Capacity changes", "Easy win, interesting, important, mindless, quick, and momentum modes adjust ranking for today without hiding the rest of your work.", icon: "gauge.with.dots.needle.50percent")
             explanation("Nothing is locked in", "You can always open Inbox, choose another task, postpone something, or change its details.", icon: "arrow.triangle.branch")
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .navigationTitle("How Tenora works")

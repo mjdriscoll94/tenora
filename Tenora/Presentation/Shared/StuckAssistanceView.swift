@@ -77,6 +77,7 @@ struct StuckAssistanceView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 760)
             .background(TenoraScreenBackground())
             .navigationTitle("I'm stuck")
             .navigationBarTitleDisplayMode(.inline)

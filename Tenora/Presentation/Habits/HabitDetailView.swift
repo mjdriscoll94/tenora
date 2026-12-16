@@ -24,6 +24,7 @@ struct HabitDetailView: View {
             }
             .padding()
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 820)
         .background(TenoraScreenBackground())
         .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)

@@ -59,6 +59,7 @@ struct CalendarSettingsView: View {
                 }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)

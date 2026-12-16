@@ -31,6 +31,7 @@ struct HoldPlaceView: View {
                 }
                 if let error = store.errorMessage { Text(error) }
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
             .scrollContentBackground(.hidden)
             .background(TenoraScreenBackground())
             .tint(.tenoraForest)

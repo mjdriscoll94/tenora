@@ -25,7 +25,7 @@ struct RootTabView: View {
 
     var body: some View {
         Group {
-            if horizontalSizeClass == .regular {
+            if usesSidebarNavigation {
                 regularWidthNavigation
             } else {
                 compactNavigation
@@ -123,6 +123,15 @@ struct RootTabView: View {
         }
     }
 
+    private var usesSidebarNavigation: Bool {
+#if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ui-testing-compact-navigation") {
+            return false
+        }
+#endif
+        return horizontalSizeClass == .regular
+    }
+
     private var currentCapacityMode: TaskCapacityMode {
         settings.capacityMode(at: Date())
     }
@@ -135,6 +144,9 @@ struct RootTabView: View {
                     .tag(section)
             }
         }
+        // Keep the tab presentation tied to the compact layout even when this
+        // branch is exercised in an iPad test or a window is actively resizing.
+        .environment(\.horizontalSizeClass, .compact)
         .toolbarBackground(Color.tenoraCard, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
     }

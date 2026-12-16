@@ -112,8 +112,35 @@ private struct TenoraCardModifier: ViewModifier {
     }
 }
 
+/// Keeps scrolling content comfortable to scan on wide iPad windows without
+/// changing the edge-to-edge layouts used by iPhone and narrow multitasking windows.
+private struct TenoraAdaptiveScrollContentModifier: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let maxWidth: CGFloat
+
+    func body(content: Content) -> some View {
+        if horizontalSizeClass == .regular {
+            GeometryReader { proxy in
+                let minimumMargin: CGFloat = dynamicTypeSize.isAccessibilitySize ? 16 : 24
+                let margin = max(minimumMargin, (proxy.size.width - maxWidth) / 2)
+
+                content
+                    .contentMargins(.horizontal, margin, for: .scrollContent)
+            }
+        } else {
+            content
+        }
+    }
+}
+
 extension View {
     func tenoraCard(cornerRadius: CGFloat = 18) -> some View {
         modifier(TenoraCardModifier(cornerRadius: cornerRadius))
+    }
+
+    func tenoraAdaptiveScrollContent(maxWidth: CGFloat = 820) -> some View {
+        modifier(TenoraAdaptiveScrollContentModifier(maxWidth: maxWidth))
     }
 }

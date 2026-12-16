@@ -49,6 +49,7 @@ struct HouseholdSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 760)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)

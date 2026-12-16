@@ -90,6 +90,7 @@ struct SavedView: View {
             if let error = saved.errorMessage, saved.ready { Section { Text(error).font(.footnote).foregroundStyle(Color.tenoraSecondaryText) } }
             if let warning = reminders.captureReminderWarning { Section { Text(warning).font(.footnote).foregroundStyle(Color.tenoraSecondaryText) } }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 820)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
@@ -143,6 +144,28 @@ struct SavedView: View {
                 Button(role: .destructive) {
                     if saved.delete(capture.id) { Task { await ReminderService.shared.synchronizeCaptures(saved.captures, profileID: saved.repository.profileID) } }
                 } label: { Label("Delete", systemImage: "trash") }
+            }
+            .contextMenu {
+                Button {
+                    var updated = capture
+                    updated.isPinned.toggle()
+                    _ = saved.update(updated)
+                } label: {
+                    Label(capture.isPinned ? "Unpin" : "Pin", systemImage: capture.isPinned ? "pin.slash" : "pin")
+                }
+
+                Button(role: .destructive) {
+                    if saved.delete(capture.id) {
+                        Task {
+                            await ReminderService.shared.synchronizeCaptures(
+                                saved.captures,
+                                profileID: saved.repository.profileID
+                            )
+                        }
+                    }
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
             }
     }
 
@@ -226,6 +249,7 @@ struct SavedDeletedView: View {
             }
             if let error = saved.errorMessage { Text(error).foregroundStyle(Color.tenoraSecondaryText) }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 760)
         .scrollContentBackground(.hidden).background(TenoraScreenBackground()).tint(.tenoraForest)
         .navigationTitle("Recently Deleted")
         .confirmationDialog("Permanently delete this capture and its media?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
@@ -251,6 +275,8 @@ struct SavedSettingsView: View {
                 NavigationLink("Recently Deleted", destination: SavedDeletedView())
                 NavigationLink("Backup & Restore", destination: DataPrivacySettingsView())
             } footer: { Text("Backups include Saved and its media. Keep exported backups somewhere private.") }
-        }.scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Saved settings").tint(.tenoraForest)
+        }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
+        .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Saved settings").tint(.tenoraForest)
     }
 }

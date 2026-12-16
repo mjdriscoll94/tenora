@@ -68,6 +68,7 @@ struct SavedDetailView: View {
                         if let message = mediaMessage ?? player.errorMessage ?? saved.errorMessage { Text(message).font(.footnote).foregroundStyle(Color.tenoraSecondaryText) }
                     }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .tenoraAdaptiveScrollContent(maxWidth: 820)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
@@ -101,6 +102,7 @@ struct SavedDetailView: View {
         .sheet(isPresented: $showingOriginal) {
             NavigationStack {
                 ScrollView { Text(capture?.originalText ?? "").textSelection(.enabled).padding(24).frame(maxWidth: .infinity, alignment: .leading) }
+                    .tenoraAdaptiveScrollContent(maxWidth: 760)
                     .background(TenoraScreenBackground()).navigationTitle("Original text")
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingOriginal = false } } }
             }
@@ -110,7 +112,9 @@ struct SavedDetailView: View {
                 Form {
                     DatePicker("Revisit on", selection: $revisitDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                     Text("This adds a quiet suggestion within Saved. It doesn't send a notification.").font(.footnote).foregroundStyle(Color.tenoraSecondaryText)
-                }.scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Revisit later")
+                }
+                .tenoraAdaptiveScrollContent(maxWidth: 720)
+                .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Revisit later")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { revisiting = false } }
                     ToolbarItem(placement: .confirmationAction) { Button("Save") {
@@ -223,7 +227,9 @@ struct SavedEditView: View {
                 Section("Thought") { TextEditor(text: $text).frame(minHeight: 200) }
                 Section("Topics, optional") { TextField("garden, ideas, recipes", text: $topics); Text("Separate topics with commas. Hashtags in your thought are included too.").font(.footnote).foregroundStyle(Color.tenoraSecondaryText) }
                 if let error = saved.errorMessage { Text(error).foregroundStyle(Color.tenoraSecondaryText) }
-            }.scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Edit thought").tint(.tenoraForest)
+            }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
+            .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Edit thought").tint(.tenoraForest)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") {
@@ -246,6 +252,7 @@ struct SavedExtractedTextEditor: View {
     var body: some View {
         NavigationStack {
             Form { TextEditor(text: $text).frame(minHeight: 240); Text("The original photo or audio stays unchanged.").font(.footnote).foregroundStyle(Color.tenoraSecondaryText) }
+                .tenoraAdaptiveScrollContent(maxWidth: 720)
                 .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Correct text")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -24,6 +24,7 @@ struct SavedComposerView: View {
                     else { editor }
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 760)
             .background(TenoraScreenBackground()).tint(.tenoraForest)
             .navigationTitle(savedCapture == nil ? "Hold this" : "Your place is held")
             .navigationBarTitleDisplayMode(.inline)

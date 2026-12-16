@@ -96,6 +96,7 @@ struct DataPrivacySettingsView: View {
                 Section { Text(statusMessage).foregroundStyle(.secondary) }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)

@@ -81,6 +81,7 @@ struct TaskDetailView: View {
                 Button("Delete task", role: .destructive) { confirmingDelete = true }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)

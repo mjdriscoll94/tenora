@@ -47,6 +47,7 @@ struct ReturnTriggerView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
             .scrollContentBackground(.hidden)
             .background(TenoraScreenBackground())
             .tint(.tenoraForest)

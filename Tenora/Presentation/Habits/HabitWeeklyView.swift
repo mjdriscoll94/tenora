@@ -22,6 +22,7 @@ struct HabitWeeklyView: View {
             }
             .padding()
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 820)
         .background(TenoraScreenBackground()).navigationTitle(navigationTitle)
     }
 

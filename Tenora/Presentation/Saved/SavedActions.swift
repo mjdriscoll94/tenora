@@ -37,7 +37,9 @@ struct CaptureReminderView: View {
                         if saved.update(capture) { Task { await sync(); dismiss() } }
                     }
                 }
-            }.scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Remind me").tint(.tenoraForest)
+            }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
+            .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Remind me").tint(.tenoraForest)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) { Button("Confirm") { Task { await confirm() } }.disabled(saving || selected.date <= Date()) }
@@ -74,7 +76,9 @@ struct SavedTaskView: View {
                 Section { TextField("Task", text: $title); TextField("Smallest next step, optional", text: $step, axis: .vertical) }
                 Section { Text("Your original thought stays in Saved, with a link to this task. The task is private to you.").font(.footnote).foregroundStyle(Color.tenoraSecondaryText) }
                 if let error = saved.errorMessage { Text(error).foregroundStyle(Color.tenoraSecondaryText) }
-            }.scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Make a task").tint(.tenoraForest)
+            }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
+            .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Make a task").tint(.tenoraForest)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) { Button("Create") {
@@ -125,7 +129,9 @@ struct SavedShareView: View {
                             .disabled(!includeText || capture.body.isEmpty || !includedMedia.isEmpty)
                     }
                 } footer: { Text("Only the content selected above will be shared. Transcripts, topics, private links, and your Saved collection are not included. Household tasks support text only.") }
-            }.scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Share a copy").tint(.tenoraForest)
+            }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
+            .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Share a copy").tint(.tenoraForest)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $showingActivity) { SavedActivitySheet(items: items) }
             .sheet(isPresented: $showingHousehold) { SavedHouseholdTaskView(text: capture.body) }
@@ -154,7 +160,9 @@ private struct SavedHouseholdTaskView: View {
                 Section("Household-visible copy") { TextField("Title", text: $title); TextEditor(text: $notes).frame(minHeight: 140) }
                 Section { Text("Everyone in your household can see this title and these notes. Your private capture and media stay private.").font(.footnote).foregroundStyle(Color.tenoraSecondaryText) }
                 if let message = tasks.message { Text(message).foregroundStyle(Color.tenoraSecondaryText) }
-            }.scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Share household task").tint(.tenoraForest)
+            }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
+            .scrollContentBackground(.hidden).background(TenoraScreenBackground()).navigationTitle("Share household task").tint(.tenoraForest)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) { Button("Share task") {

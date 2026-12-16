@@ -15,6 +15,7 @@ struct AccountSettingsView: View {
                 Text("Your tasks, habits, calendar choices, working hours, focus state, and settings remain on this device in this release.")
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .navigationTitle("Account")

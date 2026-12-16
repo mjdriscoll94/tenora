@@ -58,6 +58,7 @@ struct ReviewView: View {
                     }
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 760)
             .background(TenoraScreenBackground())
             .navigationTitle(kind == .morning ? "Morning review" : "Evening reset")
             .navigationBarTitleDisplayMode(.inline)
@@ -68,6 +69,7 @@ struct ReviewView: View {
                         DatePicker("When", selection: $scheduleDate, in: Date()...)
                         if let error = store.errorMessage { Text(error) }
                     }
+                    .tenoraAdaptiveScrollContent(maxWidth: 720)
                     .scrollContentBackground(.hidden)
                     .background(TenoraScreenBackground())
                     .tint(.tenoraForest)

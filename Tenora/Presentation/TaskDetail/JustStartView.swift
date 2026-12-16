@@ -71,6 +71,7 @@ struct JustStartView: View {
                 if let error = store.errorMessage { Text(error).foregroundStyle(.secondary) }
             }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 760)
         .onAppear { editingStep = nextStep.isEmpty }
     }
 
@@ -101,6 +102,7 @@ struct JustStartView: View {
                     if let error = store.errorMessage { Text(error).foregroundStyle(.secondary) }
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 760)
         }
     }
 

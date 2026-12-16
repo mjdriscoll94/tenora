@@ -54,6 +54,7 @@ struct AddTaskView: View {
                 } else {
                 Section {
                     TextField("What do you need to remember?", text: $title)
+                        .accessibilityIdentifier("capture-title")
                         .focused($isTitleFocused)
                         .submitLabel(.done)
                         .onSubmit(save)
@@ -136,6 +137,7 @@ struct AddTaskView: View {
                 }
                 if let error = taskStore.errorMessage { Section { Text(error) } }
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 720)
             .scrollContentBackground(.hidden)
             .background(TenoraScreenBackground())
             .tint(.tenoraForest)

@@ -103,6 +103,7 @@ struct InboxView: View {
                 }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 760)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .navigationTitle("Inbox")

@@ -46,6 +46,7 @@ struct ResumeView: View {
                     Button("Show me today") { onResume(); dismiss() }.buttonStyle(TenoraSecondaryButtonStyle())
                 }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 760)
             .background(TenoraScreenBackground())
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(saving) } }
             .interactiveDismissDisabled(saving)

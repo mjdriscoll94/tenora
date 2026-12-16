@@ -44,6 +44,7 @@ struct HabitDashboardView: View {
                     .listRowBackground(Color.clear)
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 820)
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, 96, for: .scrollContent)
@@ -304,6 +305,19 @@ struct HabitDashboardView: View {
                             Label("Delete", systemImage: "trash")
                         }
                         .tint(.red)
+                    }
+                    .contextMenu {
+                        Button {
+                            selectedHabit = habit
+                        } label: {
+                            Label("View habit", systemImage: "arrow.right.circle")
+                        }
+
+                        Button(role: .destructive) {
+                            habitToDelete = habit
+                        } label: {
+                            Label("Delete habit", systemImage: "trash")
+                        }
                     }
                     .accessibilityAction(named: "Delete habit") { habitToDelete = habit }
                 }

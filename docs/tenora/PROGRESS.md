@@ -1029,7 +1029,7 @@ before any public cloud beta.
 - Verification: all 54 focused personal-sync tests and all 212 unit tests pass with zero
   failures or skips. The unsigned generic-device Release build also succeeds.
 
-## Universal iPad rollout — Phase 1 foundation
+## Universal iPad rollout — Phase 1 complete
 
 **Date:** December 16, 2026
 
@@ -1045,16 +1045,30 @@ before any public cloud beta.
   between device classes.
 - Added Command-N for task capture and Command-Shift-N for thought capture when a hardware
   keyboard is attached.
-- Added focused iPad UI coverage for all five sidebar destinations plus dark appearance
+- Added readable maximum content widths and adaptive margins across the primary screens,
+  settings, editors, task details, recovery tools, habits, and household surfaces. Compact
+  iPhone and narrow-window layouts keep their existing edge-to-edge behavior.
+- Added pointer-friendly context menus for Saved items and habits so common actions do not
+  depend on touch-only swipe gestures.
+- Added focused iPad UI coverage for all five sidebar destinations, portrait and landscape
+  navigation, the compact-window navigation branch, Command-N task capture, dark appearance,
   and accessibility text sizing.
 
 Verification:
 
 - iPad Pro 11-inch (M4), iOS 18.3 simulator: universal app, widget, share extension,
   unit-test target, and UI-test target build for testing passed.
-- iPad focused adaptive-navigation UI tests: 2 passed, 0 failed.
-- iPhone 16 Pro, iOS 18.3 simulator: 248 unit tests passed, 0 failed.
-- Existing iPhone large-text task-capture/tab-navigation UI smoke test passed.
-- Simulator screenshots confirm the regular-width sidebar and branded detail surface.
-  Physical iPad pointer, hardware-keyboard, rotation, and multitasking checks remain for
-  the Phase 1 release gate.
+- iPad Pro 11-inch (M4), iOS 18.3 simulator: 248 unit tests and 5 focused adaptive-navigation
+  UI tests passed with 0 failures.
+- The focused UI suite exercises both orientations, regular and compact navigation, dark
+  mode at accessibility XXXL, every primary destination, Settings, and Command-N capture.
+- iPhone 16 Pro, iOS 18.3 simulator: the focused large-text task-capture/tab-navigation
+  and Saved capture UI regression tests passed with 0 failures; compact layouts use the
+  unchanged phone presentation path.
+- Unsigned generic-device Release build and universal package inspection passed for the app,
+  widget extension, and share extension.
+
+**Disposition:** Phase 1 implementation and automated validation are complete. A short
+signed physical-iPad pass for real pointer feel, external-keyboard behavior, Split View,
+Stage Manager, and rotation remains a release acceptance check; it is not an implementation
+blocker for beginning the next phase.

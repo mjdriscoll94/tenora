@@ -99,6 +99,7 @@ struct HouseholdTasksView: View {
                 }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 820)
         .scrollContentBackground(.hidden)
         .overlay {
             if taskStore.isWorking && taskStore.tasks.isEmpty {
@@ -381,6 +382,7 @@ private struct HouseholdTaskDetailView: View {
                 Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 760)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .navigationTitle("Task Details")
@@ -485,6 +487,7 @@ private struct AddHouseholdTaskView: View {
                     Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
                 }
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 760)
             .navigationTitle("New Household Task")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -627,6 +630,7 @@ struct HouseholdRoutinesView: View {
                 }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 820)
         .scrollContentBackground(.hidden)
         .overlay {
             if routineStore.isWorking && routineStore.routines.isEmpty {
@@ -850,6 +854,7 @@ private struct HouseholdRoutineDetailView: View {
                 Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 760)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .navigationTitle("Routine Details")
@@ -988,6 +993,7 @@ private struct AddHouseholdRoutineView: View {
                     Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
                 }
             }
+            .tenoraAdaptiveScrollContent(maxWidth: 760)
             .navigationTitle("New Household Routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

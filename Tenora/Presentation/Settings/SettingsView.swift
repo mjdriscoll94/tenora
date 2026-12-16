@@ -26,6 +26,7 @@ struct SettingsView: View {
                 AgentBridgeSettingsSection()
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)

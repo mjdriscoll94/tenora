@@ -37,6 +37,7 @@ struct TransitionPlanView: View {
                 Section { Button("Turn off transition reminders", role: .destructive) { Task { await store.remove(eventID: event.externalIdentifier); dismiss() } } }
             }
         }
+        .tenoraAdaptiveScrollContent(maxWidth: 720)
         .scrollContentBackground(.hidden)
         .background(TenoraScreenBackground())
         .tint(.tenoraForest)
