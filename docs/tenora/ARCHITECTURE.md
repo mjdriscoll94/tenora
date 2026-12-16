@@ -149,11 +149,11 @@ Before the first personal upload, `PersonalSyncPreparationService` writes and re
 complete backup in a profile-scoped Application Support directory. It then creates a
 separate versioned report containing only counts, state totals, and stable SHA-256
 fingerprints for IDs, record content, metadata, transitions, and pending mutations. The
-report exposes no raw identifiers or user content. Consistency issues make the report not
-ready but do not remove the recovery backup. Both artifacts are removed during local-data
-deletion, and restore invalidates the prior report. The production-beta lifecycle consumes
-these artifacts before the first upload. It synchronizes tasks, habits, completions, and
-retained legacy progress/unlocks after explicit setup; Saved, settings, working hours,
+   report exposes no raw identifiers or user content. Consistency issues make the report not
+   ready but do not remove the recovery backup. Both artifacts are removed during local-data
+   deletion, and restore invalidates the prior report. The production lifecycle creates and
+   consumes these artifacts during the one-action setup flow. It synchronizes tasks, habits,
+   completions, and retained legacy progress/unlocks after consent; Saved, settings, working hours,
 transition plans, focus state, and EventKit data remain local.
 
 Remaining gaps:
@@ -207,7 +207,7 @@ Remaining gaps:
 
 - App and widget privacy manifests declare UserDefaults access and no tracking.
 - App icon, logo, theme colors, and habit assets are bundled.
-- The consolidated build 8 gate passes 252 unit tests and 23 UI tests, including isolated disk-backed relaunch coverage.
+- The consolidated build 8 gate passes 253 unit tests and 23 UI tests, including isolated disk-backed relaunch coverage.
 - Agent Bridge has a lockfile, six Node tests, a TypeScript build, Dockerfile, Render blueprint, and GitHub Actions workflow.
 
 ### Partially implemented
@@ -216,12 +216,12 @@ Remaining gaps:
 |---|---|---|
 | Optional adult account | Normal-app state machine, native Apple client, Supabase Keychain session, stable Tenora UUID mapping, explicit local-profile association, privacy gate, and signed-device development verification | Staging/production provisioning, cloud deletion/export, administrative revocation operations, monitoring, and disclosures |
 | Agent Bridge account onboarding | Auth0/OIDC PKCE and separate Keychain token flow | Compiled out by default and deliberately isolated from the Tenora account identity |
-| Private personal sync | Additive server contract, typed development transport, safety backup, explicit starting-copy decision, local mutation journal, tombstones, conflict visibility, retries, and convergence tests | Release gates remain off; signed same-account two-device adoption/reconciliation and production operations are pending |
+| Private personal sync | Additive server contract, production transport, automatic safety backup/bootstrap, local mutation journal, tombstones, conflict visibility, retries, and convergence tests | Signed same-account two-device acceptance, cloud deletion/export, monitoring, and production operations remain |
 | Agent access | Read-only MCP tools scoped to authenticated `sub` | Feature disabled; no production rate limiting/monitoring demonstrated; no household-aware authorization; no write tools |
 | Backend authorization | Supabase Auth identities, normalized households/memberships/invitations/shared records, command functions, RLS, immutable history, and development authorization suites | Staging/production adversarial verification, monitoring, backup drills, and incident procedures remain |
 | Data portability | Versioned/checksummed backup, validated restore with recovery copy, legacy export import, and destructive local reset | Physical-device drill and cloud export/deletion orchestration remain |
 | Gamification | Legacy persistence entities and fields | Current UI/engine intentionally suppress XP/levels; no migration contract documents prior values |
-| Test automation | 252 unit and 23 UI tests are green; backend CI, migration/RLS suites, legacy-store, backup/restore, and sync-conflict regressions exist | No iOS GitHub Actions workflow, no released-binary fixture matrix, and signed multi-user/multi-device gates remain |
+| Test automation | 253 unit and 23 UI tests are green; backend CI, migration/RLS suites, legacy-store, backup/restore, and sync-conflict regressions exist | No iOS GitHub Actions workflow, no released-binary fixture matrix, and signed multi-user/multi-device gates remain |
 | Calendar connection | Reads local calendars, filter/buffer settings | No writes, shared household calendar, provider-to-server integration, or privacy-safe availability sync |
 
 ### Missing
@@ -312,13 +312,13 @@ flowchart LR
    reset invalidate every starting-copy decision, bootstrap/replacement session, and
    cursor for that local profile before sync may be reconsidered. A deterministic
    stateful server harness proves lost-response retry, receipt deduplication, profile/account
-   isolation, restore invalidation, and two-device convergence. An app-root lifecycle may
-   execute the coordinator only in Debug with the exact explicit development
-   launch argument. It revalidates the safety backup, account, evidence, and fresh inventory;
-   runs bounded reconciliation; reloads stores after inbound application; and reports only
-   content-free state. Release builds and ordinary Debug launches remain inert. Existing-cloud
-   replacement is now connected only to a separate destructive development confirmation;
-   foreground activation never initiates it. Its completed durable checkpoint establishes
+   isolation, restore invalidation, and two-device convergence. The production app-root
+   lifecycle executes the coordinator only after the signed-in user enables sync. Setup
+   automatically creates the safety backup and reads fresh inventory. It uploads when the
+   cloud is empty, adopts cloud data when the device is empty, and asks before replacing a
+   nonempty device. The lifecycle runs bounded reconciliation, reloads stores after inbound
+   application, and reports only content-free state. Foreground activation never makes a
+   new source-of-truth decision. A completed replacement checkpoint establishes
    the second device's starting copy so later cursor reconciliation can continue normally.
 6. **Auth session:** Owns account state independently from Agent Bridge and maps the provider identity to a stable Tenora user UUID.
 
@@ -595,7 +595,7 @@ reordering or discarding them.
 | Risk | Severity | Evidence | Mitigation |
 |---|---|---|---|
 | SwiftData evolution loses or rejects released stores | Critical after first public release | V1 and a generated legacy-store test exist; pre-release historical fixtures were waived because development data may be discarded | Capture immutable release fixtures before V2 and require upgrade/retry tests for every post-release schema change |
-| Privacy leak across adults/households | Critical | Local personal metadata, explicit consent, and owner-derived server RLS exist; the signed beta now exercises the client transport | Keep raw-table grants closed, preserve explicit scope, and require adversarial cross-tenant tests plus signed multi-account checks for every command/transport change |
+| Privacy leak across adults/households | Critical | Local personal metadata, explicit consent, and owner-derived server RLS protect the production client transport | Keep raw-table grants closed, preserve explicit scope, and require adversarial cross-tenant tests plus signed multi-account checks for every command/transport change |
 | Existing records accidentally become shared | Critical | No current notion of personal vs shared | Backfill personal only; explicit share confirmation; migration tests |
 | Whole-snapshot overwrite/data loss | Critical | Agent Bridge replaces one JSON snapshot | New incremental protocol with versions, mutations, tombstones, cursors |
 | Fragmented local state is omitted from migration | High | SwiftData + multiple defaults suites + Keychain + EventKit | Formal data inventory, settings repository, export schema, per-key tests |

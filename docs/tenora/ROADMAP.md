@@ -6,8 +6,8 @@
 ## Consolidated integration status
 
 Build 8 combines the previously separated personal-beta, household, and private-sync
-validation work on `main`. The automated integration gate is 252 unit tests plus 23 UI
-tests. Consent-based private task/habit sync is enabled for signed beta builds; household
+validation work on `main`. The automated integration gate is 253 unit tests plus 23 UI
+tests. Consent-based private task/habit sync uses the production setup flow; household
 cloud features still require an authenticated adult and remain separate from private
 personal records.
 
@@ -42,7 +42,7 @@ deployment, signing change, cloud enablement, or household-data path is part of 
 
 **Status:** Complete. The local schema, backup/restore, profile isolation, repository
 boundaries, widget isolation, and regression gates are in place. The consolidated unit
-suite contains 252 passing tests.
+suite contains 253 passing tests.
 
 ### Step 02 — Adult authentication
 
@@ -96,7 +96,7 @@ be designed only after adult permissions pass their security gate.
 
 The detailed phases below are engineering workstreams that support the five product
 steps; they are not additional user-facing roadmap stages. Private sync is now a
-consent-based signed beta and must not blur the separate household identity boundary.
+consent-based and must not blur the separate household identity boundary.
 
 **Rule:** Do not enable realtime or offline household task synchronization until the Step
 03 membership lifecycle and Step 04 authorization gates pass.
@@ -243,8 +243,8 @@ privacy-disclosure updates remain mandatory public-cloud release gates.
 
 **User-visible household features:** Multi-device private backup/sync for opted-in accounts.
 
-**Status (December 16, 2026):** Signed beta implementation complete; physical multi-device gate pending. The local safety foundation, isolated server
-contract, explicit starting-copy decision, disabled iOS transport contract, atomic local
+**Status (December 16, 2026):** Production setup implementation complete; physical multi-device acceptance pending. The local safety foundation, isolated server
+contract, automatic starting-copy decision, enabled iOS transport contract, atomic local
 acknowledgement application, durable inbound cursor, fake-driven coordinator, canonical
 first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
 first-upload session are complete. Choosing an existing cloud copy now also has a
@@ -257,15 +257,16 @@ account/profile isolation, conflicts, and two-device convergence. This closes th
 client-foundation proof, not the signed-device or production rollout gates.
 The production lifecycle now schedules the proven coordinator after explicit consent and
 presents content-free status/recovery state. Existing-cloud replacement requires a separate
-destructive confirmation. A completed replacement establishes the second device's cursor
+destructive confirmation only when local records exist. A completed replacement establishes the second device's cursor
 boundary for later incremental reconciliation; automatic foreground sync cannot perform
 the replacement.
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
 are explicit, and independent read/write kill switches remain available for rollback. Supabase has
 owner-derived private record state, durable receipts, cursor changes, and a content-free
-inventory. Setup/read/write are enabled for signed beta builds, but sign-in alone sends
-nothing; the verified backup and explicit starting-copy decision remain mandatory.
+inventory. Setup/read/write are enabled in production builds, but sign-in alone sends
+nothing. The user enables sync with one action; the verified backup and cloud inspection run
+automatically, and Tenora asks for a source decision only when both copies contain data.
 
 ### Work
 

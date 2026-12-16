@@ -672,3 +672,21 @@ mobile roles; owner identity is derived inside authenticated RPCs.
 **Rollback:** The three compile-time gates remain an emergency stop. Disabling them makes
 the lifecycle inert without deleting local data or the server copy. Debug validation
 reports remain separate evidence and never enable synchronization.
+
+## D-042 — Make personal sync setup automatic except for competing copies
+
+**Decision:** Replace the multi-step production setup with one **Enable Sync** action.
+Tenora creates and verifies the recovery backup and reads the owner's cloud inventory
+without asking the user to understand internal bootstrap concepts. If the cloud is empty,
+Tenora uploads the device. If the device has no personal sync records and the cloud does,
+Tenora adopts the cloud data automatically. Signing in alone still does not enable sync.
+
+**Conflict boundary:** When both the device and cloud contain personal sync records, Tenora
+does not guess or merge them. It explains that cloud adoption will replace the local task,
+habit, and check-in copy and requires destructive confirmation. Canceling leaves sync off
+and preserves both copies. The verified local recovery backup exists before this prompt.
+
+**Rationale:** Backup creation, inventory inspection, and unambiguous source selection are
+implementation safeguards, not useful product choices. Keeping them automatic produces the
+intended final experience without weakening the evidence-bound bootstrap, owner-derived RPC,
+RLS, durable outbox, cursor, idempotency, or rollback model.

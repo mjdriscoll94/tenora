@@ -70,7 +70,26 @@ struct PersonalSyncPreparationArtifacts: Equatable, Sendable {
     let report: PersonalSyncReconciliationReport
 }
 
+enum PersonalSyncAutomaticSetupDecision: Equatable, Sendable {
+    case uploadDevice
+    case adoptCloudAutomatically
+    case resolveCompetingCopies
+}
+
 enum PersonalSyncBootstrapPlanner {
+    static func automaticDecision(
+        localRecordCount: Int,
+        serverInventory: PersonalSyncServerInventory
+    ) -> PersonalSyncAutomaticSetupDecision {
+        if serverInventory.recordCount == 0 {
+            return .uploadDevice
+        }
+        if localRecordCount == 0 {
+            return .adoptCloudAutomatically
+        }
+        return .resolveCompetingCopies
+    }
+
     static func selection(
         choice: PersonalSyncDataChoice,
         profileID: LocalProfileID,
@@ -497,9 +516,8 @@ enum PersonalSyncPreparationError: LocalizedError, Equatable {
     }
 }
 
-/// Produces the mandatory local safety artifacts that a future upload coordinator must
-/// request immediately before sending content. This type has no network dependency and
-/// cannot enable either personal-sync feature gate.
+/// Produces the mandatory local safety artifacts immediately before the first sync setup.
+/// This type has no network dependency and cannot enable personal sync by itself.
 @MainActor
 enum PersonalSyncPreparationService {
     private static let backupFilename = "Pre-Upload Backup.json"
@@ -2989,8 +3007,8 @@ final class PersonalSyncCloudReplacementService {
     }
 }
 
-/// A deterministic, injected coordinator. Production does not construct or schedule
-/// this type while the three emergency feature gates remain disabled.
+/// A deterministic, injected coordinator. The app constructs it only after user consent;
+/// the three emergency feature gates can still make production execution inert.
 @MainActor
 final class PersonalSyncReconciliationCoordinator {
     private let remote: any PersonalSyncRemoteService

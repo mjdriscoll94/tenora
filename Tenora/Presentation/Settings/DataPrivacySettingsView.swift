@@ -24,11 +24,11 @@ struct DataPrivacySettingsView: View {
     @State private var showingCloudReplacementConfirmation = false
     @State private var showingDeleteConfirmation = false
     @State private var deleting = false
-    @State private var preparingSyncSafety = false
+    @State private var configuringPersonalSync = false
+    @State private var pendingAutomaticCloudReplacement = false
     @State private var syncSafetyReport: PersonalSyncReconciliationReport?
     @State private var syncBootstrapSelection: PersonalSyncBootstrapSelection?
     @State private var serverInventory: PersonalSyncServerInventory?
-    @State private var checkingCloudCopy = false
     @State private var statusMessage: String?
 
     var body: some View {
@@ -42,7 +42,7 @@ struct DataPrivacySettingsView: View {
             } header: {
                 Text("Storage")
             } footer: {
-                Text("Personal sync includes tasks, habits, and check-in history after you sign in and choose a starting copy. Saved captures, working hours, attention preferences, and calendar events stay on each device.")
+                Text("Personal sync includes tasks, habits, and check-in history after you turn it on. Saved captures, working hours, attention preferences, and calendar events stay on each device.")
             }
 
             Section {
@@ -52,33 +52,6 @@ struct DataPrivacySettingsView: View {
                 Text("Backup & Restore")
             } footer: {
                 Text("Backups include tasks, habits, check-ins, Saved captures and media, transition plans, saved settings, and preserved game progress. Restoring validates the file and saves a local recovery copy first. Calendar events and sign-in tokens are never included.")
-            }
-
-            Section {
-                if let report = syncSafetyReport {
-                    LabeledContent("Status", value: report.isReady ? "Ready" : "Needs attention")
-                    LabeledContent("Checked", value: report.preparedAt.formatted(date: .abbreviated, time: .shortened))
-                    LabeledContent("Local records", value: "\(report.contentRecordCount)")
-                    LabeledContent("Saved changes", value: "\(report.journal.mutationCount)")
-                    if !report.issues.isEmpty {
-                        LabeledContent("Issues", value: "\(report.issues.count)")
-                    }
-                } else {
-                    LabeledContent("Status", value: "Not prepared")
-                }
-
-                Button(syncSafetyReport == nil ? "Create safety backup" : "Refresh safety backup") {
-                    prepareSyncSafetyCheck()
-                }
-                .disabled(preparingSyncSafety)
-            } header: {
-                Text("Sync Safety Backup")
-            } footer: {
-                Text("Before sync starts, Tenora saves and verifies a recovery copy on this device. The safety report contains counts and private fingerprints, not names or notes.")
-            }
-
-            if TenoraFeatures.personalSyncSetupAvailable {
-                personalSyncChoiceSection
             }
 
             if TenoraFeatures.personalSyncExecutionAvailable {
@@ -163,18 +136,16 @@ struct DataPrivacySettingsView: View {
             Text("This cannot be undone. Export first if you want a copy.")
         }
         .confirmationDialog(
-            "Replace this device with the cloud copy?",
+            cloudReplacementDialogTitle,
             isPresented: $showingCloudReplacementConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Use cloud copy", role: .destructive) {
-                Task {
-                    await personalSyncLifecycle.replaceWithSelectedCloudCopy(
-                        accountUserID: account.authenticatedAdult?.userID
-                    )
-                }
+            Button("Use Cloud Data", role: .destructive) {
+                confirmCloudReplacement()
             }
-            Button("Cancel", role: .cancel) {}
+            Button(pendingAutomaticCloudReplacement ? "Keep Sync Off" : "Cancel", role: .cancel) {
+                pendingAutomaticCloudReplacement = false
+            }
         } message: {
             Text(cloudReplacementConfirmationMessage)
         }
@@ -201,31 +172,6 @@ struct DataPrivacySettingsView: View {
             syncSafetyReport = nil
             statusMessage = (error as? LocalizedError)?.errorDescription
                 ?? "Tenora couldn't read the previous sync safety report."
-        }
-    }
-
-    private func prepareSyncSafetyCheck() {
-        preparingSyncSafety = true
-        statusMessage = nil
-        Task { @MainActor in
-            defer { preparingSyncSafety = false }
-            do {
-                let artifacts = try PersonalSyncPreparationService.prepare(
-                    context: modelContext,
-                    transitionPlans: transitionStore.plans,
-                    profileID: AppRuntime.shared.profileID
-                )
-                syncSafetyReport = artifacts.report
-                clearSyncBootstrapSelection()
-                if artifacts.report.isReady {
-                    statusMessage = "Your local safety backup is ready. Nothing was uploaded."
-                } else {
-                    statusMessage = "The backup was saved, but the safety check found \(artifacts.report.issues.count) issue(s). Nothing was uploaded."
-                }
-            } catch {
-                statusMessage = (error as? LocalizedError)?.errorDescription
-                    ?? "Tenora couldn't create the local sync safety backup."
-            }
         }
     }
 
@@ -321,61 +267,6 @@ struct DataPrivacySettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private var personalSyncChoiceSection: some View {
-        Section {
-            LabeledContent("Current choice", value: syncChoiceLabel)
-
-            Button("Keep this device only") {
-                saveSyncChoice(.deviceOnly)
-            }
-
-            if account.authenticatedAdult == nil {
-                Text("Sign in from Account settings to compare this device with your private cloud copy.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
-                Button(serverInventory == nil ? "Check cloud copy" : "Refresh cloud check") {
-                    checkCloudCopy()
-                }
-                .disabled(checkingCloudCopy || syncSafetyReport?.isReady != true)
-
-                if let serverInventory {
-                    LabeledContent("Cloud records", value: "\(serverInventory.recordCount)")
-                    if serverInventory.recordCount == 0 {
-                        Button("Use this device as the starting copy") {
-                            saveSyncChoice(.uploadThisDevice)
-                        }
-                    } else {
-                        Button("Use existing cloud copy") {
-                            saveSyncChoice(.useExistingCloud)
-                        }
-                    }
-                }
-            }
-        } header: {
-            Text("Personal Sync Choice")
-        } footer: {
-            Text("Tenora never combines two starting copies automatically. The first device can create the private cloud copy. Another device must explicitly confirm replacing its local tasks and habits with that copy before ongoing sync begins.")
-        }
-    }
-
-    private var syncChoiceLabel: String {
-        guard let selection = syncBootstrapSelection else { return "Not chosen" }
-        guard PersonalSyncBootstrapPlanner.isCurrent(
-            selection,
-            profileID: AppRuntime.shared.profileID,
-            accountUserID: account.authenticatedAdult?.userID,
-            localReport: syncSafetyReport,
-            serverInventory: serverInventory
-        ) else { return "Recheck needed" }
-        switch selection.choice {
-        case .deviceOnly: return "This device only"
-        case .uploadThisDevice: return "Start with this device"
-        case .useExistingCloud: return "Use cloud copy"
-        }
-    }
-
     private var syncLocationLabel: String {
         guard let selection = syncBootstrapSelection,
               selection.choice != .deviceOnly else {
@@ -388,59 +279,125 @@ struct DataPrivacySettingsView: View {
         syncBootstrapSelection = bootstrapRepository.selection()
     }
 
-    private func checkCloudCopy() {
-        checkingCloudCopy = true
+    private func enablePersonalSync() {
+        guard let accountUserID = account.authenticatedAdult?.userID else {
+            statusMessage = "Sign in from Account settings before enabling sync."
+            return
+        }
+        guard !configuringPersonalSync else { return }
+        configuringPersonalSync = true
         statusMessage = nil
         Task { @MainActor in
-            defer { checkingCloudCopy = false }
+            defer { configuringPersonalSync = false }
             do {
-                serverInventory = try await account.fetchPersonalSyncInventory()
-                statusMessage = serverInventory?.recordCount == 0
-                    ? "No existing cloud copy was found. Nothing was uploaded."
-                    : "An existing cloud copy was found. Nothing was downloaded."
+                let artifacts = try PersonalSyncPreparationService.prepare(
+                    context: modelContext,
+                    transitionPlans: transitionStore.plans,
+                    profileID: AppRuntime.shared.profileID
+                )
+                guard artifacts.report.isReady else {
+                    throw PersonalSyncBootstrapError.safetyBackupRequired
+                }
+                syncSafetyReport = artifacts.report
+                let inventory = try await account.fetchPersonalSyncInventory()
+                serverInventory = inventory
+
+                switch PersonalSyncBootstrapPlanner.automaticDecision(
+                    localRecordCount: artifacts.report.contentRecordCount,
+                    serverInventory: inventory
+                ) {
+                case .uploadDevice:
+                    try persistSyncChoice(.uploadThisDevice, accountUserID: accountUserID)
+                    statusMessage = "Sync is on. Tenora is securely uploading this device's data."
+                    await personalSyncLifecycle.synchronize(accountUserID: accountUserID)
+                case .adoptCloudAutomatically:
+                    try persistSyncChoice(.useExistingCloud, accountUserID: accountUserID)
+                    statusMessage = "Sync is on. Tenora is loading your cloud data."
+                    await personalSyncLifecycle.replaceWithSelectedCloudCopy(
+                        accountUserID: accountUserID
+                    )
+                case .resolveCompetingCopies:
+                    pendingAutomaticCloudReplacement = true
+                    showingCloudReplacementConfirmation = true
+                }
             } catch {
-                serverInventory = nil
                 statusMessage = (error as? LocalizedError)?.errorDescription
-                    ?? "Tenora couldn't check the cloud copy."
+                    ?? "Tenora couldn't enable sync. Your data remains on this device."
             }
         }
     }
 
-    private func saveSyncChoice(_ choice: PersonalSyncDataChoice) {
+    private func confirmCloudReplacement() {
+        guard let accountUserID = account.authenticatedAdult?.userID else { return }
+        Task { @MainActor in
+            do {
+                if pendingAutomaticCloudReplacement {
+                    try persistSyncChoice(.useExistingCloud, accountUserID: accountUserID)
+                }
+                pendingAutomaticCloudReplacement = false
+                statusMessage = "Sync is on. Tenora is loading your cloud data."
+                await personalSyncLifecycle.replaceWithSelectedCloudCopy(
+                    accountUserID: accountUserID
+                )
+            } catch {
+                pendingAutomaticCloudReplacement = false
+                statusMessage = (error as? LocalizedError)?.errorDescription
+                    ?? "Tenora couldn't use the cloud copy. Your local recovery backup is still available."
+            }
+        }
+    }
+
+    private func persistSyncChoice(
+        _ choice: PersonalSyncDataChoice,
+        accountUserID: UUID
+    ) throws {
+        let selection = try PersonalSyncBootstrapPlanner.selection(
+            choice: choice,
+            profileID: AppRuntime.shared.profileID,
+            accountUserID: accountUserID,
+            localReport: syncSafetyReport,
+            serverInventory: serverInventory
+        )
+        if bootstrapRepository.selection() != selection {
+            clearPersonalSyncRuntimeCheckpoints()
+        }
+        try bootstrapRepository.save(selection)
+        syncBootstrapSelection = selection
+        personalSyncLifecycle.inspect(accountUserID: accountUserID)
+    }
+
+    private func disablePersonalSync() {
         do {
             let selection = try PersonalSyncBootstrapPlanner.selection(
-                choice: choice,
+                choice: .deviceOnly,
                 profileID: AppRuntime.shared.profileID,
-                accountUserID: account.authenticatedAdult?.userID,
-                localReport: syncSafetyReport,
-                serverInventory: serverInventory
+                accountUserID: nil,
+                localReport: nil,
+                serverInventory: nil
             )
+            clearPersonalSyncRuntimeCheckpoints()
             try bootstrapRepository.save(selection)
             syncBootstrapSelection = selection
+            serverInventory = nil
             personalSyncLifecycle.inspect(accountUserID: account.authenticatedAdult?.userID)
-            switch choice {
-            case .deviceOnly:
-                statusMessage = "This device will stay local. Your existing cloud copy was not deleted."
-            case .uploadThisDevice:
-                statusMessage = "Starting secure sync from this device."
-                Task {
-                    await personalSyncLifecycle.synchronize(
-                        accountUserID: account.authenticatedAdult?.userID
-                    )
-                }
-            case .useExistingCloud:
-                statusMessage = "Cloud copy selected. Confirm replacement below to finish setup."
-            }
+            statusMessage = "Sync is off on this device. Your cloud copy was not deleted."
         } catch {
-            statusMessage = (error as? LocalizedError)?.errorDescription
-                ?? "Tenora couldn't save that sync choice."
+            statusMessage = "Tenora couldn't turn off sync on this device."
         }
     }
 
     private func clearSyncBootstrapSelection() {
         bootstrapRepository.clear()
+        clearPersonalSyncRuntimeCheckpoints()
         syncBootstrapSelection = nil
         serverInventory = nil
+    }
+
+    private func clearPersonalSyncRuntimeCheckpoints() {
+        let profileID = AppRuntime.shared.profileID
+        UserDefaultsPersonalSyncBootstrapSessionRepository(profileID: profileID).clear()
+        UserDefaultsPersonalSyncCloudReplacementSessionRepository(profileID: profileID).clear()
+        UserDefaultsPersonalSyncCursorRepository(profileID: profileID).clear()
     }
 
     private var bootstrapRepository: UserDefaultsPersonalSyncBootstrapRepository {
@@ -455,6 +412,16 @@ struct DataPrivacySettingsView: View {
                 Text(detail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+            if account.authenticatedAdult == nil {
+                Text("Sign in from Account settings to sync your personal Tenora data.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else if !personalSyncIsEnabled || personalSyncNeedsSetup {
+                Button(configuringPersonalSync ? "Preparing Sync…" : personalSyncSetupButtonLabel) {
+                    enablePersonalSync()
+                }
+                .disabled(configuringPersonalSync || personalSyncLifecycle.isWorking)
             }
             if personalSyncCanRun {
                 Button(personalSyncLifecycle.isWorking ? "Syncing…" : "Sync now") {
@@ -472,10 +439,16 @@ struct DataPrivacySettingsView: View {
                 }
                 .disabled(personalSyncLifecycle.isWorking)
             }
+            if personalSyncIsEnabled {
+                Button("Turn Off Sync on This Device") {
+                    disablePersonalSync()
+                }
+                .disabled(personalSyncLifecycle.isWorking || configuringPersonalSync)
+            }
         } header: {
-            Text("Personal Sync")
+            Text("Sync Across Devices")
         } footer: {
-            Text("Once setup is complete, Tenora sends local changes shortly after you save them, checks for updates while open, and reconciles whenever the app returns to the foreground.")
+            Text("Tenora automatically creates a local recovery backup before sync begins. Tasks, habits, and check-ins stay current across devices signed into the same account.")
         }
     }
 
@@ -617,17 +590,17 @@ struct DataPrivacySettingsView: View {
         case .needsAttention(let count):
             return count > 0
                 ? "\(count) change(s) were paused instead of being overwritten."
-                : "Refresh the safety backup and cloud check before trying again."
+                : "Tenora paused sync to protect your data. Choose Finish Sync Setup to recheck both copies safely."
         case .cloudReplacementRequired(let count):
             let records = count.map { " It contains \($0) record(s)." } ?? ""
             return "Using a cloud copy requires a separate replacement confirmation.\(records)"
         case .cloudReplacementStopped(let count):
             let records = count.map { " The selected copy contains \($0) record(s)." } ?? ""
-            return "Nothing further was replaced. Refresh the safety backup and cloud check before trying again.\(records)"
+            return "Nothing further was replaced. Try using the cloud data again when you are ready.\(records)"
         case .signedOut:
             return "Sign in from Account settings to sync this device."
         case .setupRequired:
-            return "Create a fresh safety backup, check the cloud copy, and choose the starting copy."
+            return "Choose Finish Sync Setup. Tenora will create the recovery backup and check the cloud automatically."
         case .deviceOnly:
             return "This profile will remain on this device."
         case .unavailable, .syncing, .replacingCloudCopy:
@@ -644,6 +617,20 @@ struct DataPrivacySettingsView: View {
         }
     }
 
+    private var personalSyncIsEnabled: Bool {
+        guard let selection = syncBootstrapSelection else { return false }
+        return selection.choice != .deviceOnly
+    }
+
+    private var personalSyncNeedsSetup: Bool {
+        if case .setupRequired = personalSyncLifecycle.status { return true }
+        return false
+    }
+
+    private var personalSyncSetupButtonLabel: String {
+        personalSyncIsEnabled ? "Finish Sync Setup" : "Enable Sync"
+    }
+
     private var personalSyncCanReplaceCloudCopy: Bool {
         guard account.authenticatedAdult != nil else { return false }
         switch personalSyncLifecycle.status {
@@ -656,8 +643,14 @@ struct DataPrivacySettingsView: View {
 
     private var cloudReplacementConfirmationMessage: String {
         let count = serverInventory?.recordCount
-        let countText = count.map { " \($0) cloud record(s) will become this device's starting copy." } ?? ""
-        return "Tenora will verify the safety backup first.\(countText) Local tasks, habits, and check-ins will be replaced; settings and calendar access stay on this device. Tenora will not merge the two copies."
+        let countText = count.map { " The cloud contains \($0) record(s)." } ?? ""
+        return "Tenora already created a recovery backup.\(countText) Using the cloud data will replace local tasks, habits, and check-ins. Settings and calendar access stay on this device."
+    }
+
+    private var cloudReplacementDialogTitle: String {
+        pendingAutomaticCloudReplacement
+            ? "Tenora Found Data on This Device and in the Cloud"
+            : "Replace This Device with the Cloud Data?"
     }
 }
 

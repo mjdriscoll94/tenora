@@ -227,7 +227,7 @@ enum PersonalSyncLifecycleStatus: Equatable, Sendable {
 }
 
 /// Owns the only app-lifecycle connection to personal sync. Production execution still
-/// requires sign-in, a verified safety backup, and an explicit starting-copy choice.
+/// requires sign-in, a verified safety backup, and a completed automatic setup decision.
 @MainActor
 final class PersonalSyncLifecycleStore: ObservableObject {
     @Published private(set) var status: PersonalSyncLifecycleStatus = .unavailable

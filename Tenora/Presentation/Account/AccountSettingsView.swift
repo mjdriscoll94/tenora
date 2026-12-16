@@ -11,7 +11,7 @@ struct AccountSettingsView: View {
             statusSection
             actionSection
             Section("Privacy") {
-                Text("Signing in identifies you as an adult but does not upload personal data by itself. Personal Sync starts only after you create a safety backup and choose the starting copy in Data & Privacy.")
+                Text("Signing in identifies you as an adult but does not upload personal data by itself. Turn on Sync Across Devices in Data & Privacy when you want Tenora to keep your supported personal data current.")
                 Text("Personal Sync covers tasks, habits, and check-in history. Saved captures, calendar events, working hours, attention preferences, and device settings remain local.")
             }
         }

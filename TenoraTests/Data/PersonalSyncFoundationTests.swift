@@ -320,6 +320,33 @@ final class PersonalSyncFoundationTests: XCTestCase {
         ))
     }
 
+    func testAutomaticBootstrapDecisionNeedsInputOnlyForCompetingCopies() {
+        let emptyCloud = serverInventory(recordCount: 0, fingerprint: "empty", revision: 0)
+        let populatedCloud = serverInventory(recordCount: 4, fingerprint: "existing", revision: 9)
+
+        XCTAssertEqual(
+            PersonalSyncBootstrapPlanner.automaticDecision(
+                localRecordCount: 8,
+                serverInventory: emptyCloud
+            ),
+            .uploadDevice
+        )
+        XCTAssertEqual(
+            PersonalSyncBootstrapPlanner.automaticDecision(
+                localRecordCount: 0,
+                serverInventory: populatedCloud
+            ),
+            .adoptCloudAutomatically
+        )
+        XCTAssertEqual(
+            PersonalSyncBootstrapPlanner.automaticDecision(
+                localRecordCount: 8,
+                serverInventory: populatedCloud
+            ),
+            .resolveCompetingCopies
+        )
+    }
+
     func testBootstrapPlannerNeverSilentlyOverwritesOrCombinesStartingCopies() throws {
         let profile = LocalProfileID(rawValue: "adult-sync")
         let accountID = UUID()

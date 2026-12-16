@@ -25,7 +25,7 @@ tasks and routines, and the development-only private personal-sync validation ha
 No Release build enables private personal sync, and no personal item becomes household
 data implicitly.
 
-Automated integration verification covers 252 unit tests and 23 UI tests. The relaunch
+Automated integration verification covers 253 unit tests and 23 UI tests. The relaunch
 test uses an isolated disk-backed test store, proving real persistence across process
 launches without reading or modifying the simulator's production data. The final unsigned
 Release build result and exact result bundles are recorded in
@@ -1205,3 +1205,31 @@ beta use. Before public App Store rollout, complete the documented same-account 
 exercise on two physical devices, verify convergence in both directions, restore from the
 safety backup once, and re-run the live Supabase policy/advisor preflight after refreshing the
 connector credential.
+
+## Personal sync production setup simplified
+
+**Date:** December 16, 2026
+
+- Replaced the visible safety-backup, cloud-check, and starting-copy sequence with one
+  **Enable Sync** action under Data & Privacy.
+- Tenora now creates and verifies the recovery backup and checks the private cloud copy in
+  the same user-initiated flow.
+- When the cloud is empty, Tenora uploads this device automatically. When this device has no
+  personal sync records and the cloud does, Tenora adopts the cloud data automatically.
+- When both copies contain records, Tenora asks before replacing local tasks, habits, and
+  check-ins. Canceling keeps sync off; it never silently chooses between competing copies.
+- Added **Turn Off Sync on This Device** without deleting the user's cloud copy.
+- Kept sign-in separate from sync consent and preserved the existing recovery backup,
+  evidence binding, owner-derived RPC authorization, RLS, outbox, cursor, retry,
+  idempotency, and conflict protections.
+- Added deterministic coverage for all three automatic setup decisions.
+
+Verification:
+
+- Focused `PersonalSyncFoundationTests`: 60 tests passed with 0 failures.
+- Full iOS unit target: 253 tests passed with 0 failures.
+- Unsigned generic iOS Release and universal Mac Catalyst Release builds passed.
+
+**Disposition:** The production setup UX now matches the intended final behavior. Internal
+content-free validation controls remain Debug-only test tooling and are not part of the
+customer setup flow.

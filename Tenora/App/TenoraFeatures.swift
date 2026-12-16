@@ -9,7 +9,7 @@ enum TenoraFeatures {
 
     /// Production personal sync is still consent-gated in Data & Privacy. These switches
     /// make the proven coordinator available; they do not bypass sign-in, the verified
-    /// safety backup, or the explicit starting-copy decision.
+    /// safety backup, automatic source selection, or the competing-copy confirmation.
     static let personalSyncSetupEnabled = true
     static let personalSyncReadEnabled = true
     static let personalSyncWriteEnabled = true

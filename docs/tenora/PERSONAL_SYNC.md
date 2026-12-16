@@ -1,7 +1,8 @@
 # Tenora Private Personal Sync
 
-**Status:** Production-beta setup, cloud reads, and cloud writes are enabled behind
-sign-in, a verified local safety backup, and an explicit starting-copy decision.
+**Status:** Production sync setup, cloud reads, and cloud writes are enabled behind
+sign-in and one user-facing **Enable Sync** action. Tenora creates and verifies the local
+safety backup and inspects the cloud automatically.
 
 ## What exists now
 
@@ -28,16 +29,16 @@ sign-in, a verified local safety backup, and an explicit starting-copy decision.
 - Missing metadata, live orphan metadata, wrong-profile ownership, non-personal scope,
   malformed bookkeeping, and duplicate content identifiers block readiness. The backup is
   retained even when the report is not ready.
-- Data & Privacy shows the latest report and can refresh the local safety artifacts. Local
-  deletion removes them; restore invalidates them.
+- Data & Privacy creates the safety artifacts automatically when the user enables sync.
+  Local deletion removes them; restore invalidates them.
 - Mutable version mismatches and edits after a remote deletion are explicit conflicts. Habit completions are immutable events deduplicated by UUID.
 - Supabase now has separate owner-scoped current-state, cursor-log, and durable mutation-receipt tables for personal records.
 - Raw sync tables have no mobile-role grants. Authenticated RPCs derive the Tenora owner from the session and never accept an owner ID.
 - Batches are limited to 100 mutations and 5 MiB, payloads to 512 KiB, and every valid mutation ID receives a durable applied, conflict, or rejected acknowledgement.
 - Reusing the same mutation ID with the same canonical request returns the original acknowledgement without another write. Reusing it for different input is rejected.
 - Deletes retain content-free tombstones. Cursor reads return only the caller's current state, while the inventory endpoint returns counts and a SHA-256 fingerprint without record IDs or content.
-- The iOS Supabase adapter has typed contracts for content-free inventory, bounded batch acknowledgement, and cursor pages. The production lifecycle invokes them only after explicit setup.
-- A profile-isolated bootstrap choice records one of three explicit states: stay device-only, seed an empty cloud copy from this device, or use an existing nonempty cloud copy.
+- The iOS Supabase adapter has typed contracts for content-free inventory, bounded batch acknowledgement, and cursor pages. The production lifecycle invokes them only after the user enables sync.
+- A profile-isolated internal bootstrap choice records one of three states: stay device-only, seed an empty cloud copy from this device, or use an existing nonempty cloud copy.
 - Cloud choices require a signed-in account, a ready local safety backup, and a fresh server inventory. They are bound to the exact account, preparation ID, backup digest, server fingerprint, and high-water revision.
 - Tenora refuses to seed a nonempty cloud copy and refuses to choose a nonexistent cloud copy. There is no automatic merge choice.
 - Refreshing safety evidence, restoring a backup, or deleting local data invalidates the saved bootstrap choice.
@@ -63,8 +64,9 @@ sign-in, a verified local safety backup, and an explicit starting-copy decision.
 - Bootstrap completes only after every snapshot mutation is confirmed and the final valid
   cursor page is applied. Blocked snapshot mutations stop the session instead of being
   silently skipped.
-- Choosing an existing cloud copy requires a second, short-lived confirmation after the
-  evidence-bound choice. Tenora reopens and verifies the exact safety backup, rechecks the
+- Choosing an existing cloud copy requires a second, short-lived confirmation only when
+  the device also contains personal sync records. An empty device adopts the existing cloud
+  copy automatically after the user enables sync. Tenora reopens and verifies the exact safety backup, rechecks the
   selected cloud inventory, downloads and validates the complete fingerprint in an
   isolated store, then replaces only personal sync record families in one SwiftData
   transaction. Preferences and transition-plan work remain local and untouched.
@@ -80,7 +82,7 @@ sign-in, a verified local safety backup, and an explicit starting-copy decision.
 - Applied acknowledgements advance metadata and rebase a waiting successor in one local
   save. Conflicts, rejections, and edits queued behind an applied deletion remain blocked
   and visible instead of being silently discarded or recreated.
-- A lifecycle store executes the proven coordinator in signed beta and production builds
+- A lifecycle store executes the proven coordinator in signed production builds
   only after consent-based setup. It runs when the app becomes active, when the signed-in
   account changes, shortly after local task/habit changes, every 60 seconds while the app
   remains active, or when the user chooses Sync now. Status exposes only counts,
@@ -88,8 +90,10 @@ sign-in, a verified local safety backup, and an explicit starting-copy decision.
 - The lifecycle reopens the exact safety backup, refreshes cloud inventory,
   revalidates the account/evidence-bound starting-copy choice, and runs bounded upload and
   cursor reconciliation. Inbound changes reload the local task and habit stores.
-- The existing-cloud replacement path is available only after its separate destructive
-  confirmation. The foreground lifecycle never chooses or performs replacement automatically.
+- The existing-cloud replacement path requires destructive confirmation when both copies
+  contain data. The foreground lifecycle never chooses or performs replacement automatically;
+  only the user-initiated Enable Sync flow may adopt cloud data without another prompt, and
+  only when the device has no personal sync records to replace.
 - Once replacement completes, its durable checkpoint proves the second device's starting
   copy and later foreground runs continue from the saved cursor. A completed first-upload
   session similarly remains valid after its own upload makes the cloud nonempty.
@@ -102,16 +106,17 @@ sign-in, a verified local safety backup, and an explicit starting-copy decision.
 ## Safety gates
 
 `personalSyncSetupEnabled`, `personalSyncReadEnabled`, and `personalSyncWriteEnabled` are
-enabled for the signed beta. Signing in alone still uploads nothing: Tenora requires a
-verified backup, a fresh cloud inventory, and the user's explicit choice to seed the first
-copy or adopt an existing one. The Debug-only `-enable-development-personal-sync` argument
+enabled for production sync. Signing in alone still uploads nothing. After the user chooses
+**Enable Sync**, Tenora creates the verified backup, reads fresh cloud inventory, and safely
+selects the only non-destructive source when one side is empty. It asks the user only when
+both the device and cloud contain data. The Debug-only `-enable-development-personal-sync` argument
 now exposes validation evidence controls only; it is not required for normal sync and must
 not be added to a shared scheme or Release configuration.
 
 ## Completed write-gate requirements
 
 1. [x] Create a complete pre-upload backup and show a content-free migration/reconciliation report.
-2. [x] Add an evidence-bound explicit choice for device-only data, seeding an empty cloud copy, or using an existing cloud copy. Keep its UI disabled until coordinator testing.
+2. [x] Add an evidence-bound internal choice for device-only data, seeding an empty cloud copy, or using an existing cloud copy.
 3. [x] Add and adversarially test owner-derived personal-record RLS in the development Supabase environment.
 4. [x] Implement bounded server batches, durable acknowledgements, tombstones, content-free inventory, and cursor downloads.
 5. [x] Implement the disabled-by-default iOS transport, atomic acknowledgement
@@ -120,16 +125,17 @@ not be added to a shared scheme or Release configuration.
 6. [x] Generate the canonical first-copy journal and transactionally apply all five inbound
    record families and tombstones without implicit merge.
 7. [x] Add durable multi-batch first-upload resumption with an exact snapshot boundary.
-8. [x] Add a separately confirmed, backup-gated local replacement step for choosing an
-   existing cloud copy.
+8. [x] Add a backup-gated local replacement step for choosing an existing cloud copy,
+   confirming only when local records would actually be replaced.
 9. [x] Add safe per-record compaction/version handling for repeated edits made after
    initial synchronization.
 10. [x] Prove first upload, retries, interruption, duplicate delivery, conflicts,
     reinstall restore, account switching, and two-device convergence with the deterministic
     client/server proof harness. Live-device beta remains a separate rollout gate.
 11. [x] Wire the proven coordinator into a lifecycle with content-free status and recovery UX.
-12. [x] Wire existing-cloud adoption behind a second destructive confirmation,
-    prove automatic sync cannot invoke it, and continue incremental sync after replacement.
+12. [x] Wire existing-cloud adoption so an empty device adopts automatically after Enable
+    Sync, competing copies require destructive confirmation, and incremental sync continues
+    after replacement.
 13. [x] Keep Saved captures, settings, working hours, attention preferences, transition
     plans, focus state, and all calendar content outside personal sync. Task fields,
     including task notes, and habit/check-in data are included after explicit consent.
@@ -140,12 +146,11 @@ In Xcode, edit each device's local Run scheme and add
 `-enable-development-personal-sync` under Arguments Passed On Launch. Do not commit that
 argument to the shared scheme.
 
-1. On device A, create a fresh safety backup, sign in, verify the cloud is empty, choose
-   this device as the starting copy, start the validation checklist as the first device,
-   and use Sync now.
-2. On device B, sign in to the same account, create its safety backup, refresh the cloud
-   check, choose the existing cloud copy, start the checklist as the second device, then
-   separately confirm replacement.
+1. On device A, sign in, choose **Enable Sync**, start the validation checklist as the first
+   device, and verify Tenora automatically backs up and seeds the empty cloud copy.
+2. On an empty device B, sign in to the same account, choose **Enable Sync**, start the
+   checklist as the second device, and verify Tenora automatically adopts the cloud copy.
+   Repeat with local data present and verify Tenora asks before replacing it.
 3. Verify both devices show the same content-free cloud checkpoint. Make independent
    offline edits, reconnect one device at a time, and verify convergence without silent
    loss, duplication, or replacement.
@@ -172,8 +177,8 @@ the controlled beta boundary for completing it.
 
 Turning all three production gates off leaves the app fully local. The metadata sidecar is reconstructible
 from the content models and does not alter them. Local content is not deleted after an
-upload. Existing-cloud replacement remains separately confirmed and preserves the verified
-pre-replacement backup. The server schema is additive and has no effect on local-only
+upload. Existing-cloud replacement preserves the verified pre-replacement backup and is
+separately confirmed whenever local records exist. The server schema is additive and has no effect on local-only
 accounts. Cursor state contains no record content
 and is safe to clear; doing so causes idempotent replay from revision zero rather than
 skipping changes.
