@@ -87,8 +87,6 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertEqual(metadata.count, 1)
         XCTAssertNotNil(metadata[0].deletedAt)
         XCTAssertEqual(metadata[0].state, .localOnly)
-        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
     }
 
     func testPlayerProgressUpdateStagesWithItsMetadataInOneSave() throws {
@@ -246,8 +244,6 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: artifacts.backupURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: artifacts.reportURL.path))
         XCTAssertNil(try PersonalSyncPreparationService.latestReport(profileID: profile, directory: directory))
-        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
     }
 
     func testPreparationSavesBackupButBlocksReadinessWhenReconciliationFindsIssues() throws {
@@ -289,8 +285,6 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertTrue(artifacts.report.issues.contains(.orphanedLiveMetadata))
         XCTAssertTrue(artifacts.report.issues.contains(.profileMismatch))
         XCTAssertTrue(artifacts.report.issues.contains(.scopeMismatch))
-        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
     }
 
     func testBootstrapPlannerAllowsDeviceOnlyWithoutAccountOrCloudEvidence() throws {
@@ -799,7 +793,7 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertTrue(try outbox.pending(profileID: profile).isEmpty)
     }
 
-    func testProductionGatesPreventCoordinatorFromCallingRemoteServices() async throws {
+    func testEmergencyDisabledPolicyPreventsCoordinatorFromCallingRemoteServices() async throws {
         let container = try TenoraModelContainerFactory.makeInMemory()
         let profile = LocalProfileID(rawValue: "gated-profile")
         let accountID = UUID()
@@ -825,7 +819,8 @@ final class PersonalSyncFoundationTests: XCTestCase {
             inboundApplier: inbound,
             profileID: profile,
             accountUserID: accountID,
-            selection: selection
+            selection: selection,
+            policy: .disabled
         )
 
         let result = try await coordinator.reconcile()
@@ -1030,7 +1025,6 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertEqual(second.mutationIdentifierDigest, first.mutationIdentifierDigest)
         XCTAssertEqual(Set(secondSyncMutations.map(\.id)), Set(firstIDs))
         XCTAssertEqual(second.replacedMutationCount, 6)
-        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
     }
 
     func testBootstrapSessionRepositoryRejectsIdentityChangesAndProgressRegression() throws {
@@ -1224,7 +1218,6 @@ final class PersonalSyncFoundationTests: XCTestCase {
             Set(try outbox.pending(profileID: profile).map(\.id)),
             Set([unrelated.id, postSnapshotEdit.id])
         )
-        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
     }
 
     func testBootstrapSessionCompletesOnlyAfterFinalDownloadPage() async throws {
@@ -1293,7 +1286,6 @@ final class PersonalSyncFoundationTests: XCTestCase {
             try sessionRepository.load(accountUserID: accountID)?.phase,
             .complete
         )
-        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
     }
 
     func testFirstCopyStagerRejectsContentChangedAfterSafetyBackup() throws {
@@ -1632,9 +1624,6 @@ final class PersonalSyncFoundationTests: XCTestCase {
             profileID: profile,
             directory: directory
         ))
-        XCTAssertFalse(TenoraFeatures.personalSyncSetupEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
     }
 
     func testCloudReplacementStopsWhenCloudChangesAfterConfirmation() async throws {
@@ -2595,12 +2584,13 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertEqual(server.uniqueAppliedMutationCount, 3)
     }
 
-    func testAllPersonalSyncGatesRemainDisabled() {
-        XCTAssertFalse(TenoraFeatures.personalSyncSetupEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncReadEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncWriteEnabled)
+    func testProductionPersonalSyncGatesAreEnabledButDevelopmentToolsRemainHidden() {
+        XCTAssertTrue(TenoraFeatures.personalSyncSetupEnabled)
+        XCTAssertTrue(TenoraFeatures.personalSyncReadEnabled)
+        XCTAssertTrue(TenoraFeatures.personalSyncWriteEnabled)
         XCTAssertFalse(TenoraFeatures.personalSyncDevelopmentEnabled)
-        XCTAssertFalse(TenoraFeatures.personalSyncSetupAvailable)
+        XCTAssertTrue(TenoraFeatures.personalSyncSetupAvailable)
+        XCTAssertTrue(TenoraFeatures.personalSyncExecutionAvailable)
     }
 
     func testSignedDeviceValidationPersistsOnlyContentFreeProgress() throws {
@@ -2880,7 +2870,7 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertNil(lifecycle.validationRun)
     }
 
-    func testLifecycleIsInertWithoutExplicitDevelopmentOptIn() throws {
+    func testLifecycleCanStillBeDisabledByEmergencyProductionPolicy() throws {
         let container = try TenoraModelContainerFactory.makeInMemory()
         let remote = FakePersonalSyncRemoteService()
         let lifecycle = PersonalSyncLifecycleStore(
@@ -2888,7 +2878,9 @@ final class PersonalSyncFoundationTests: XCTestCase {
             modelContext: container.mainContext,
             outbox: SwiftDataMutationOutbox(modelContext: container.mainContext),
             profileID: LocalProfileID(rawValue: "lifecycle-disabled"),
-            developmentEnabled: false
+            developmentEnabled: false,
+            productionEnabled: false,
+            executionPolicy: .disabled
         )
 
         lifecycle.inspect(accountUserID: UUID())
@@ -2911,7 +2903,9 @@ final class PersonalSyncFoundationTests: XCTestCase {
             modelContext: container.mainContext,
             outbox: SwiftDataMutationOutbox(modelContext: container.mainContext),
             profileID: profile,
-            developmentEnabled: true,
+            developmentEnabled: false,
+            productionEnabled: true,
+            executionPolicy: .readWrite,
             defaults: defaults
         )
 
@@ -3030,7 +3024,7 @@ final class PersonalSyncFoundationTests: XCTestCase {
         }
     }
 
-    func testDevelopmentLifecycleStagesUploadsReplaysAndPublishesCurrentState() async throws {
+    func testProductionLifecycleStagesUploadsReplaysAndPublishesCurrentState() async throws {
         let suiteName = "PersonalSyncLifecycleExecution.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -3124,7 +3118,9 @@ final class PersonalSyncFoundationTests: XCTestCase {
             modelContext: container.mainContext,
             outbox: SwiftDataMutationOutbox(modelContext: container.mainContext),
             profileID: profile,
-            developmentEnabled: true,
+            developmentEnabled: false,
+            productionEnabled: true,
+            executionPolicy: .readWrite,
             defaults: defaults,
             safetyArtifactDirectory: directory,
             didApplyRemoteChanges: { reloadedAfterInbound = true }

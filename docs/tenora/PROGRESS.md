@@ -1159,3 +1159,49 @@ Verification:
 complete. Activation remains correctly blocked on the documented signed same-account
 two-device exercise and production privacy/operations gates; code completion is not treated
 as permission to upload personal data.
+
+## Personal cross-device sync — signed beta enabled
+
+**Date:** December 16, 2026
+
+- Enabled the existing personal-sync setup, read, and write paths for signed beta builds on
+  iPhone, iPad, and Mac Catalyst. The development validation controls remain unavailable in
+  Release builds.
+- Kept cloud collection consent-based. Signing in alone does not upload personal data; the
+  user must first create the safety backup, inspect the cloud state, and explicitly choose
+  which copy becomes authoritative.
+- Preserved the no-merge starting-copy rule. The first device may seed an empty private cloud
+  copy. A later device must explicitly choose the existing cloud copy and confirm replacement
+  of its local task and habit data.
+- Added production lifecycle triggers: foreground activation reconciles immediately, an open
+  app checks for changes every 60 seconds, and a local task or habit change schedules an
+  upload after a one-second debounce. A suspended device catches up when Tenora next opens.
+- Added a normal Release-build Personal Sync status surface under Data & Privacy, a direct
+  Account link to manage sync, a manual **Sync now** action, and accurate storage/scope copy.
+- Kept the beta scope intentionally narrow: tasks (including notes and continuity fields),
+  habits, habit check-ins, and retained habit progress synchronize. Saved captures and media,
+  imported calendar events, app settings, working schedules, attention preferences,
+  transition plans, and transient focus state remain device-local.
+- Preserved the server-side safety model: authenticated ownership is derived by the database,
+  raw mobile table access remains unavailable, and the app uses the existing owner-scoped
+  RPC boundary, durable outbox, cursor, retry, idempotency, and conflict rules.
+- Added an emergency execution policy so a production build can still construct the lifecycle
+  in a fully disabled mode without calling remote services.
+
+Verification:
+
+- Focused `PersonalSyncFoundationTests`: 59 tests passed with 0 failures.
+- Full iOS unit target: 252 tests passed with 0 failures.
+- Unsigned generic iOS Release and universal Mac Catalyst Release builds passed for the app
+  and its embedded extensions.
+- The production-path tests now prove upload staging, inbound replay, current-state
+  publication, repeated synchronization, and the emergency-disabled no-network policy.
+- Live database preflight through the connected Supabase tooling was blocked by a stale
+  Postgres connector credential (`28P01`) even though the project reports healthy. No remote
+  schema, RLS policy, grant, data, or project setting was changed during this slice.
+
+**Disposition:** The consent-based cross-device sync implementation is enabled for signed
+beta use. Before public App Store rollout, complete the documented same-account TestFlight
+exercise on two physical devices, verify convergence in both directions, restore from the
+safety backup once, and re-run the live Supabase policy/advisor preflight after refreshing the
+connector credential.

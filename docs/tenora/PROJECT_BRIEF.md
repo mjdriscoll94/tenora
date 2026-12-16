@@ -13,7 +13,7 @@ in the numbered order defined in [ROADMAP.md](ROADMAP.md).
 
 ## Current product
 
-The app is a local-first iPhone app with five tabs: Today, Inbox, Saved, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The integration branch adds optional adult accounts plus explicitly separate household-task and household-routine screens. Private personal sync has been implemented and validated only as an explicitly opted-in development pilot; every normal Debug launch and every Release build remains local-only.
+The app is a local-first universal iPhone/iPad app with a Mac Catalyst counterpart and five destinations: Today, Inbox, Saved, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. Optional adult accounts support explicitly separate household-task and household-routine screens. Signed beta users may explicitly enable private task/habit sync after a verified backup and starting-copy choice; other personal settings and calendar data remain device-local.
 
 The product's strongest differentiator is not generic task storage. It is continuity support for executive-function failure points:
 
@@ -94,7 +94,7 @@ Can manage membership and household-level configuration. Administrative status d
 | Widgets and App Intents | Implemented | Need account/scope-safe snapshots and shared-record deep links later |
 | Authentication | Optional Apple/Supabase client foundation is implemented and device-verified; Agent Bridge auth remains separate and disabled | Development gate complete; production operations and disclosures remain release gates |
 | Backend | Read-only Agent Bridge prototype with one snapshot per Auth0 subject | Not a collaboration backend |
-| Household model and sync | Step 03 identity lifecycle plus Step 04 shared-task and routine authorization are implemented; private personal-sync validation is development-only and all production client gates remain off | Complete signed two-adult and two-device gates, production operations, then realtime/offline household convergence and conflict UX |
+| Household model and sync | Step 03 identity lifecycle plus Step 04 shared-task and routine authorization are implemented; consent-based private task/habit sync is enabled for signed beta builds | Complete signed two-adult and same-account multi-device gates, production operations, then realtime/offline household convergence and conflict UX |
 | Financial integrations | Missing | Deliberately defer behind a hardened server boundary |
 
 The detailed evidence is in [ARCHITECTURE.md](ARCHITECTURE.md). Decisions are in [DECISIONS.md](DECISIONS.md), sequencing is in [ROADMAP.md](ROADMAP.md), and verified results are in [PROGRESS.md](PROGRESS.md).

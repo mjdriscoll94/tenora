@@ -73,6 +73,7 @@ private struct TenoraRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var personalSyncLifecycle: PersonalSyncLifecycleStore
+    @State private var pendingPersonalSyncTask: Task<Void, Never>?
 
     @ViewBuilder
     var body: some View {
@@ -101,6 +102,32 @@ private struct TenoraRootView: View {
         .task(id: lifecycleTaskID) {
             guard scenePhase == .active else { return }
             await personalSyncLifecycle.synchronize(accountUserID: accountStore.authenticatedAdult?.userID)
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(60))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, scenePhase == .active else { return }
+                await personalSyncLifecycle.synchronize(
+                    accountUserID: accountStore.authenticatedAdult?.userID
+                )
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .tenoraPersonalDataDidChange)) { _ in
+            guard scenePhase == .active else { return }
+            pendingPersonalSyncTask?.cancel()
+            pendingPersonalSyncTask = Task {
+                do {
+                    try await Task.sleep(for: .seconds(1))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                await personalSyncLifecycle.synchronize(
+                    accountUserID: accountStore.authenticatedAdult?.userID
+                )
+            }
         }
         .onChange(of: requiresAccountPrivacyGate, initial: true) { _, gated in
             let group = UserDefaults(suiteName: SavedPaths.group)
@@ -108,6 +135,10 @@ private struct TenoraRootView: View {
             else if AppRuntime.shared.saved.ready { group?.set(AppRuntime.shared.profileID.rawValue, forKey: SavedPaths.activeProfileKey) }
         }
         .preferredColorScheme(savedTestAppearance)
+        .onDisappear {
+            pendingPersonalSyncTask?.cancel()
+            pendingPersonalSyncTask = nil
+        }
     }
 
     private var savedTestAppearance: ColorScheme? {

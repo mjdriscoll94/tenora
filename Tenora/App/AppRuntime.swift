@@ -2,6 +2,12 @@ import Foundation
 import SwiftData
 import SwiftUI
 
+extension Notification.Name {
+    static let tenoraPersonalDataDidChange = Notification.Name(
+        "com.tenora.app.personal-data-did-change"
+    )
+}
+
 /// One container and repository shared by the application and its App Intents.
 @MainActor
 final class AppRuntime {
@@ -160,12 +166,14 @@ final class AppRuntime {
                 if TenoraFeatures.agentBridgeEnabled {
                     AgentBridgeSyncService.shared.enqueue(tasks: tasks, events: self?.calendar.events ?? [], focusedTaskID: self?.tasks.focusedTaskID)
                 }
+                NotificationCenter.default.post(name: .tenoraPersonalDataDidChange, object: nil)
             }
             transitions.didChange = { plans in await ReminderService.shared.synchronizeTransitions(plans: plans) }
             habits.didChange = { [weak self] in
                 guard let self else { return }
                 self.publishWidget()
                 await ReminderService.shared.synchronizeHabits(habits: self.habits.activeHabits, completions: self.habits.completions)
+                NotificationCenter.default.post(name: .tenoraPersonalDataDidChange, object: nil)
             }
             calendar.didChange = { [weak self] in
                 guard let self else { return }
@@ -218,8 +226,8 @@ enum PersonalSyncLifecycleStatus: Equatable, Sendable {
     case cloudReplacementStopped(recordCount: Int?)
 }
 
-/// Owns the only app-lifecycle connection to personal sync. It is inert unless the
-/// explicit Debug launch argument is present; production feature gates remain off.
+/// Owns the only app-lifecycle connection to personal sync. Production execution still
+/// requires sign-in, a verified safety backup, and an explicit starting-copy choice.
 @MainActor
 final class PersonalSyncLifecycleStore: ObservableObject {
     @Published private(set) var status: PersonalSyncLifecycleStatus = .unavailable
@@ -231,6 +239,8 @@ final class PersonalSyncLifecycleStore: ObservableObject {
     private let outbox: (any MutationOutbox)?
     private let profileID: LocalProfileID
     private let developmentEnabled: Bool
+    private let syncEnabled: Bool
+    private let executionPolicy: PersonalSyncExecutionPolicy
     private let defaults: UserDefaults
     private let safetyArtifactDirectory: URL?
     private let didApplyRemoteChanges: (() async -> Void)?
@@ -241,6 +251,8 @@ final class PersonalSyncLifecycleStore: ObservableObject {
         outbox: (any MutationOutbox)?,
         profileID: LocalProfileID,
         developmentEnabled: Bool = TenoraFeatures.personalSyncDevelopmentEnabled,
+        productionEnabled: Bool = TenoraFeatures.personalSyncExecutionAvailable,
+        executionPolicy: PersonalSyncExecutionPolicy = .production,
         defaults: UserDefaults = .standard,
         safetyArtifactDirectory: URL? = nil,
         didApplyRemoteChanges: (() async -> Void)? = nil
@@ -250,6 +262,8 @@ final class PersonalSyncLifecycleStore: ObservableObject {
         self.outbox = outbox
         self.profileID = profileID
         self.developmentEnabled = developmentEnabled
+        self.syncEnabled = developmentEnabled || productionEnabled
+        self.executionPolicy = developmentEnabled ? .readWrite : executionPolicy
         self.defaults = defaults
         self.safetyArtifactDirectory = safetyArtifactDirectory
         self.didApplyRemoteChanges = didApplyRemoteChanges
@@ -263,7 +277,7 @@ final class PersonalSyncLifecycleStore: ObservableObject {
 
     func inspect(accountUserID: UUID?) {
         defer { recordValidationObservationIfPossible() }
-        guard developmentEnabled, let outbox else {
+        guard syncEnabled, let outbox else {
             status = .unavailable
             return
         }
@@ -369,7 +383,7 @@ final class PersonalSyncLifecycleStore: ObservableObject {
     func synchronize(accountUserID: UUID?) async {
         guard !isWorking else { return }
         inspect(accountUserID: accountUserID)
-        guard developmentEnabled,
+        guard syncEnabled,
               let outbox,
               let accountUserID,
               let selection = selectionRepository.selection(),
@@ -454,7 +468,7 @@ final class PersonalSyncLifecycleStore: ObservableObject {
                 currentServerInventory: inventory,
                 bootstrapSessionRepository: usesUploadSession ? bootstrapSessionRepository : nil,
                 cloudReplacementSession: cloudReplacement,
-                policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: true)
+                policy: executionPolicy
             )
 
             var downloadedCount = 0
@@ -483,7 +497,8 @@ final class PersonalSyncLifecycleStore: ObservableObject {
     /// Foreground synchronization never calls this method automatically.
     func replaceWithSelectedCloudCopy(accountUserID: UUID?) async {
         guard !isWorking,
-              developmentEnabled,
+              syncEnabled,
+              executionPolicy.allowRead,
               let accountUserID,
               let selection = selectionRepository.selection(),
               selection.profileID == profileID,
@@ -535,7 +550,10 @@ final class PersonalSyncLifecycleStore: ObservableObject {
                 report: report,
                 selectedInventory: inventory,
                 safetyArtifactDirectory: safetyArtifactDirectory,
-                policy: PersonalSyncExecutionPolicy(allowRead: true, allowWrite: false)
+                policy: PersonalSyncExecutionPolicy(
+                    allowRead: executionPolicy.allowRead,
+                    allowWrite: false
+                )
             )
             try service.confirmReplacement()
             _ = try await service.replace()

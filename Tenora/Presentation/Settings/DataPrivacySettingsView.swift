@@ -38,11 +38,11 @@ struct DataPrivacySettingsView: View {
                 LabeledContent("Habits", value: "\(habitStore.habits.count)")
                 LabeledContent("Habit completions", value: "\(habitStore.completions.count)")
                 LabeledContent("Saved captures", value: "\(saved.captures.count)")
-                LabeledContent("Location", value: "On this device")
+                LabeledContent("Location", value: syncLocationLabel)
             } header: {
                 Text("Storage")
             } footer: {
-                Text("Tasks, habits, check-in history, working hours, attention preferences, and calendar-derived availability remain local to this device. Calendar events are read from Apple Calendar and are not copied into Tenora's database.")
+                Text("Personal sync includes tasks, habits, and check-in history after you sign in and choose a starting copy. Saved captures, working hours, attention preferences, and calendar events stay on each device.")
             }
 
             Section {
@@ -72,17 +72,21 @@ struct DataPrivacySettingsView: View {
                 }
                 .disabled(preparingSyncSafety)
             } header: {
-                Text("Future Sync Safety")
+                Text("Sync Safety Backup")
             } footer: {
-                Text("Creates a verified backup on this device and compares record counts and private fingerprints. It never includes names or notes in the report, and it does not upload anything.")
+                Text("Before sync starts, Tenora saves and verifies a recovery copy on this device. The safety report contains counts and private fingerprints, not names or notes.")
             }
 
             if TenoraFeatures.personalSyncSetupAvailable {
                 personalSyncChoiceSection
             }
 
+            if TenoraFeatures.personalSyncExecutionAvailable {
+                personalSyncStatusSection
+            }
+
             if TenoraFeatures.personalSyncDevelopmentEnabled {
-                personalSyncDevelopmentSection
+                personalSyncValidationSection
             }
 
             Section {
@@ -352,7 +356,7 @@ struct DataPrivacySettingsView: View {
         } header: {
             Text("Personal Sync Choice")
         } footer: {
-            Text("Tenora never combines two starting copies automatically. Saving a choice does not upload, download, or enable sync while testing remains in progress.")
+            Text("Tenora never combines two starting copies automatically. The first device can create the private cloud copy. Another device must explicitly confirm replacing its local tasks and habits with that copy before ongoing sync begins.")
         }
     }
 
@@ -370,6 +374,14 @@ struct DataPrivacySettingsView: View {
         case .uploadThisDevice: return "Start with this device"
         case .useExistingCloud: return "Use cloud copy"
         }
+    }
+
+    private var syncLocationLabel: String {
+        guard let selection = syncBootstrapSelection,
+              selection.choice != .deviceOnly else {
+            return "On this device"
+        }
+        return "This device + private cloud"
     }
 
     private func loadSyncBootstrapSelection() {
@@ -406,9 +418,19 @@ struct DataPrivacySettingsView: View {
             try bootstrapRepository.save(selection)
             syncBootstrapSelection = selection
             personalSyncLifecycle.inspect(accountUserID: account.authenticatedAdult?.userID)
-            statusMessage = TenoraFeatures.personalSyncDevelopmentEnabled
-                ? "Your starting-copy choice was saved. Use Sync now when you are ready."
-                : "Your starting-copy choice was saved. Sync is still off."
+            switch choice {
+            case .deviceOnly:
+                statusMessage = "This device will stay local. Your existing cloud copy was not deleted."
+            case .uploadThisDevice:
+                statusMessage = "Starting secure sync from this device."
+                Task {
+                    await personalSyncLifecycle.synchronize(
+                        accountUserID: account.authenticatedAdult?.userID
+                    )
+                }
+            case .useExistingCloud:
+                statusMessage = "Cloud copy selected. Confirm replacement below to finish setup."
+            }
         } catch {
             statusMessage = (error as? LocalizedError)?.errorDescription
                 ?? "Tenora couldn't save that sync choice."
@@ -426,7 +448,7 @@ struct DataPrivacySettingsView: View {
     }
 
     @ViewBuilder
-    private var personalSyncDevelopmentSection: some View {
+    private var personalSyncStatusSection: some View {
         Section {
             LabeledContent("Status", value: personalSyncStatusLabel)
             if let detail = personalSyncStatusDetail {
@@ -450,7 +472,16 @@ struct DataPrivacySettingsView: View {
                 }
                 .disabled(personalSyncLifecycle.isWorking)
             }
-            Divider()
+        } header: {
+            Text("Personal Sync")
+        } footer: {
+            Text("Once setup is complete, Tenora sends local changes shortly after you save them, checks for updates while open, and reconciles whenever the app returns to the foreground.")
+        }
+    }
+
+    @ViewBuilder
+    private var personalSyncValidationSection: some View {
+        Section {
             if let run = personalSyncLifecycle.validationRun {
                 LabeledContent("Validation device", value: run.deviceRole.displayName)
                 validationRow("Starting copy established", isComplete: run.startingCopyEstablishedAt != nil)
@@ -594,7 +625,7 @@ struct DataPrivacySettingsView: View {
             let records = count.map { " The selected copy contains \($0) record(s)." } ?? ""
             return "Nothing further was replaced. Refresh the safety backup and cloud check before trying again.\(records)"
         case .signedOut:
-            return "Sign in from Account settings before running the development test."
+            return "Sign in from Account settings to sync this device."
         case .setupRequired:
             return "Create a fresh safety backup, check the cloud copy, and choose the starting copy."
         case .deviceOnly:

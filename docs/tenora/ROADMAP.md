@@ -6,15 +6,15 @@
 ## Consolidated integration status
 
 Build 8 combines the previously separated personal-beta, household, and private-sync
-validation work on `codex/tenora-integration`. The automated integration gate is 252 unit
-tests plus 23 UI tests. Release builds keep private personal sync disabled; household
-cloud features still require an authenticated adult and remain separate from local
+validation work on `main`. The automated integration gate is 252 unit tests plus 23 UI
+tests. Consent-based private task/habit sync is enabled for signed beta builds; household
+cloud features still require an authenticated adult and remain separate from private
 personal records.
 
 The next implementation order is:
 
 1. Complete the signed two-adult household lifecycle and privacy-isolation gate.
-2. Complete the signed same-account two-device personal-sync adoption gate.
+2. Complete the signed same-account iPhone/iPad/Mac personal-sync TestFlight gate.
 3. Add member removal and the final administrator-role policy after those gates pass.
 4. Provision staging/production operations, deletion/export, monitoring, backups,
    disclosures, and support procedures before enabling any production cloud collection.
@@ -95,8 +95,8 @@ be designed only after adult permissions pass their security gate.
 ## Supporting technical workstreams
 
 The detailed phases below are engineering workstreams that support the five product
-steps; they are not additional user-facing roadmap stages. Private sync work remains
-behind disabled feature flags and must not delay the Step 03 household identity work.
+steps; they are not additional user-facing roadmap stages. Private sync is now a
+consent-based signed beta and must not blur the separate household identity boundary.
 
 **Rule:** Do not enable realtime or offline household task synchronization until the Step
 03 membership lifecycle and Step 04 authorization gates pass.
@@ -243,7 +243,7 @@ privacy-disclosure updates remain mandatory public-cloud release gates.
 
 **User-visible household features:** Multi-device private backup/sync for opted-in accounts.
 
-**Status (December 8, 2026):** In progress. The local safety foundation, isolated server
+**Status (December 16, 2026):** Signed beta implementation complete; physical multi-device gate pending. The local safety foundation, isolated server
 contract, explicit starting-copy decision, disabled iOS transport contract, atomic local
 acknowledgement application, durable inbound cursor, fake-driven coordinator, canonical
 first-copy stager, transactional inbound SwiftData applier, and resumable multi-batch
@@ -255,18 +255,17 @@ The deterministic proof matrix now covers response loss after server commit, ide
 retry, duplicate delivery, interruption recovery, restore checkpoint invalidation,
 account/profile isolation, conflicts, and two-device convergence. This closes the local
 client-foundation proof, not the signed-device or production rollout gates.
-An explicitly opted-in Debug lifecycle now schedules the proven coordinator and presents
-content-free status/recovery state. It is compiled inert in Release, all three production
-gates remain off, and existing-cloud replacement now requires a separate destructive
-development confirmation. A completed replacement establishes the second device's cursor
+The production lifecycle now schedules the proven coordinator after explicit consent and
+presents content-free status/recovery state. Existing-cloud replacement requires a separate
+destructive confirmation. A completed replacement establishes the second device's cursor
 boundary for later incremental reconciliation; automatic foreground sync cannot perform
 the replacement.
 SwiftData V2 adds a private metadata sidecar, existing records are inventoried as personal
 and local-only, local task/habit changes maintain metadata and tombstones, conflict rules
-are explicit, and independent read/write kill switches remain off. Supabase has
+are explicit, and independent read/write kill switches remain available for rollback. Supabase has
 owner-derived private record state, durable receipts, cursor changes, and a content-free
-inventory. The coordinator is deliberately absent from production startup and all
-setup/read/write gates remain off, so no source-of-truth change has occurred.
+inventory. Setup/read/write are enabled for signed beta builds, but sign-in alone sends
+nothing; the verified backup and explicit starting-copy decision remain mandatory.
 
 ### Work
 
@@ -279,25 +278,25 @@ setup/read/write gates remain off, so no source-of-truth change has occurred.
    migration report. The preparation path has no network dependency and cannot enable sync.
 5. [x] Reconcile counts and hashes before changing cloud/local source-of-truth behavior.
    The evidence-bound choice refuses implicit merge or overwrite and is persisted per local
-   profile; the completed UI remains hidden behind a disabled setup gate.
+   profile; the completed UI is available to signed-in beta users.
 6. [x] Implement server batching, acknowledgements, cursor download, and server-version
    application. The bounded/idempotent server, typed transport, atomic acknowledgement
    application, cursor persistence, page validation, retry scheduling, and fake-driven
    coordinator are implemented. Canonical first-copy staging and real inbound content
    application now cover all five record families and tombstones. Durable multi-batch
    first upload is implemented with an exact snapshot boundary. Explicit local replacement
-   for “use cloud” is implemented behind the disabled read gate. Repeated post-sync edits
+   for “use cloud” is implemented behind a separate confirmation. Repeated post-sync edits
    compact only while unsent, serialize per record once attempted, and rebase from applied
-   acknowledgements without changing production gates.
+   acknowledgements while retaining independent emergency gates.
 7. [x] Implement account-linking decisions when a signed-in cloud account and device both contain data. Tenora blocks automatic combination and requires an evidence-bound starting-copy choice.
-8. [x] Add explicit Debug-only lifecycle wiring and content-free status/recovery UX without
-   changing production gates.
-9. [x] Connect existing-cloud adoption to a separate destructive Debug-only confirmation
+8. [x] Add lifecycle wiring and content-free status/recovery UX.
+9. [x] Connect existing-cloud adoption to a separate destructive confirmation
    and continue incremental sync from its durable completion checkpoint.
 10. [x] Add a Debug-only, content-free signed-device validation checklist without changing
     any production gate.
 11. [x] Add a portable, content-free validation report for the signed-device rollout gate.
-12. Keep notes/calendar upload behind separate explicit controls.
+12. [x] Limit default scope to task/habit records. Saved, device settings, working hours,
+    transition/focus state, and calendar events remain local; task notes travel with tasks.
 
 ### Tests
 

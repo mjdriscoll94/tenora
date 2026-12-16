@@ -649,3 +649,26 @@ It can show which checks a device reached without revealing what the user stored
 may import the other device's report and verify that the reports represent distinct roles,
 are both complete, and reached the same later cloud checkpoint. Manual comparison of the
 actual device contents and the signed-device gate are still required.
+
+## D-041 — Enable consent-based personal sync for the signed cross-device beta
+
+**Decision:** Enable setup, read, and write execution in signed builds while retaining the
+existing account, backup, inventory, and explicit starting-copy boundaries. Signing in is
+not consent to upload. The first device must deliberately seed an empty private cloud copy;
+a later device must separately confirm replacing its local task/habit copy before ongoing
+reconciliation begins. Automatic merge remains unavailable.
+
+**Cadence:** A completed setup reconciles on foreground/account changes, shortly after a
+local task or habit mutation, every 60 seconds while active, and on manual request. iOS
+suspension remains authoritative: the next foreground activation catches up. This uses the
+proven cursor RPC rather than introducing a second Realtime protocol during beta.
+
+**Scope:** Tasks (including their notes and continuity fields), habits, habit completions,
+and retained legacy progress/unlocks synchronize privately to the authenticated owner.
+Saved captures/media, calendar events, settings, working hours, attention preferences,
+transition plans, and focus state remain local. Raw server tables remain unavailable to
+mobile roles; owner identity is derived inside authenticated RPCs.
+
+**Rollback:** The three compile-time gates remain an emergency stop. Disabling them makes
+the lifecycle inert without deleting local data or the server copy. Debug validation
+reports remain separate evidence and never enable synchronization.

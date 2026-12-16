@@ -2664,6 +2664,9 @@ struct PersonalSyncExecutionPolicy: Equatable, Sendable {
     let allowRead: Bool
     let allowWrite: Bool
 
+    static let disabled = PersonalSyncExecutionPolicy(allowRead: false, allowWrite: false)
+    static let readWrite = PersonalSyncExecutionPolicy(allowRead: true, allowWrite: true)
+
     static var production: PersonalSyncExecutionPolicy {
         PersonalSyncExecutionPolicy(
             allowRead: TenoraFeatures.personalSyncReadEnabled,

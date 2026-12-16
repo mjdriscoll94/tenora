@@ -7,13 +7,15 @@ enum TenoraFeatures {
     static let agentBridgeEnabled = false
     #endif
 
-    /// Emergency gates remain off until reconciliation and multi-device tests pass.
-    static let personalSyncSetupEnabled = false
-    static let personalSyncReadEnabled = false
-    static let personalSyncWriteEnabled = false
+    /// Production personal sync is still consent-gated in Data & Privacy. These switches
+    /// make the proven coordinator available; they do not bypass sign-in, the verified
+    /// safety backup, or the explicit starting-copy decision.
+    static let personalSyncSetupEnabled = true
+    static let personalSyncReadEnabled = true
+    static let personalSyncWriteEnabled = true
 
-    /// A second, deliberately awkward gate for signed development-device testing.
-    /// Release builds can never satisfy it, and a normal Debug launch remains local-only.
+    /// A second, deliberately awkward gate for the content-free signed-device validation
+    /// tools. Release builds can never expose those testing controls.
     static let personalSyncDevelopmentArgument = "-enable-development-personal-sync"
 
     static var personalSyncDevelopmentEnabled: Bool {
@@ -26,5 +28,11 @@ enum TenoraFeatures {
 
     static var personalSyncSetupAvailable: Bool {
         personalSyncSetupEnabled || personalSyncDevelopmentEnabled
+    }
+
+    static var personalSyncExecutionAvailable: Bool {
+        personalSyncDevelopmentEnabled
+            || (personalSyncSetupEnabled
+                && (personalSyncReadEnabled || personalSyncWriteEnabled))
     }
 }

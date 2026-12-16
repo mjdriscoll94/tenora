@@ -11,8 +11,8 @@ struct AccountSettingsView: View {
             statusSection
             actionSection
             Section("Privacy") {
-                Text("An account identifies you as an adult. It does not create a household, share tasks, or upload your local data.")
-                Text("Your tasks, habits, calendar choices, working hours, focus state, and settings remain on this device in this release.")
+                Text("Signing in identifies you as an adult but does not upload personal data by itself. Personal Sync starts only after you create a safety backup and choose the starting copy in Data & Privacy.")
+                Text("Personal Sync covers tasks, habits, and check-in history. Saved captures, calendar events, working hours, attention preferences, and device settings remain local.")
             }
         }
         .tenoraAdaptiveScrollContent(maxWidth: 720)
@@ -93,6 +93,9 @@ struct AccountSettingsView: View {
                     Button("Sign out instead") { showingSignOutConfirmation = true }
                 }
             case .authenticated:
+                NavigationLink("Manage personal sync") {
+                    DataPrivacySettingsView()
+                }
                 Button("Sign out on this device") { showingSignOutConfirmation = true }
             case .localOnly, .restoring:
                 EmptyView()

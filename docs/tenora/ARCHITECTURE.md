@@ -1,7 +1,7 @@
 # Tenora Family Transition — Architecture Audit and Recommendation
 
 **Audit date:** December 16, 2026
-**Scope:** Consolidated build 8 integration candidate, including Saved, household collaboration, and the development-only private sync pilot.
+**Scope:** Consolidated build 8 integration candidate, including Saved, household collaboration, universal iPad/Mac surfaces, and consent-based private task/habit sync.
 
 ## Executive recommendation
 
@@ -88,7 +88,8 @@ attention state remain outside those household screens.
 - A private `auth.users` trigger maps each Supabase Auth UUID to a stable Tenora UUID; the provider UUID is never used as the local profile or future record owner ID.
 - Local account/profile associations are explicit, durable, and recoverable. They do not copy or upload local records.
 - Cross-profile restores lock the productivity UI and clear destination widget snapshots before activating another local namespace.
-- The outbox remains profile-scoped and has no network consumer.
+- The outbox remains profile-scoped. After explicit sync setup, the production lifecycle
+  consumes supported personal mutations through owner-derived authenticated RPCs.
 
 The implementation and operational lifecycle are detailed in
 [ACCOUNT_LIFECYCLE.md](ACCOUNT_LIFECYCLE.md).
@@ -144,15 +145,16 @@ in-memory store, writes a pre-restore recovery backup in Application Support, th
 live SwiftData records inside a transaction. The UI requires explicit confirmation and
 reloads stores, transition plans, and focus afterward.
 
-Before any future personal upload, `PersonalSyncPreparationService` writes and reopens a
+Before the first personal upload, `PersonalSyncPreparationService` writes and reopens a
 complete backup in a profile-scoped Application Support directory. It then creates a
 separate versioned report containing only counts, state totals, and stable SHA-256
 fingerprints for IDs, record content, metadata, transitions, and pending mutations. The
 report exposes no raw identifiers or user content. Consistency issues make the report not
 ready but do not remove the recovery backup. Both artifacts are removed during local-data
-deletion, and restore invalidates the prior report. An explicitly opted-in Debug lifecycle
-now consumes these artifacts before test uploads; normal Debug launches and every Release
-build remain local-only.
+deletion, and restore invalidates the prior report. The production-beta lifecycle consumes
+these artifacts before the first upload. It synchronizes tasks, habits, completions, and
+retained legacy progress/unlocks after explicit setup; Saved, settings, working hours,
+transition plans, focus state, and EventKit data remain local.
 
 Remaining gaps:
 
@@ -593,7 +595,7 @@ reordering or discarding them.
 | Risk | Severity | Evidence | Mitigation |
 |---|---|---|---|
 | SwiftData evolution loses or rejects released stores | Critical after first public release | V1 and a generated legacy-store test exist; pre-release historical fixtures were waived because development data may be discarded | Capture immutable release fixtures before V2 and require upgrade/retry tests for every post-release schema change |
-| Privacy leak across adults/households | Critical | Local personal metadata and owner-derived server RLS now exist; the client transport and consent flow remain disabled | Keep raw-table grants closed, preserve explicit scope, and require adversarial cross-tenant tests for every command/transport change |
+| Privacy leak across adults/households | Critical | Local personal metadata, explicit consent, and owner-derived server RLS exist; the signed beta now exercises the client transport | Keep raw-table grants closed, preserve explicit scope, and require adversarial cross-tenant tests plus signed multi-account checks for every command/transport change |
 | Existing records accidentally become shared | Critical | No current notion of personal vs shared | Backfill personal only; explicit share confirmation; migration tests |
 | Whole-snapshot overwrite/data loss | Critical | Agent Bridge replaces one JSON snapshot | New incremental protocol with versions, mutations, tombstones, cursors |
 | Fragmented local state is omitted from migration | High | SwiftData + multiple defaults suites + Keychain + EventKit | Formal data inventory, settings repository, export schema, per-key tests |
