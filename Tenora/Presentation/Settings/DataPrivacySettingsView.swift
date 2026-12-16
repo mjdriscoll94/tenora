@@ -14,8 +14,10 @@ struct DataPrivacySettingsView: View {
     @State private var showingExporter = false
     @State private var exportDocument = TenoraExportDocument(data: Data())
     @State private var showingSyncValidationExporter = false
+    @State private var showingSyncValidationImporter = false
     @State private var syncValidationDocument = TenoraExportDocument(data: Data())
     @State private var syncValidationFilename = "Tenora Sync Validation"
+    @State private var syncValidationPairSummary: PersonalSyncValidationPairSummary?
     @State private var showingImporter = false
     @State private var pendingRestore: TenoraBackupPayload?
     @State private var showingRestoreConfirmation = false
@@ -106,6 +108,9 @@ struct DataPrivacySettingsView: View {
             loadSyncBootstrapSelection()
             personalSyncLifecycle.inspect(accountUserID: account.authenticatedAdult?.userID)
         }
+        .onChange(of: personalSyncLifecycle.validationRun) { _, _ in
+            syncValidationPairSummary = nil
+        }
         .fileExporter(
             isPresented: $showingExporter,
             document: exportDocument,
@@ -126,6 +131,12 @@ struct DataPrivacySettingsView: View {
         }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
             handleImport(result)
+        }
+        .fileImporter(
+            isPresented: $showingSyncValidationImporter,
+            allowedContentTypes: [.json]
+        ) { result in
+            handleSyncValidationImport(result)
         }
         .confirmationDialog(
             "Replace current Tenora data with this backup?",
@@ -469,8 +480,23 @@ struct DataPrivacySettingsView: View {
                     prepareSyncValidationExport(run)
                 }
 
+                Button("Compare another device's report") {
+                    showingSyncValidationImporter = true
+                }
+                .disabled(!run.isComplete)
+
+                if let summary = syncValidationPairSummary {
+                    Label("Both device reports reached the same checkpoint", systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(Color.tenoraForest)
+                    LabeledContent(
+                        "Shared cloud checkpoint",
+                        value: "\(summary.sharedCheckpointRevision)"
+                    )
+                }
+
                 Button("Reset validation checklist", role: .destructive) {
                     personalSyncLifecycle.resetValidation()
+                    syncValidationPairSummary = nil
                 }
             } else {
                 Text("Track this device's two-device test without saving task or habit content.")
@@ -507,6 +533,26 @@ struct DataPrivacySettingsView: View {
             showingSyncValidationExporter = true
         } catch {
             statusMessage = "Tenora couldn't prepare the sync validation report."
+        }
+    }
+
+    private func handleSyncValidationImport(_ result: Result<URL, Error>) {
+        do {
+            guard let run = personalSyncLifecycle.validationRun else { return }
+            let url = try result.get()
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            let local = PersonalSyncValidationReport(run: run)
+            let other = try PersonalSyncValidationReport.decode(Data(contentsOf: url))
+            syncValidationPairSummary = try PersonalSyncValidationPairValidator.compare(
+                local,
+                with: other
+            )
+            statusMessage = "Both completed reports reached the same private cloud checkpoint."
+        } catch {
+            syncValidationPairSummary = nil
+            statusMessage = (error as? LocalizedError)?.errorDescription
+                ?? "Tenora couldn't compare that sync validation report."
         }
     }
 

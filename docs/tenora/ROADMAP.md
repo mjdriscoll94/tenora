@@ -6,7 +6,7 @@
 ## Consolidated integration status
 
 Build 8 combines the previously separated personal-beta, household, and private-sync
-validation work on `codex/tenora-integration`. The automated integration gate is 248 unit
+validation work on `codex/tenora-integration`. The automated integration gate is 252 unit
 tests plus 23 UI tests. Release builds keep private personal sync disabled; household
 cloud features still require an authenticated adult and remain separate from local
 personal records.
@@ -42,7 +42,7 @@ deployment, signing change, cloud enablement, or household-data path is part of 
 
 **Status:** Complete. The local schema, backup/restore, profile isolation, repository
 boundaries, widget isolation, and regression gates are in place. The consolidated unit
-suite contains 248 passing tests.
+suite contains 252 passing tests.
 
 ### Step 02 — Adult authentication
 

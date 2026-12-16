@@ -93,6 +93,11 @@ implemented. Production setup, cloud reads, and cloud writes remain disabled.
 - Once replacement completes, its durable checkpoint proves the second device's starting
   copy and later foreground runs continue from the saved cursor. A completed first-upload
   session similarly remains valid after its own upload makes the cloud nonempty.
+- Each device can import the other device's content-free validation report. Tenora rejects
+  unsupported files, duplicate device roles, incomplete checklists, invalid checkpoint
+  progress, and reports that did not reach the same latest cloud revision. A successful
+  comparison retains only the shared checkpoint in memory and does not import account IDs,
+  record IDs, hashes, payloads, or user content.
 
 ## Safety gates
 
@@ -144,14 +149,19 @@ argument to the shared scheme.
    loss, duplication, or replacement.
 4. Exercise force-quit during upload/download, retry, conflict, account switching, and
    local backup recovery. Confirm recovery and convergence on each device's checklist.
-   Export a validation report from each device, then remove the local launch argument.
+   Export a validation report from each device.
+5. On either device, choose **Compare another device's report** and import the other
+   device's report. Confirm Tenora reports the same shared cloud checkpoint, visually
+   compare the actual tasks and habits on both devices, then remove the local launch
+   argument.
 
 The checklist advances its first two items only from monotonic cloud checkpoints. The
-last two items remain manual because only the tester can compare physical devices and
-confirm the interrupted operation recovered. Its stored evidence contains no account or
-record identifiers and no private content. The exported JSON is narrower still: it omits
-the local run and profile identifiers and contains only the role, timestamps, checkpoint
-revisions, and pass/fail flags.
+last two checklist items remain manual because only the tester can compare physical devices
+and confirm the interrupted operation recovered. Report comparison verifies role,
+completion, and matching monotonic cloud checkpoints, but it does not claim that private
+content matches. Stored evidence contains no account or record identifiers and no private
+content. The exported JSON is narrower still: it omits the local run and profile identifiers
+and contains only the role, timestamps, checkpoint revisions, and pass/fail flags.
 
 This signed-device matrix must pass against the development Supabase project before any
 production gate is considered.

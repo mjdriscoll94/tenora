@@ -25,7 +25,7 @@ tasks and routines, and the development-only private personal-sync validation ha
 No Release build enables private personal sync, and no personal item becomes household
 data implicitly.
 
-Automated integration verification covers 248 unit tests and 23 UI tests. The relaunch
+Automated integration verification covers 252 unit tests and 23 UI tests. The relaunch
 test uses an isolated disk-backed test store, proving real persistence across process
 launches without reading or modifying the simulator's production data. The final unsigned
 Release build result and exact result bundles are recorded in
@@ -1119,3 +1119,43 @@ Verification:
 distribution archive and a short physical-Mac acceptance pass remain release operations,
 not implementation blockers. Cross-device personal sync is intentionally not enabled by
 this phase.
+
+## Universal continuity rollout — Phase 3 implementation complete
+
+**Date:** December 16, 2026
+
+- Extended the existing development-only private-sync acceptance flow across iPhone, iPad,
+  and Mac without changing the source of truth or enabling production cloud collection.
+- Added strict decoding and comparison for the two portable, content-free validation
+  reports. Tenora now requires distinct first/second-device roles, a complete recovery and
+  convergence checklist on each device, valid forward-moving cursor evidence, and the same
+  latest cloud checkpoint.
+- Added **Compare another device's report** to the development sync test in Data & Privacy.
+  A successful comparison displays the shared checkpoint; a stale, incomplete, duplicate-
+  role, unsupported, or mismatched report gives a specific recovery message.
+- Kept report comparison privacy-preserving. It does not import or persist account IDs,
+  local profile IDs, record IDs, hashes, mutation payloads, task titles, habit names, notes,
+  or other user content. The shared checkpoint summary exists only in the current view.
+- Reviewed the current Supabase changelog. Supabase Swift 3 remains a public alpha with
+  breaking API changes, so Tenora remains pinned to stable Supabase Swift 2.55.4 for this
+  acceptance phase.
+- Preserved every production safeguard: `personalSyncSetupEnabled`,
+  `personalSyncReadEnabled`, and `personalSyncWriteEnabled` remain false; Release builds
+  cannot activate the development lifecycle; no shared scheme contains the opt-in launch
+  argument.
+
+Verification:
+
+- Focused `PersonalSyncFoundationTests`: 59 tests passed with 0 failures.
+- Full iOS unit target: 252 tests passed with 0 failures.
+- Mac Catalyst build-for-testing passed for the complete app, widget, share extension,
+  unit-test bundle, and UI-test bundle.
+- Unsigned generic iOS Release build passed, confirming the new comparison path compiles
+  while the development sync lifecycle remains unavailable in Release.
+- No Supabase migration, grant, RLS policy, hosted data, or project setting changed in this
+  phase.
+
+**Disposition:** Phase 3's cross-platform continuity implementation and automated proof are
+complete. Activation remains correctly blocked on the documented signed same-account
+two-device exercise and production privacy/operations gates; code completion is not treated
+as permission to upload personal data.

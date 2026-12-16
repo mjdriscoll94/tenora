@@ -1323,6 +1323,89 @@ struct PersonalSyncValidationReport: Codable, Equatable, Sendable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(self)
     }
+
+    static func decode(_ data: Data) throws -> PersonalSyncValidationReport {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(PersonalSyncValidationReport.self, from: data)
+    }
+}
+
+struct PersonalSyncValidationPairSummary: Equatable, Sendable {
+    let sharedCheckpointRevision: Int64
+    let firstDeviceGeneratedAt: Date
+    let secondDeviceGeneratedAt: Date
+}
+
+enum PersonalSyncValidationPairError: LocalizedError, Equatable {
+    case invalidFormat
+    case unsupportedVersion
+    case duplicateDeviceRole
+    case incompleteDevice(PersonalSyncValidationDeviceRole)
+    case invalidCheckpoint(PersonalSyncValidationDeviceRole)
+    case checkpointMismatch
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidFormat:
+            "That file is not a Tenora sync validation report."
+        case .unsupportedVersion:
+            "That sync validation report was created by an unsupported Tenora version."
+        case .duplicateDeviceRole:
+            "Choose the report from the other validation device."
+        case .incompleteDevice(let role):
+            "The \(role.displayName.lowercased()) report has not completed every validation check."
+        case .invalidCheckpoint(let role):
+            "The \(role.displayName.lowercased()) report does not contain a valid later cloud checkpoint."
+        case .checkpointMismatch:
+            "The two devices have not reached the same cloud checkpoint yet. Sync both devices again and export fresh reports."
+        }
+    }
+}
+
+enum PersonalSyncValidationPairValidator {
+    static func compare(
+        _ local: PersonalSyncValidationReport,
+        with other: PersonalSyncValidationReport
+    ) throws -> PersonalSyncValidationPairSummary {
+        try validate(local)
+        try validate(other)
+        guard local.deviceRole != other.deviceRole else {
+            throw PersonalSyncValidationPairError.duplicateDeviceRole
+        }
+
+        let first = local.deviceRole == .firstDevice ? local : other
+        let second = local.deviceRole == .secondDevice ? local : other
+        guard first.latestCursorRevision == second.latestCursorRevision,
+              let sharedCheckpointRevision = first.latestCursorRevision else {
+            throw PersonalSyncValidationPairError.checkpointMismatch
+        }
+
+        return PersonalSyncValidationPairSummary(
+            sharedCheckpointRevision: sharedCheckpointRevision,
+            firstDeviceGeneratedAt: first.generatedAt,
+            secondDeviceGeneratedAt: second.generatedAt
+        )
+    }
+
+    private static func validate(_ report: PersonalSyncValidationReport) throws {
+        guard report.format == PersonalSyncValidationReport.format else {
+            throw PersonalSyncValidationPairError.invalidFormat
+        }
+        guard report.version == PersonalSyncValidationReport.currentVersion else {
+            throw PersonalSyncValidationPairError.unsupportedVersion
+        }
+        guard report.isComplete else {
+            throw PersonalSyncValidationPairError.incompleteDevice(report.deviceRole)
+        }
+        guard report.generatedAt.timeIntervalSince(report.startedAt) >= -0.001,
+              let baseline = report.baselineCursorRevision,
+              let latest = report.latestCursorRevision,
+              baseline >= 0,
+              latest > baseline else {
+            throw PersonalSyncValidationPairError.invalidCheckpoint(report.deviceRole)
+        }
+    }
 }
 
 enum PersonalSyncValidationRepositoryError: Error, Equatable {

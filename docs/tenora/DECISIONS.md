@@ -645,5 +645,7 @@ and completion flags only. It deliberately excludes the local run ID, local prof
 account ID, record IDs, hashes, payloads, and all user content.
 
 **Use:** The report is a troubleshooting and rollout artifact, not cryptographic proof.
-It can show which checks a device reached without revealing what the user stored. Manual
-comparison of both devices and the signed-device gate are still required.
+It can show which checks a device reached without revealing what the user stored. Tenora
+may import the other device's report and verify that the reports represent distinct roles,
+are both complete, and reached the same later cloud checkpoint. Manual comparison of the
+actual device contents and the signed-device gate are still required.

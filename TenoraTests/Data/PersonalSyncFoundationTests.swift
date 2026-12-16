@@ -2671,6 +2671,155 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertFalse(object.keys.contains("contentHash"))
     }
 
+    func testSignedDeviceValidationReportRoundTripsForCrossDeviceComparison() throws {
+        let start = Date(timeIntervalSince1970: 1_900_000_000)
+        let run = PersonalSyncValidationRun.start(
+            role: .firstDevice,
+            cursorRevision: 10,
+            at: start
+        )
+        .observing(cursorRevision: 14, at: start.addingTimeInterval(10))
+        .confirmingInterruptionRecovery(at: start.addingTimeInterval(20))
+        .confirmingConvergence(at: start.addingTimeInterval(30))
+        let report = PersonalSyncValidationReport(
+            run: run,
+            generatedAt: start.addingTimeInterval(40)
+        )
+
+        XCTAssertEqual(
+            try PersonalSyncValidationReport.decode(report.encodedData()),
+            report
+        )
+    }
+
+    func testSignedDeviceValidationPairRequiresCompletedDistinctRolesAtSameCheckpoint() throws {
+        let start = Date(timeIntervalSince1970: 1_900_000_000)
+        let first = completeValidationReport(
+            role: .firstDevice,
+            baseline: 4,
+            latest: 9,
+            start: start
+        )
+        let second = completeValidationReport(
+            role: .secondDevice,
+            baseline: 7,
+            latest: 9,
+            start: start.addingTimeInterval(60)
+        )
+
+        let summary = try PersonalSyncValidationPairValidator.compare(first, with: second)
+
+        XCTAssertEqual(summary.sharedCheckpointRevision, 9)
+        XCTAssertEqual(summary.firstDeviceGeneratedAt, first.generatedAt)
+        XCTAssertEqual(summary.secondDeviceGeneratedAt, second.generatedAt)
+        XCTAssertEqual(
+            try PersonalSyncValidationPairValidator.compare(second, with: first),
+            summary
+        )
+    }
+
+    func testSignedDeviceValidationPairRejectsDuplicateRoleAndCheckpointMismatch() throws {
+        let start = Date(timeIntervalSince1970: 1_900_000_000)
+        let first = completeValidationReport(
+            role: .firstDevice,
+            baseline: 2,
+            latest: 5,
+            start: start
+        )
+        let duplicate = completeValidationReport(
+            role: .firstDevice,
+            baseline: 3,
+            latest: 5,
+            start: start.addingTimeInterval(60)
+        )
+        let mismatched = completeValidationReport(
+            role: .secondDevice,
+            baseline: 4,
+            latest: 6,
+            start: start.addingTimeInterval(120)
+        )
+
+        XCTAssertThrowsError(
+            try PersonalSyncValidationPairValidator.compare(first, with: duplicate)
+        ) { error in
+            XCTAssertEqual(error as? PersonalSyncValidationPairError, .duplicateDeviceRole)
+        }
+        XCTAssertThrowsError(
+            try PersonalSyncValidationPairValidator.compare(first, with: mismatched)
+        ) { error in
+            XCTAssertEqual(error as? PersonalSyncValidationPairError, .checkpointMismatch)
+        }
+    }
+
+    func testSignedDeviceValidationPairRejectsIncompleteOrInvalidCheckpointEvidence() throws {
+        let start = Date(timeIntervalSince1970: 1_900_000_000)
+        let complete = completeValidationReport(
+            role: .firstDevice,
+            baseline: 4,
+            latest: 8,
+            start: start
+        )
+        let incomplete = PersonalSyncValidationReport(
+            run: PersonalSyncValidationRun.start(
+                role: .secondDevice,
+                cursorRevision: 8,
+                at: start.addingTimeInterval(60)
+            ),
+            generatedAt: start.addingTimeInterval(70)
+        )
+
+        XCTAssertThrowsError(
+            try PersonalSyncValidationPairValidator.compare(complete, with: incomplete)
+        ) { error in
+            XCTAssertEqual(
+                error as? PersonalSyncValidationPairError,
+                .incompleteDevice(.secondDevice)
+            )
+        }
+
+        var tamperedObject = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: complete.encodedData()) as? [String: Any]
+        )
+        tamperedObject["baselineCursorRevision"] = 8
+        tamperedObject["latestCursorRevision"] = 8
+        let tamperedData = try JSONSerialization.data(withJSONObject: tamperedObject)
+        let tampered = try PersonalSyncValidationReport.decode(tamperedData)
+        let validSecond = completeValidationReport(
+            role: .secondDevice,
+            baseline: 5,
+            latest: 8,
+            start: start.addingTimeInterval(120)
+        )
+        XCTAssertThrowsError(
+            try PersonalSyncValidationPairValidator.compare(tampered, with: validSecond)
+        ) { error in
+            XCTAssertEqual(
+                error as? PersonalSyncValidationPairError,
+                .invalidCheckpoint(.firstDevice)
+            )
+        }
+    }
+
+    private func completeValidationReport(
+        role: PersonalSyncValidationDeviceRole,
+        baseline: Int64,
+        latest: Int64,
+        start: Date
+    ) -> PersonalSyncValidationReport {
+        let run = PersonalSyncValidationRun.start(
+            role: role,
+            cursorRevision: baseline,
+            at: start
+        )
+        .observing(cursorRevision: latest, at: start.addingTimeInterval(10))
+        .confirmingInterruptionRecovery(at: start.addingTimeInterval(20))
+        .confirmingConvergence(at: start.addingTimeInterval(30))
+        return PersonalSyncValidationReport(
+            run: run,
+            generatedAt: start.addingTimeInterval(40)
+        )
+    }
+
     func testSignedDeviceValidationIsProfileIsolatedAndCannotRegress() throws {
         let suiteName = "PersonalSyncValidationIsolation.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

@@ -205,7 +205,7 @@ Remaining gaps:
 
 - App and widget privacy manifests declare UserDefaults access and no tracking.
 - App icon, logo, theme colors, and habit assets are bundled.
-- The consolidated build 8 gate passes 248 unit tests and 23 UI tests, including isolated disk-backed relaunch coverage.
+- The consolidated build 8 gate passes 252 unit tests and 23 UI tests, including isolated disk-backed relaunch coverage.
 - Agent Bridge has a lockfile, six Node tests, a TypeScript build, Dockerfile, Render blueprint, and GitHub Actions workflow.
 
 ### Partially implemented
@@ -219,7 +219,7 @@ Remaining gaps:
 | Backend authorization | Supabase Auth identities, normalized households/memberships/invitations/shared records, command functions, RLS, immutable history, and development authorization suites | Staging/production adversarial verification, monitoring, backup drills, and incident procedures remain |
 | Data portability | Versioned/checksummed backup, validated restore with recovery copy, legacy export import, and destructive local reset | Physical-device drill and cloud export/deletion orchestration remain |
 | Gamification | Legacy persistence entities and fields | Current UI/engine intentionally suppress XP/levels; no migration contract documents prior values |
-| Test automation | 248 unit and 23 UI tests are green; backend CI, migration/RLS suites, legacy-store, backup/restore, and sync-conflict regressions exist | No iOS GitHub Actions workflow, no released-binary fixture matrix, and signed multi-user/multi-device gates remain |
+| Test automation | 252 unit and 23 UI tests are green; backend CI, migration/RLS suites, legacy-store, backup/restore, and sync-conflict regressions exist | No iOS GitHub Actions workflow, no released-binary fixture matrix, and signed multi-user/multi-device gates remain |
 | Calendar connection | Reads local calendars, filter/buffer settings | No writes, shared household calendar, provider-to-server integration, or privacy-safe availability sync |
 
 ### Missing
