@@ -306,7 +306,12 @@ final class UserDefaultsPersonalSyncBootstrapSessionRepository: PersonalSyncBoot
         return session
     }
 
-    func save(_ session: PersonalSyncBootstrapSession) throws {
+    func save(_ incoming: PersonalSyncBootstrapSession) throws {
+        try validate(incoming)
+        // Compare the same persisted representation on both sides. Encoding dates
+        // in milliseconds can shift an in-memory Date by a floating-point ULP.
+        let data = try encoder.encode(incoming)
+        let session = try decoder.decode(PersonalSyncBootstrapSession.self, from: data)
         try validate(session)
         if let current = try load(accountUserID: session.accountUserID) {
             guard current.sessionID == session.sessionID,
@@ -330,7 +335,7 @@ final class UserDefaultsPersonalSyncBootstrapSessionRepository: PersonalSyncBoot
                 throw PersonalSyncBootstrapSessionRepositoryError.invalidPhaseTransition
             }
         }
-        defaults.set(try encoder.encode(session), forKey: storageKey)
+        defaults.set(data, forKey: storageKey)
     }
 
     func clear() {
@@ -517,7 +522,8 @@ enum PersonalSyncPreparationService {
             transitionPlans: transitionPlans,
             defaults: defaults,
             bundle: bundle,
-            now: now
+            now: now,
+            savedArchive: try SavedCaptureRepository(profileID: profileID).archive()
         )
         _ = try TenoraDataArchive.decode(backup)
 
@@ -925,7 +931,12 @@ final class UserDefaultsPersonalSyncCloudReplacementSessionRepository:
         return session
     }
 
-    func save(_ session: PersonalSyncCloudReplacementSession) throws {
+    func save(_ incoming: PersonalSyncCloudReplacementSession) throws {
+        try validate(incoming)
+        // Compare the same persisted representation on both sides. Encoding dates
+        // in milliseconds can shift an in-memory Date by a floating-point ULP.
+        let data = try encoder.encode(incoming)
+        let session = try decoder.decode(PersonalSyncCloudReplacementSession.self, from: data)
         try validate(session)
         if let current = try load(accountUserID: session.accountUserID) {
             guard current.sessionID == session.sessionID,
@@ -945,7 +956,7 @@ final class UserDefaultsPersonalSyncCloudReplacementSessionRepository:
                 throw PersonalSyncCloudReplacementSessionRepositoryError.invalidPhaseTransition
             }
         }
-        defaults.set(try encoder.encode(session), forKey: storageKey)
+        defaults.set(data, forKey: storageKey)
     }
 
     func clear() {

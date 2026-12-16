@@ -2,6 +2,98 @@ import XCTest
 
 final class AttentionLoopUITests: XCTestCase {
     @MainActor
+    func testHabitDateControlsAtLargestTextSizeInDarkMode() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-habit-tracker-test", "-saved-dark-mode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let day = app.staticTexts["habit-selected-day-label"]
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        app.buttons["habit-next-day"].tap()
+        XCTAssertEqual(day.label, "Tomorrow")
+        app.buttons["habit-return-today"].tap()
+        XCTAssertEqual(day.label, "Today")
+        app.buttons["habit-previous-day"].tap()
+        XCTAssertEqual(day.label, "Yesterday")
+        app.buttons["habit-return-today"].tap()
+        XCTAssertEqual(day.label, "Today")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Habit date controls with accessibility text in dark mode"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    @MainActor
+    func testHabitDatesMoveForwardAndReturnToToday() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-habit-tracker-test"]
+        app.launch()
+        let day = app.staticTexts["habit-selected-day-label"]
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        XCTAssertEqual(day.label, "Today")
+        let previous = app.buttons["habit-previous-day"]
+        let next = app.buttons["habit-next-day"]
+        let today = app.buttons["habit-return-today"]
+        previous.tap()
+        XCTAssertEqual(day.label, "Yesterday")
+        next.tap()
+        XCTAssertEqual(day.label, "Today")
+        next.tap()
+        XCTAssertEqual(day.label, "Tomorrow")
+        let futureCheckIn = app.buttons["habit-toggle-Read 20 Minutes"]
+        XCTAssertTrue(futureCheckIn.exists)
+        XCTAssertFalse(futureCheckIn.isEnabled)
+        today.tap()
+        XCTAssertEqual(day.label, "Today")
+        previous.tap()
+        previous.tap()
+        today.tap()
+        XCTAssertEqual(day.label, "Today")
+        XCTAssertTrue(app.buttons["habit-toggle-Read 20 Minutes"].isEnabled)
+        for _ in 0..<8 { next.tap() }
+        today.tap()
+        XCTAssertEqual(day.label, "Today")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Habit date controls and list"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    @MainActor
+    func testHabitSwipeDeleteRequiresConfirmationAndKeepsOtherHabits() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-habit-tracker-test"]
+        app.launch()
+        let habit = app.buttons["habit-detail-Read 20 Minutes"]
+        XCTAssertTrue(habit.waitForExistence(timeout: 5))
+        if !habit.isHittable { app.swipeUp() }
+        habit.swipeLeft()
+        let swipe = XCTAttachment(screenshot: app.screenshot())
+        swipe.name = "Habit swipe to delete"
+        swipe.lifetime = .keepAlways
+        add(swipe)
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["Delete Read 20 Minutes?"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["This permanently deletes the habit and all its check-in history. This can’t be undone."].exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(habit.exists)
+        habit.swipeLeft()
+        app.buttons["Delete"].tap()
+        let confirmation = XCTAttachment(screenshot: app.screenshot())
+        confirmation.name = "Habit deletion confirmation"
+        confirmation.lifetime = .keepAlways
+        add(confirmation)
+        app.buttons["Delete Habit"].tap()
+        XCTAssertTrue(habit.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["habit-detail-Drink Water"].exists)
+
+        app.buttons["habit-detail-Drink Water"].tap()
+        app.buttons["Habit options"].tap()
+        app.buttons["trash"].tap()
+        app.alerts.buttons["Delete Habit"].tap()
+        XCTAssertTrue(app.staticTexts["A clearer way to keep track"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testHabitTrackerShowsPracticalProgressWithoutGameLanguage() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-habit-tracker-test"]

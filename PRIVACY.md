@@ -1,8 +1,16 @@
 # Tenora Privacy Policy
 
-Last updated: September 30, 2026
+Last updated: December 2, 2026
 
 Tenora is designed to keep its core task and attention data on the user's device. Tasks, notes, schedules, working hours, recovery context, and preference settings are stored locally by the app.
+
+## Saved thoughts and media
+
+Saved captures, photos, voice recordings, transcripts, topics, and search history are stored in a private local profile. Photo text recognition and supported voice transcription run on-device. Tenora requires on-device speech recognition and does not fall back to sending recordings to a server when it is unavailable. Microphone and speech permissions are requested only when those features are used. The system photo picker gives Tenora access only to photos the user selects.
+
+The Save to Tenora extension places selected text, web links, and photos in a local, profile-bound inbox. Opening Tenora imports those items into that profile's Saved collection. Saved content is not automatically shared with a household. Sharing a copy or creating a household task requires an explicit preview and action. Cloud assistance is not enabled in this build.
+
+Saved captures and media are included in Tenora backups. Deleted captures remain recoverable for 30 days unless permanently deleted earlier, and are excluded from search, suggestions, and reminders. Exported backups and previously shared copies are independent of the active collection; deleting a capture does not remove copies the user has already exported or shared.
 
 ## Calendar access
 

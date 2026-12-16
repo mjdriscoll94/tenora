@@ -10,16 +10,20 @@ struct HabitDashboardView: View {
 
     @EnvironmentObject private var store: HabitStore
     @EnvironmentObject private var settings: AppSettingsStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingEditor = false
     @State private var showingIntro = false
+    @State private var habitToDelete: Habit?
+    @State private var selectedHabit: Habit?
+    @State private var showingWeek = false
     @State private var scope: Scope = .scheduled
     @State private var selectedDate = Calendar.autoupdatingCurrent.startOfDay(for: Date())
 
     private let calendar = Calendar.autoupdatingCurrent
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 22) {
+        List {
+            Group {
                 dateNavigator
 
                 if store.activeHabits.isEmpty {
@@ -27,12 +31,21 @@ struct HabitDashboardView: View {
                 } else {
                     dayOverview
                     weekCard
-                    habitList
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
+            .listRowInsets(EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+
+            if !store.activeHabits.isEmpty {
+                habitList
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .background(TenoraScreenBackground())
         .navigationTitle("Habits")
@@ -42,6 +55,20 @@ struct HabitDashboardView: View {
             }
         }
         .sheet(isPresented: $showingEditor) { HabitEditorView() }
+        .navigationDestination(isPresented: $showingWeek) { HabitWeeklyView(anchorDate: selectedDate) }
+        .navigationDestination(isPresented: Binding(get: { selectedHabit != nil }, set: { if !$0 { selectedHabit = nil } })) {
+            if let selectedHabit { HabitDetailView(habit: selectedHabit) }
+        }
+        .alert(
+            "Delete \(habitToDelete?.name ?? "this habit")?",
+            isPresented: Binding(get: { habitToDelete != nil }, set: { if !$0 { habitToDelete = nil } }),
+            presenting: habitToDelete
+        ) { habit in
+            Button("Delete Habit", role: .destructive) { Task { await store.delete(habit) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This permanently deletes the habit and all its check-in history. This can’t be undone.")
+        }
         .sheet(isPresented: $showingIntro, onDismiss: { settings.habitsIntroSeen = true }) {
             HabitIntroView { settings.habitsIntroSeen = true; showingIntro = false; showingEditor = true }
         }
@@ -57,33 +84,24 @@ struct HabitDashboardView: View {
     }
 
     private var dateNavigator: some View {
-        HStack(spacing: 12) {
-            dateButton(symbol: "chevron.left", label: "Previous day", identifier: "habit-previous-day") {
-                moveSelectedDate(by: -1)
-            }
-
-            VStack(spacing: 2) {
-                Text(relativeDayTitle)
-                    .font(.caption.weight(.bold))
-                    .tracking(1)
-                    .foregroundStyle(Color.tenoraCopper)
-                    .accessibilityIdentifier("habit-selected-day-label")
-                Text(selectedDate.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                    .font(.headline)
-            }
-            .frame(maxWidth: .infinity)
-
-            if isSelectedToday {
-                dateButton(symbol: "chevron.right", label: "Next day", identifier: "habit-next-day", disabled: true) {}
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 12) {
+                    dateHeading
+                    HStack {
+                        previousDateButton
+                        Spacer()
+                        todayButton
+                        Spacer()
+                        nextDateButton
+                    }
+                }
             } else {
-                Button("Today") { selectDate(store.today) }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.tenoraForest)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityIdentifier("habit-return-today")
-
-                dateButton(symbol: "chevron.right", label: "Next day", identifier: "habit-next-day") {
-                    moveSelectedDate(by: 1)
+                HStack(spacing: 12) {
+                    previousDateButton
+                    dateHeading
+                    todayButton
+                    nextDateButton
                 }
             }
         }
@@ -91,22 +109,60 @@ struct HabitDashboardView: View {
         .tenoraCard(cornerRadius: 18)
     }
 
+    private var dateHeading: some View {
+        VStack(spacing: 2) {
+            Text(relativeDayTitle)
+                .font(.caption.weight(.bold))
+                .tracking(1)
+                .foregroundStyle(Color.tenoraCopper)
+                .accessibilityIdentifier("habit-selected-day-label")
+            Text(selectedDate.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                .font(.headline)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var previousDateButton: some View {
+        dateButton(symbol: "chevron.left", label: "Previous day", identifier: "habit-previous-day") {
+            moveSelectedDate(by: -1)
+        }
+    }
+
+    private var nextDateButton: some View {
+        dateButton(symbol: "chevron.right", label: "Next day", identifier: "habit-next-day") {
+            moveSelectedDate(by: 1)
+        }
+    }
+
+    private var todayButton: some View {
+        Button("Today") { selectDate(store.today) }
+            .buttonStyle(.plain)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.tenoraForest)
+            .fixedSize()
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .disabled(isSelectedToday)
+            .accessibilityLabel("Return to today")
+            .accessibilityIdentifier("habit-return-today")
+    }
+
     private func dateButton(
         symbol: String,
         label: String,
         identifier: String,
-        disabled: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.bold))
-                .frame(width: 42, height: 42)
+                .frame(width: 44, height: 44)
                 .background(Color.tenoraSage.opacity(0.16), in: Circle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(disabled ? Color.secondary.opacity(0.35) : Color.tenoraForest)
-        .disabled(disabled)
+        .foregroundStyle(Color.tenoraForest)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
@@ -128,8 +184,11 @@ struct HabitDashboardView: View {
                     .foregroundStyle(.white.opacity(0.74))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 4)
-            HabitProgressRing(completed: summary.completed, total: summary.scheduled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !dynamicTypeSize.isAccessibilitySize {
+                Spacer(minLength: 4)
+                HabitProgressRing(completed: summary.completed, total: summary.scheduled)
+            }
         }
         .padding(20)
         .background(TenoraNowCardBackground())
@@ -140,11 +199,13 @@ struct HabitDashboardView: View {
 
     private func dayHeadline(summary: HabitDaySummary) -> String {
         guard summary.scheduled > 0 else { return "Nothing scheduled" }
+        if isSelectedFuture { return summary.scheduled == 1 ? "1 habit planned" : "\(summary.scheduled) habits planned" }
         if summary.completed == summary.scheduled { return "All checked in" }
         return "\(summary.completed) of \(summary.scheduled) complete"
     }
 
     private func dayDetail(summary: HabitDaySummary, remaining: Int) -> String {
+        if isSelectedFuture { return "Check-ins become available on this day." }
         guard summary.scheduled > 0 else { return "Your habits are still here when their next scheduled day arrives." }
         if remaining == 0 { return isSelectedToday ? "You’re done for today. The rest can wait." : "Everything scheduled for this day was checked in." }
         if summary.completed == 0 { return isSelectedToday ? "Start with whichever one feels easiest to reach." : "You can still add any check-ins you remember." }
@@ -155,7 +216,7 @@ struct HabitDashboardView: View {
     private var weekCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                NavigationLink { HabitWeeklyView(anchorDate: selectedDate) } label: {
+                Button { showingWeek = true } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(weekTitle)
                             .font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(Color.tenoraCopper)
@@ -183,7 +244,6 @@ struct HabitDashboardView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .disabled(isFuture)
                     .accessibilityIdentifier("habit-week-day-\(calendar.component(.weekday, from: date))")
                 }
             }
@@ -212,7 +272,7 @@ struct HabitDashboardView: View {
     }
 
     private var habitList: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        Group {
             Picker("Habit view", selection: $scope) {
                 Text(isSelectedToday ? "Today" : "Selected day").tag(Scope.scheduled)
                 Text("All habits").tag(Scope.all)
@@ -236,8 +296,16 @@ struct HabitDashboardView: View {
                     HabitTrackingRow(
                         habit: habit,
                         date: selectedDate,
-                        scheduledOnDate: scheduledHabits.contains(where: { $0.id == habit.id })
+                        scheduledOnDate: scheduledHabits.contains(where: { $0.id == habit.id }),
+                        onOpen: { selectedHabit = habit }
                     )
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button { habitToDelete = habit } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        .tint(.red)
+                    }
+                    .accessibilityAction(named: "Delete habit") { habitToDelete = habit }
                 }
             }
         }
@@ -247,9 +315,14 @@ struct HabitDashboardView: View {
         calendar.isDate(selectedDate, inSameDayAs: store.today)
     }
 
+    private var isSelectedFuture: Bool {
+        calendar.startOfDay(for: selectedDate) > calendar.startOfDay(for: store.today)
+    }
+
     private var relativeDayTitle: String {
         if isSelectedToday { return "Today" }
         if calendar.isDateInYesterday(selectedDate) { return "Yesterday" }
+        if calendar.isDateInTomorrow(selectedDate) { return "Tomorrow" }
         return selectedDate.formatted(.dateTime.weekday(.wide))
     }
 
@@ -259,9 +332,7 @@ struct HabitDashboardView: View {
     }
 
     private func selectDate(_ date: Date) {
-        let today = calendar.startOfDay(for: store.today)
         let candidate = calendar.startOfDay(for: date)
-        guard candidate <= today else { return }
         withAnimation(.easeInOut(duration: 0.2)) { selectedDate = candidate }
     }
 
@@ -348,10 +419,12 @@ private struct HabitTrackingRow: View {
     let habit: Habit
     let date: Date
     let scheduledOnDate: Bool
+    let onOpen: () -> Void
 
     private var completed: Bool { store.isCompleted(habit, on: date) }
     private var tint: Color { HabitTint.color(for: habit.colorIdentifier) }
     private var isToday: Bool { Calendar.autoupdatingCurrent.isDate(date, inSameDayAs: store.today) }
+    private var isFuture: Bool { Calendar.autoupdatingCurrent.startOfDay(for: date) > Calendar.autoupdatingCurrent.startOfDay(for: store.today) }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -361,7 +434,7 @@ private struct HabitTrackingRow: View {
             }
             .frame(width: 52, height: 52)
 
-            NavigationLink { HabitDetailView(habit: habit) } label: {
+            Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(habit.name)
                         .font(.headline).foregroundStyle(.primary)
@@ -374,6 +447,8 @@ private struct HabitTrackingRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .accessibilityIdentifier("habit-detail-\(habit.name)")
+            .buttonStyle(.plain)
 
             if scheduledOnDate || completed {
                 Button {
@@ -384,7 +459,8 @@ private struct HabitTrackingRow: View {
                         .font(.system(size: 30, weight: .regular)).foregroundStyle(tint)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(completed ? "Undo completion for \(habit.name) on \(formattedDate)" : "Complete \(habit.name) on \(formattedDate)")
+                .disabled(isFuture)
+                .accessibilityLabel(isFuture ? "Check-in for \(habit.name) available on \(formattedDate)" : completed ? "Undo completion for \(habit.name) on \(formattedDate)" : "Complete \(habit.name) on \(formattedDate)")
                 .accessibilityIdentifier("habit-toggle-\(habit.name)")
             } else {
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
@@ -393,13 +469,14 @@ private struct HabitTrackingRow: View {
         .padding(15)
         .tenoraCard(cornerRadius: 18)
         .accessibilityAction(named: completed ? "Undo" : "Complete") {
-            guard scheduledOnDate || completed else { return }
+            guard !isFuture, scheduledOnDate || completed else { return }
             Task { await store.toggleCompletion(habit, on: date) }
         }
     }
 
     private var rowDetail: String {
         if completed { return isToday ? "Checked in today" : "Checked in \(formattedDate)" }
+        if isFuture && scheduledOnDate { return "Planned for \(formattedDate)" }
         if scheduledOnDate { return isToday ? store.recentConsistencyText(for: habit) : "Scheduled for \(formattedDate)" }
         return "Not scheduled for \(formattedDate)"
     }

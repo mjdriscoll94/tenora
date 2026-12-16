@@ -9,6 +9,8 @@ final class ReminderService: NSObject, ObservableObject, UNUserNotificationCente
     @Published private(set) var errorMessage: String?
     @Published var openedTaskID: UUID?
     @Published var openedHabitID: UUID?
+    @Published var openedCaptureID: UUID?
+    @Published private(set) var captureReminderWarning: String?
     var handleAction: ((UUID, String) async -> Bool)?
     var handleHabitAction: ((UUID) async -> Bool)?
     private let center = UNUserNotificationCenter.current()
@@ -20,6 +22,10 @@ final class ReminderService: NSObject, ObservableObject, UNUserNotificationCente
     private var lastZone: String?
     private var lastStatus: UNAuthorizationStatus?
     private var settings: SettingsRepository?
+    private var captureSynchronizing = false
+    private var captureRevision = 0
+    private var latestCaptures: [SavedCapture] = []
+    private var latestCaptureProfile = LocalProfileID.offline
 
     func configure(settings: SettingsRepository? = nil) {
         if let settings { self.settings = settings }
@@ -220,6 +226,12 @@ final class ReminderService: NSObject, ObservableObject, UNUserNotificationCente
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if let value = response.notification.request.content.userInfo["captureID"] as? String,
+           let profile = response.notification.request.content.userInfo["captureProfile"] as? String,
+           let id = UUID(uuidString: value) {
+            await openCapture(id, profile: profile)
+            return
+        }
         if let value = response.notification.request.content.userInfo["habitID"] as? String,
            let id = UUID(uuidString: value) {
             await processHabit(id: id, action: response.actionIdentifier)
@@ -228,6 +240,72 @@ final class ReminderService: NSObject, ObservableObject, UNUserNotificationCente
         guard let value = response.notification.request.content.userInfo["taskID"] as? String, let id = UUID(uuidString: value) else { return }
         let action = response.actionIdentifier
         await process(id: id, action: action)
+    }
+
+    private func openCapture(_ id: UUID, profile: String) {
+        guard UserDefaultsProfileRepository().activeProfileID.rawValue == profile else { return }
+        openedCaptureID = id
+    }
+
+    func synchronizeCaptures(_ captures: [SavedCapture], profileID: LocalProfileID) async {
+        latestCaptures = captures
+        latestCaptureProfile = profileID
+        captureRevision += 1
+        guard !captureSynchronizing else { return }
+        captureSynchronizing = true
+        defer { captureSynchronizing = false }
+        while true {
+            let revision = captureRevision
+            await scheduleCaptureSnapshot(latestCaptures, profileID: latestCaptureProfile)
+            if revision == captureRevision { break }
+        }
+    }
+
+    private func scheduleCaptureSnapshot(_ captures: [SavedCapture], profileID: LocalProfileID) async {
+        await refreshStatus()
+        let prefix = "tenora.saved."
+        let pending = await center.pendingNotificationRequests()
+        let now = Date()
+        let eligible = captures.filter { $0.deletedAt == nil && $0.reminder?.nextDate(after: now) != nil }
+        let currentIDs = Set(eligible.map { $0.id.uuidString })
+        let delivered = await center.deliveredNotifications()
+        center.removeDeliveredNotifications(withIdentifiers: delivered.filter {
+            $0.request.identifier.hasPrefix(prefix) && ($0.request.content.userInfo["captureProfile"] as? String != profileID.rawValue || !currentIDs.contains($0.request.content.userInfo["captureID"] as? String ?? ""))
+        }.map { $0.request.identifier })
+        let ours = pending.filter { $0.identifier.hasPrefix(prefix) }
+        guard [.authorized, .provisional, .ephemeral].contains(status) else {
+            center.removePendingNotificationRequests(withIdentifiers: ours.map(\.identifier))
+            captureReminderWarning = eligible.isEmpty ? nil : "Allow notifications in iOS Settings to receive your Saved reminders."
+            return
+        }
+        let capacity = max(0, 64 - pending.filter { !$0.identifier.hasPrefix(prefix) }.count)
+        let selected = eligible.sorted { $0.reminder!.nextDate(after: now)! < $1.reminder!.nextDate(after: now)! }.prefix(capacity)
+        var keep = Set<String>()
+        captureReminderWarning = eligible.count > capacity ? "Some Saved reminders could not fit in iOS's pending notification limit. Open Tenora again after earlier reminders arrive." : nil
+        for capture in selected {
+            guard let reminder = capture.reminder else { continue }
+            let identifier = prefix + profileID.storageComponent + "." + capture.id.uuidString
+            keep.insert(identifier)
+            let content = UNMutableNotificationContent()
+            content.title = "A thought you wanted to revisit"
+            content.body = "Open your private Saved capture in Tenora."
+            content.sound = .default
+            content.userInfo = ["captureID": capture.id.uuidString, "captureProfile": profileID.rawValue]
+            var parts: DateComponents
+            if reminder.frequency == .once { parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.date) }
+            else {
+                parts = Calendar.current.dateComponents([.hour, .minute], from: reminder.date)
+                if reminder.frequency == .weekly { parts.weekday = Calendar.current.component(.weekday, from: reminder.date) }
+                if reminder.frequency == .monthly { parts.day = Calendar.current.component(.day, from: reminder.date) }
+            }
+            let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: reminder.frequency != .once)
+            if let existing = ours.first(where: { $0.identifier == identifier }),
+               let old = existing.trigger as? UNCalendarNotificationTrigger,
+               old.dateComponents == parts, old.repeats == trigger.repeats { continue }
+            do { try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)) }
+            catch { captureReminderWarning = "A Saved reminder couldn't be scheduled. Open Tenora to retry." }
+        }
+        center.removePendingNotificationRequests(withIdentifiers: ours.filter { !keep.contains($0.identifier) }.map(\.identifier))
     }
 
     private func processHabit(id: UUID, action: String) async {

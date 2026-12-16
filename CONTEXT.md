@@ -1,8 +1,37 @@
-# Tenora Household
+# Tenora
 
 Tenora models collaboration among authenticated adults while keeping each adult's personal productivity information private.
+Each person also has a private place for saved thoughts and reference material that do not automatically become tasks.
 
 ## Language
+
+**Capture**:
+A saved thought or piece of reference material whose original content is retained. A capture is not a task or commitment; any suggested task or reminder requires the person's confirmation.
+_Avoid_: Unprocessed task, obligation, backlog item
+
+**Saved**:
+A person's private collection of captures, separate from their task Inbox. Keeping a capture in Saved does not imply that it needs to be processed or completed.
+_Avoid_: Task inbox, backlog
+
+**Resurfacing Suggestion**:
+An optional invitation to revisit a saved capture, accompanied by a reason it was selected. Dismissing the suggestion does not delete the capture or create a commitment.
+_Avoid_: Overdue thought, required review
+
+**Capture Reminder**:
+A reminder the person explicitly confirms for a saved capture, including a recurring reminder when chosen. It brings the person back to the original capture without turning that capture into a task.
+_Avoid_: Task deadline, overdue capture
+
+**Linked Task**:
+A task deliberately created from a capture while the original capture remains in Saved. A capture may have several linked tasks; completing one does not complete or remove the capture.
+_Avoid_: Converted-away thought, replacement capture
+
+**Cloud Assistance**:
+Optional processing of eligible captures to support richer understanding and retrieval. It is separate from personal synchronization, backup, and household sharing.
+_Avoid_: Automatic sync, shared memory
+
+**Cloud-Excluded Capture**:
+A capture the person has excluded from cloud assistance and automatic resurfacing. It remains available through local browsing and basic search.
+_Avoid_: Hidden capture, deleted capture
 
 **Household Owner**:
 The single active household member who holds final administrative responsibility for the household.

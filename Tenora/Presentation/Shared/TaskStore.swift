@@ -221,13 +221,19 @@ final class TaskStore: ObservableObject {
         title: String,
         notes: String = "",
         estimatedDurationMinutes: Int? = nil,
-        source: TaskSource = .manual
+        source: TaskSource = .manual,
+        id: UUID? = nil,
+        nextStep: String? = nil
     ) async -> Bool {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty else { return false }
 
         do {
-            var task = TenoraTask(title: cleanTitle, notes: notes, createdAt: clock.now)
+            if let id, try await repository.fetchTasks().contains(where: { $0.id == id }) {
+                tasks = try await repository.fetchTasks()
+                return true
+            }
+            var task = TenoraTask(id: id ?? UUID(), title: cleanTitle, notes: notes, createdAt: clock.now, nextStep: nextStep)
             task.estimatedDurationMinutes = estimatedDurationMinutes
             task.source = source
             task.nextSurfaceAt = resurfacingEngine.initialSurfaceDate(for: task, calendar: calendar)

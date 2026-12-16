@@ -4,6 +4,7 @@ import Foundation
 protocol HabitRepository {
     func fetchHabits() throws -> [Habit]
     func saveHabit(_ habit: Habit) throws
+    /// Deletes the habit and its check-in history together, or preserves both on failure.
     func deleteHabit(id: UUID) throws
     func deleteAllHabits() throws
 }

@@ -181,6 +181,7 @@ final class AccountStore: ObservableObject {
     }
 
     private func blankWidgetsBeforeProfileSwitch(to profileID: LocalProfileID) {
+        widgetGroup?.removeObject(forKey: SavedPaths.activeProfileKey)
         widgetGroup?.removeObject(forKey: WidgetSnapshot.storageKey(profileID: profileID.rawValue))
         widgetGroup?.removeObject(forKey: HabitWidgetSnapshot.storageKey(profileID: profileID.rawValue))
         widgetGroup?.set(profileID.rawValue, forKey: WidgetSnapshot.activeProfileKey)

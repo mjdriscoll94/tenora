@@ -36,6 +36,7 @@ final class SwiftDataHabitRepository: HabitRepository, HabitCompletionRepository
 
     func deleteHabit(id: UUID) throws {
         do {
+            try stageCompletionDeletions(habitID: id)
             let descriptor = FetchDescriptor<StoredHabit>(predicate: #Predicate { $0.id == id })
             for item in try modelContext.fetch(descriptor) { modelContext.delete(item) }
             try syncMetadata.recordLocalDeletion(entity: .habit, recordID: id.uuidString, profileID: profileID)
@@ -95,22 +96,21 @@ final class SwiftDataHabitRepository: HabitRepository, HabitCompletionRepository
 
     func deleteHabitCompletions(habitID: UUID) throws {
         do {
-            let descriptor = FetchDescriptor<StoredHabitCompletion>(predicate: #Predicate { $0.habitID == habitID })
-            let matches = try modelContext.fetch(descriptor)
-            for item in matches {
-                let id = item.id
-                modelContext.delete(item)
-                try syncMetadata.recordLocalDeletion(
-                    entity: .habitCompletion,
-                    recordID: id.uuidString,
-                    profileID: profileID
-                )
-                try enqueue(.habitCompletion, id: id.uuidString, operation: .delete, value: Optional<HabitCompletion>.none)
-            }
+            try stageCompletionDeletions(habitID: habitID)
             try modelContext.save()
         } catch {
             modelContext.rollback()
             throw error
+        }
+    }
+
+    private func stageCompletionDeletions(habitID: UUID) throws {
+        let descriptor = FetchDescriptor<StoredHabitCompletion>(predicate: #Predicate { $0.habitID == habitID })
+        for item in try modelContext.fetch(descriptor) {
+            let id = item.id
+            modelContext.delete(item)
+            try syncMetadata.recordLocalDeletion(entity: .habitCompletion, recordID: id.uuidString, profileID: profileID)
+            try enqueue(.habitCompletion, id: id.uuidString, operation: .delete, value: Optional<HabitCompletion>.none)
         }
     }
 

@@ -2722,6 +2722,33 @@ final class PersonalSyncFoundationTests: XCTestCase {
         XCTAssertEqual(lifecycle.status, .retryScheduled(pendingCount: 1, nextAttemptAt: retryAt))
     }
 
+    func testSessionProgressComparesPersistedDatesWithoutFalseRegression() throws {
+        let suite = "FractionalSessionDate-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for fraction in [0.0000002, 0.0002441, 0.0011223, 0.1234567, 0.5000001, 0.9998779] {
+            let profile = LocalProfileID(rawValue: "fractional-session")
+            let account = UUID()
+            let date = Date(timeIntervalSince1970: 1_796_234_567 + fraction)
+            let repository = UserDefaultsPersonalSyncBootstrapSessionRepository(profileID: profile, defaults: defaults)
+            repository.clear()
+            let session = PersonalSyncBootstrapSession(
+                schemaVersion: 1, sessionID: UUID(), profileID: profile, accountUserID: account,
+                choice: .uploadThisDevice, preparationID: UUID(), backupDigest: "backup",
+                initialServerFingerprint: "empty", initialServerHighWaterRevision: 0,
+                mutationIdentifierDigest: "mutations", mutationIDs: [UUID()],
+                confirmedMutationCount: 0, blockedMutationCount: 0, lastServerHighWaterRevision: 0,
+                phase: .uploading, startedAt: date, updatedAt: date
+            )
+            try repository.save(session)
+            try repository.save(session.updating(confirmedMutationCount: 1, lastServerHighWaterRevision: 1, phase: .awaitingDownload, at: date))
+            let loaded = try XCTUnwrap(repository.load(accountUserID: account))
+            try repository.save(loaded.updating(phase: .downloading, at: date))
+            XCTAssertEqual(try repository.load(accountUserID: account)?.confirmedMutationCount, 1)
+            XCTAssertThrowsError(try repository.save(loaded.updating(confirmedMutationCount: 0, at: date)))
+        }
+    }
+
     func testDevelopmentLifecycleStagesUploadsReplaysAndPublishesCurrentState() async throws {
         let suiteName = "PersonalSyncLifecycleExecution.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -2745,6 +2772,7 @@ final class PersonalSyncFoundationTests: XCTestCase {
             defaults: defaults,
             directory: directory
         ).report
+        XCTAssertTrue(try PersonalSyncPreparationService.contentEvidenceMatches(report, context: container.mainContext))
         let remote = FakePersonalSyncRemoteService()
         let selection = try PersonalSyncBootstrapPlanner.selection(
             choice: .uploadThisDevice,

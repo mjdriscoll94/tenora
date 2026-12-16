@@ -6,6 +6,7 @@ struct DataPrivacySettingsView: View {
     @EnvironmentObject private var store: TaskStore
     @EnvironmentObject private var transitionStore: TransitionStore
     @EnvironmentObject private var habitStore: HabitStore
+    @EnvironmentObject private var saved: SavedStore
     @EnvironmentObject private var settings: AppSettingsStore
     @EnvironmentObject private var account: AccountStore
     @EnvironmentObject private var personalSyncLifecycle: PersonalSyncLifecycleStore
@@ -30,6 +31,7 @@ struct DataPrivacySettingsView: View {
                 LabeledContent("Tasks", value: "\(store.tasks.count)")
                 LabeledContent("Habits", value: "\(habitStore.habits.count)")
                 LabeledContent("Habit completions", value: "\(habitStore.completions.count)")
+                LabeledContent("Saved captures", value: "\(saved.captures.count)")
                 LabeledContent("Location", value: "On this device")
             } header: {
                 Text("Storage")
@@ -43,7 +45,7 @@ struct DataPrivacySettingsView: View {
             } header: {
                 Text("Backup & Restore")
             } footer: {
-                Text("Backups include tasks, habits, check-ins, transition plans, saved settings, and preserved game progress. Restoring validates the file and saves a local recovery copy first. Calendar events and sign-in tokens are never included.")
+                Text("Backups include tasks, habits, check-ins, Saved captures and media, transition plans, saved settings, and preserved game progress. Restoring validates the file and saves a local recovery copy first. Calendar events and sign-in tokens are never included.")
             }
 
             Section {
@@ -134,7 +136,9 @@ struct DataPrivacySettingsView: View {
 
     private func prepareExport() {
         do {
-            let data = try TenoraDataArchive.make(context: modelContext, transitionPlans: transitionStore.plans)
+            saved.importIncoming()
+            guard saved.flushDraft() else { throw SavedError.unavailable }
+            let data = try TenoraDataArchive.make(context: modelContext, transitionPlans: transitionStore.plans, savedArchive: saved.repository.archive())
             exportDocument = TenoraExportDocument(data: data)
             showingExporter = true
         } catch {
@@ -198,13 +202,18 @@ struct DataPrivacySettingsView: View {
         deleting = true
         Task {
             do {
-                let current = try TenoraDataArchive.make(context: modelContext, transitionPlans: transitionStore.plans)
-                try TenoraDataArchive.savePreRestoreCopy(current)
-                try TenoraDataArchive.restore(
-                    payload,
-                    context: modelContext,
-                    profileID: AppRuntime.shared.profileID
-                )
+                guard saved.flushDraft() else { throw SavedError.unavailable }
+                let oldSaved = try saved.repository.archive()
+                let current = try TenoraDataArchive.make(context: modelContext, transitionPlans: transitionStore.plans, savedArchive: oldSaved)
+                try TenoraDataArchive.savePreRestoreCopy(current, profileID: AppRuntime.shared.profileID)
+                try saved.restore(payload.saved)
+                do {
+                    try TenoraDataArchive.restore(payload, context: modelContext, profileID: AppRuntime.shared.profileID)
+                } catch {
+                    try saved.restore(oldSaved)
+                    throw error
+                }
+                await ReminderService.shared.synchronizeCaptures(saved.captures, profileID: saved.repository.profileID)
                 settings.repository.refreshFromLegacyStore()
                 settings.reload()
                 await transitionStore.replaceAll(payload.transitionPlans)
@@ -227,6 +236,8 @@ struct DataPrivacySettingsView: View {
     private func deleteAllData() {
         deleting = true
         Task {
+            do { try saved.deleteAll() }
+            catch { deleting = false; statusMessage = "Tenora couldn't remove Saved and its media. Nothing else was deleted."; return }
             guard await store.deleteAll() else {
                 deleting = false
                 statusMessage = store.errorMessage
@@ -249,6 +260,7 @@ struct DataPrivacySettingsView: View {
                 try PersonalSyncPreparationService.removeArtifacts(
                     profileID: AppRuntime.shared.profileID
                 )
+                try TenoraDataArchive.removeRecoveryCopies(profileID: AppRuntime.shared.profileID)
                 removedSafetyArtifacts = true
                 syncSafetyReport = nil
             } catch {

@@ -6,6 +6,8 @@ enum TenoraRoute: Equatable {
     case today
     case habits
     case habit(UUID)
+    case saved(UUID?)
+    case thought(String)
     case householdInvitation(String)
 
     init?(url: URL) {
@@ -18,6 +20,14 @@ enum TenoraRoute: Equatable {
             guard let id = UUID(uuidString: url.lastPathComponent) else { return nil }
             self = .task(id)
         case "today": self = .today
+        case "saved":
+            let path = url.pathComponents.filter { $0 != "/" }
+            if path.isEmpty { self = .saved(nil) }
+            else if path.count == 1, let id = UUID(uuidString: path[0]) { self = .saved(id) }
+            else { return nil }
+        case "capture":
+            let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "text" }?.value ?? ""
+            self = .thought(String(text.prefix(50_000)))
         case "habits": self = .habits
         case "habit":
             guard let id = UUID(uuidString: url.lastPathComponent) else { return nil }

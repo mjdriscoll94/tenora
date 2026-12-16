@@ -27,11 +27,28 @@ struct HabitDetailView: View {
         .background(TenoraScreenBackground())
         .navigationTitle(current.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .primaryAction) { Button("Edit") { showingEditor = true } } }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { Button("Edit") { showingEditor = true } }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("Archive Habit", systemImage: "archivebox") { Task { if await store.archive(current) { dismiss() } } }
+                    Button("Delete Habit", systemImage: "trash", role: .destructive) { showingDelete = true }
+                } label: {
+                    Label("Habit options", systemImage: "ellipsis.circle")
+                }
+            }
+        }
         .sheet(isPresented: $showingEditor) { HabitEditorView(habit: current) }
-        .confirmationDialog("Delete this habit and its check-in history?", isPresented: $showingDelete, titleVisibility: .visible) {
-            Button("Delete habit", role: .destructive) { Task { if await store.delete(current) { dismiss() } } }
+        .alert("Delete \(current.name)?", isPresented: $showingDelete) {
+            Button("Delete Habit", role: .destructive) { Task { if await store.delete(current) { dismiss() } } }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes the habit and all its check-in history. This can’t be undone.")
+        }
+        .overlay(alignment: .bottom) {
+            if let error = store.errorMessage {
+                Text(error).font(.footnote).padding(10).background(.regularMaterial, in: Capsule()).padding()
+            }
         }
     }
 

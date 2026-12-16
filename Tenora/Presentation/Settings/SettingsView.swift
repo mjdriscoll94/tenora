@@ -14,6 +14,7 @@ struct SettingsView: View {
                 destination("Calendar", icon: "calendar") { CalendarSettingsView() }
                 destination("Reminders", icon: "bell") { ReminderSettingsView() }
                 destination("Recovery", icon: "arrow.uturn.backward.circle") { RecoverySettingsView() }
+                destination("Saved", icon: "bookmark") { SavedSettingsView() }
             }
 
             Section {

@@ -7,6 +7,7 @@ extension Color {
     static let tenoraSage = Color("BrandLavender")
     static let tenoraSurface = Color("BrandSurface")
     static let tenoraCard = Color("BrandCard")
+    static let tenoraSecondaryText = Color.primary.opacity(0.68)
 }
 
 enum TenoraTheme {

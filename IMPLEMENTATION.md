@@ -1,5 +1,21 @@
 # Attention loop implementation
 
+## Saved — on-device thought capture (December 2, 2026)
+
+Saved is a fifth personal tab, separate from Inbox. It reuses TenoraTheme, semantic assets, native typography, and existing button styles. Text, web links, selected photos, and voice recordings can be captured without a title or category. Drafts survive closing and relaunch; interrupted recordings have a profile-scoped recovery location. Hashtags, optional suggested existing topics, checklists, pins, content filters, local search, and reasoned, dismissible resurfacing keep the collection useful without an inbox-zero obligation.
+
+The capture library uses a versioned, atomically written profile-scoped index and protected original media outside the frozen SwiftData graph. Backups now use envelope version 2, include Saved and media, and continue to read version 1 and legacy exports. Recently Deleted retains captures for 30 days; confirmed permanent deletion and expiry remove unreferenced originals. Data & Privacy includes Saved in export, recovery, restore, and deletion.
+
+Photo text is recognized locally with Vision. Voice transcription is explicitly requested and requires both support for on-device recognition and requiresOnDeviceRecognition; there is no network fallback. Original media remains available when extraction is unavailable. Cloud assistance is deferred, and all existing personal-sync production gates remain disabled.
+
+Capture reminders are separate from tasks and support once, daily, weekly, and monthly schedules. Their notifications contain generic copy and profile-bound identifiers. Scheduling respects the remaining iOS pending-notification budget, surfaces permission/capacity failures, and cancels removed captures. Creating a personal task reserves a stable identifier before saving, so an interrupted link can be retried without duplicating work. Shared household task creation previews a text-only copy and never publishes the private source capture.
+
+The Save to Tenora extension accepts text, web URLs, and photos. It writes uniquely identified packets bound to the active local profile and imports them when Tenora opens. Profile changes revoke the extension's active destination until the matching app profile is ready. Existing Add Task Siri commands retain their behavior; a separate Save a thought App Intent captures into Saved.
+
+Regression work also normalizes development-sync session candidates through their persisted date encoding before monotonicity checks. This fixes fractional timestamp round trips without weakening account, identity, phase, or mutation-count guards or changing the sync protocol.
+
+Verification: 222 unit checks passed on iOS 18.3, including 15 Saved checks and the session timestamp regression. All 15 UI checks passed on iOS 26.5, including five Saved flows. Actual light/dark and accessibility-size screenshots were inspected; see work/verification/ and docs/tenora/SAVED_VERIFICATION.md. Physical microphone, speech-model availability, cold notification delivery, and host-app Share Sheet behavior remain part of the signed-device TestFlight smoke check.
+
 Six independently committed slices:
 
 1. Task detail, editing, scheduling, due dates, priority, and deletion.

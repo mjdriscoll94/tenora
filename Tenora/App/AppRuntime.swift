@@ -12,6 +12,7 @@ final class AppRuntime {
     let calendar: CalendarStore
     let transitions: TransitionStore
     let habits: HabitStore
+    let saved: SavedStore
     let appSettings: AppSettingsStore
     let profileID: LocalProfileID
     let settings: SettingsRepository
@@ -29,6 +30,17 @@ final class AppRuntime {
         let profileRepository = UserDefaultsProfileRepository()
         profileID = profileRepository.activeProfileID
         settings = UserDefaultsSettingsRepository(profileID: profileID)
+        let savedBase: URL?
+        #if DEBUG
+        let testNamespace = ProcessInfo.processInfo.environment["SAVED_TEST_NAMESPACE"] ?? UUID().uuidString
+        savedBase = uiTesting ? FileManager.default.temporaryDirectory.appendingPathComponent("SavedUITests-" + String(testNamespace.filter { $0.isLetter || $0.isNumber || $0 == "-" }.prefix(80))) : nil
+        #else
+        savedBase = nil
+        #endif
+        saved = SavedStore(repository: SavedCaptureRepository(profileID: profileID, baseURL: savedBase))
+        if !uiTesting, saved.ready {
+            UserDefaults(suiteName: SavedPaths.group)?.set(profileID.rawValue, forKey: SavedPaths.activeProfileKey)
+        }
         appSettings = AppSettingsStore(repository: settings)
         ReminderService.shared.configure(settings: settings)
 
