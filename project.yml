@@ -7,6 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
     DEVELOPMENT_TEAM: "W4TS7E96Q9"
     CURRENT_PROJECT_VERSION: "8"
     MARKETING_VERSION: "1.0.0"
@@ -53,6 +54,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Tenora
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Tenora uses your calendar to show what is coming up and find time for tasks."
         INFOPLIST_KEY_NSCalendarsUsageDescription: "Tenora uses your calendar to show what is coming up and find time for tasks."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Record a private voice thought in Saved on this device."
@@ -72,6 +74,8 @@ targets:
         TENORA_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_hsyeR7Qm8gis1mWpa7poeA_YGiAwSI2"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         CODE_SIGN_STYLE: Automatic
     scheme:
       testTargets:
@@ -104,6 +108,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: TenoraShare/TenoraShare.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
         TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         SKIP_INSTALL: YES
   TenoraWidgets:
     type: app-extension
@@ -129,6 +135,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tenora.app.widgets
         CODE_SIGN_ENTITLEMENTS: TenoraWidgets/TenoraWidgets.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         SKIP_INSTALL: YES
   TenoraUITests:
     type: bundle.ui-testing
@@ -141,6 +149,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tenora.uitests
         GENERATE_INFOPLIST_FILE: YES
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
   TenoraTests:
     type: bundle.unit-test
     platform: iOS
@@ -152,5 +162,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tenora.tests
         GENERATE_INFOPLIST_FILE: YES
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Tenora.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tenora"
         BUNDLE_LOADER: "$(TEST_HOST)"

@@ -64,6 +64,7 @@ struct TenoraApp: App {
                 .task { await accountStore.restore() }
         }
         .modelContainer(modelContainer)
+        .commands { TenoraCommands() }
     }
 }
 

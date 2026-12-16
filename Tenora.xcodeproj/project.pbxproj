@@ -25,6 +25,7 @@
 		16783E6F47FFA852B411F15C /* ReviewEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09D1338468E0A708CBA17ED /* ReviewEngineTests.swift */; };
 		18DB53640FC7C817C425E430 /* ResumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B038186373CD861DF2FABED /* ResumeView.swift */; };
 		1C07AAAF9D1A6B4084EAB9F6 /* TenoraTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFB1939D430BE027D318ECB2 /* TenoraTask.swift */; };
+		1C4E29FA12F92E05D219159D /* MacCatalystUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD6F730A3471C8FBC93909E4 /* MacCatalystUITests.swift */; };
 		1D89D1F2B8B9EDE8A132BDB4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7E9B00343DE6EEF68759C7B4 /* PrivacyInfo.xcprivacy */; };
 		1DF2C61F7C28443C32F2C205 /* TaskStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8433CE527CC435A423A25CA0 /* TaskStoreTests.swift */; };
 		20AD5872EEADE2F4FB61C54B /* AvailabilityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD3A86FF0217FBDF1AC7F96 /* AvailabilityEngine.swift */; };
@@ -98,6 +99,7 @@
 		94DFE12E403A1EE750BF5C4E /* UserDefaultsProfileAssociationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C2EA7323C5ACA8227891BB /* UserDefaultsProfileAssociationRepository.swift */; };
 		951620D8547676CAFB785D84 /* TenoraFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F49EE97554970F1BCAD12AC3 /* TenoraFeatures.swift */; };
 		95D268E986CA5A605BD4118C /* TaskPriorityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E87296818AA1E88F045EB17 /* TaskPriorityEngine.swift */; };
+		95FACEE15F76D2DAA279A4B6 /* TenoraCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D126F5ABEED9B4937EBE8F1 /* TenoraCommands.swift */; };
 		971ADF97835B51BD90696C52 /* TenoraWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC6C3E3B4D480D6870CCBE17 /* TenoraWidgets.swift */; };
 		97A031BE777A3F045A209ED3 /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED388995C0FC3ABF0FCC6E50 /* ProfileRepository.swift */; };
 		97D1587772CADDAC643B6E37 /* TaskPriorityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E87296818AA1E88F045EB17 /* TaskPriorityEngine.swift */; };
@@ -252,6 +254,7 @@
 		49D4AC1B40D0945D73975D96 /* SwiftDataTaskRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataTaskRepository.swift; sourceTree = "<group>"; };
 		4C66726052401F713836DD7E /* TaskPriorityEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskPriorityEngineTests.swift; sourceTree = "<group>"; };
 		4CDA64E65F12BB008E1CC197 /* AgentBridgeSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeSyncService.swift; sourceTree = "<group>"; };
+		4D126F5ABEED9B4937EBE8F1 /* TenoraCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraCommands.swift; sourceTree = "<group>"; };
 		51F19E6E8CD40C49962E57D3 /* AppRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRuntime.swift; sourceTree = "<group>"; };
 		5371FB5D531D33CDDCD675F1 /* TenoraRouteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraRouteTests.swift; sourceTree = "<group>"; };
 		542383F66EBA91110223583F /* AttentionLoopUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttentionLoopUITests.swift; sourceTree = "<group>"; };
@@ -325,6 +328,7 @@
 		BA6544FC5F9EDC67110D2CC9 /* EventKitCalendarRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitCalendarRepository.swift; sourceTree = "<group>"; };
 		BA747D4781160DEC2BF368B9 /* Habit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Habit.swift; sourceTree = "<group>"; };
 		BC2AB20BB875340E79477903 /* AgentBridgeOAuthClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeOAuthClient.swift; sourceTree = "<group>"; };
+		BD6F730A3471C8FBC93909E4 /* MacCatalystUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCatalystUITests.swift; sourceTree = "<group>"; };
 		BF9E7FDD96CB21BF74E43143 /* PersonalSyncMetadataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalSyncMetadataStore.swift; sourceTree = "<group>"; };
 		BFB8EC27C0F9348CEC9633BF /* ReturnTriggerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnTriggerView.swift; sourceTree = "<group>"; };
 		C03CCC010B34D5320027778E /* AgentBridgeConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeConfiguration.swift; sourceTree = "<group>"; };
@@ -738,6 +742,7 @@
 			children = (
 				980E08987ED7BB07F8B7B369 /* AdaptiveNavigationUITests.swift */,
 				542383F66EBA91110223583F /* AttentionLoopUITests.swift */,
+				BD6F730A3471C8FBC93909E4 /* MacCatalystUITests.swift */,
 				E59F4CF23474C9189908282B /* SavedUITests.swift */,
 			);
 			path = TenoraUITests;
@@ -748,6 +753,7 @@
 			children = (
 				51F19E6E8CD40C49962E57D3 /* AppRuntime.swift */,
 				675BBBBAD84FAABC4FC78C11 /* TenoraApp.swift */,
+				4D126F5ABEED9B4937EBE8F1 /* TenoraCommands.swift */,
 				F49EE97554970F1BCAD12AC3 /* TenoraFeatures.swift */,
 			);
 			path = App;
@@ -1111,6 +1117,7 @@
 			files = (
 				A5E9821E32F5A2A963C78AB2 /* AdaptiveNavigationUITests.swift in Sources */,
 				6329FB0E673FA5E466B8EB3E /* AttentionLoopUITests.swift in Sources */,
+				1C4E29FA12F92E05D219159D /* MacCatalystUITests.swift in Sources */,
 				000EF4D5E7C52BBD40BD69F8 /* SavedUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1220,6 +1227,7 @@
 				372A8421BFC36C8C8CF0B8B2 /* TaskStore.swift in Sources */,
 				F0F2676A336AA0641FDAC392 /* TenoraApp.swift in Sources */,
 				7B2D12CDB9E604B6A87BDFF8 /* TenoraClock.swift in Sources */,
+				95FACEE15F76D2DAA279A4B6 /* TenoraCommands.swift in Sources */,
 				080F9BB245D411A349086A40 /* TenoraDataArchive.swift in Sources */,
 				9EA090A1D9CFD5AF6E85D232 /* TenoraDataSchema.swift in Sources */,
 				951620D8547676CAFB785D84 /* TenoraFeatures.swift in Sources */,
@@ -1271,6 +1279,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1279,6 +1288,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.uitests;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Tenora;
 			};
@@ -1288,6 +1298,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1296,6 +1307,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.uitests;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Tenora;
 			};
@@ -1355,6 +1367,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -1371,6 +1384,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TenoraWidgets/TenoraWidgets.entitlements;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1380,6 +1394,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app.widgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -1432,6 +1447,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -1448,6 +1464,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TenoraShare/TenoraShare.entitlements;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1457,6 +1474,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app.share;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -1465,6 +1483,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1473,6 +1492,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.tests;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tenora.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tenora";
 			};
@@ -1486,10 +1506,12 @@
 				CODE_SIGN_ENTITLEMENTS = Tenora/Resources/Tenora.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tenora/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tenora;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a private voice thought in Saved on this device.";
@@ -1509,6 +1531,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app;
 				PRODUCT_NAME = Tenora;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TENORA_BRIDGE_URL = "";
 				TENORA_OAUTH_CLIENT_ID = "";
@@ -1526,10 +1549,12 @@
 				CODE_SIGN_ENTITLEMENTS = Tenora/Resources/Tenora.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tenora/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tenora;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a private voice thought in Saved on this device.";
@@ -1549,6 +1574,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app;
 				PRODUCT_NAME = Tenora;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TENORA_BRIDGE_URL = "";
 				TENORA_OAUTH_CLIENT_ID = "";
@@ -1562,6 +1588,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TenoraWidgets/TenoraWidgets.entitlements;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1571,6 +1598,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app.widgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -1579,6 +1607,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1587,6 +1616,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.tests;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tenora.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tenora";
 			};
@@ -1597,6 +1627,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TenoraShare/TenoraShare.entitlements;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1606,6 +1637,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app.share;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;

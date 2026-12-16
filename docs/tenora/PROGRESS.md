@@ -1072,3 +1072,50 @@ Verification:
 signed physical-iPad pass for real pointer feel, external-keyboard behavior, Split View,
 Stage Manager, and rotation remains a release acceptance check; it is not an implementation
 blocker for beginning the next phase.
+
+## Universal desktop rollout — Phase 2 complete
+
+**Date:** December 16, 2026
+
+- Enabled Mac Catalyst for Tenora, its widget and share extensions, and both test targets
+  while preserving the existing production bundle identifiers and Apple team.
+- Set macOS 14 as the supported desktop baseline and registered Tenora in the Productivity
+  category for Mac distribution.
+- Reused the adaptive split-view architecture from Phase 1 so the Mac app opens with native
+  sidebar navigation, readable content widths, pointer context menus, and the same Tenora
+  visual language rather than a stretched phone interface.
+- Added a desktop command system: Command-N creates a task, Command-Shift-N captures a
+  thought, Command-comma opens Settings, and Command-1 through Command-5 select Today,
+  Inbox, Saved, Calendar, and Habits. The commands also remain available to hardware-
+  keyboard users on iPad.
+- Added focused Mac Catalyst UI coverage for sidebar navigation, task capture, and Settings.
+  The test bundle is ready for CI or a Mac whose Privacy & Security automation permission
+  allows XCTest to control Tenora.
+- Kept all production personal-sync feature flags disabled. This phase delivers the desktop
+  application surface; automatic personal-data convergence between Mac, iPhone, and iPad
+  remains behind the existing signed two-device safety gate.
+
+Verification:
+
+- Mac Catalyst build-for-testing passed for the app, widget, share extension, unit-test
+  bundle, and UI-test bundle.
+- Mac Catalyst unit suite: 248 tests passed with 0 failures.
+- Signed Mac Catalyst interaction and visual gate passed: launch, native sidebar, all five
+  destinations, Command-2 navigation, Command-N task capture, the Tenora/Navigate menus,
+  Settings, and the Settings Done action were exercised in the built app.
+- The focused Mac XCTest UI runner built successfully. Execution was blocked by this Mac's
+  local Accessibility/Automation permission while enabling automation mode, so the same
+  interactions were verified directly against the signed app rather than misreporting an
+  XCTest pass.
+- Unsigned generic Mac Catalyst Release build passed. The resulting universal arm64/x86_64
+  app uses `com.tenora.app`, is categorized as Productivity, and embeds the correctly named
+  `com.tenora.app.widgets` and `com.tenora.app.share` extensions.
+- iPad Pro 11-inch (M4), iOS 18.3 simulator: all 5 adaptive-navigation UI tests passed with
+  0 failures, including Command-N capture.
+- iPhone 16 Pro, iOS 18.3 simulator: both focused accessibility/capture regression tests
+  passed with 0 failures.
+
+**Disposition:** Phase 2 implementation and code-level validation are complete. A signed
+distribution archive and a short physical-Mac acceptance pass remain release operations,
+not implementation blockers. Cross-device personal sync is intentionally not enabled by
+this phase.

@@ -11,6 +11,7 @@ struct RootTabView: View {
     @EnvironmentObject private var savedStore: SavedStore
     @State private var isAddingTask = false
     @State private var isAddingThought = false
+    @State private var isShowingSettings = false
     @State private var openedCapture: SavedCapture?
     @ObservedObject private var reminders = ReminderService.shared
     @State private var openedTask: TenoraTask?
@@ -35,6 +36,16 @@ struct RootTabView: View {
             AddTaskView(initialTitle: captureTitle, onResume: { selectedSection = .today })
         }
         .sheet(isPresented: $isAddingThought, onDismiss: { Task { await savedStore.processPhotoText() } }) { SavedComposerView() }
+        .sheet(isPresented: $isShowingSettings) {
+            NavigationStack {
+                SettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { isShowingSettings = false }
+                        }
+                    }
+            }
+        }
         .sheet(item: $openedCapture) { capture in NavigationStack { SavedDetailView(id: capture.id) } }
         .tint(.tenoraForest)
         .toolbarBackground(Color.tenoraCard, for: .tabBar)
@@ -115,6 +126,20 @@ struct RootTabView: View {
         .onChange(of: settings.legacyWorkStart) { _, _ in Task { await calendarStore.refresh() } }
         .onChange(of: settings.legacyWorkEnd) { _, _ in Task { await calendarStore.refresh() } }
         .onChange(of: settings.workingScheduleJSON) { _, _ in Task { await calendarStore.refresh(); await taskStore.load() } }
+        .onReceive(NotificationCenter.default.publisher(for: TenoraCommand.newTask)) { _ in
+            presentCapture()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TenoraCommand.newThought)) { _ in
+            isAddingThought = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TenoraCommand.showSettings)) { _ in
+            isShowingSettings = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TenoraCommand.selectSection)) { notification in
+            guard let rawValue = notification.object as? String,
+                  let section = TenoraSection(rawValue: rawValue) else { return }
+            selectedSection = section
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { settings.lastLeft = Date().timeIntervalSince1970; _ = savedStore.flushDraft() }
         }
@@ -264,11 +289,9 @@ struct RootTabView: View {
             Button(action: presentCapture) {
                 Label("Add task", systemImage: "plus")
             }
-            .keyboardShortcut("n", modifiers: .command)
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button { isAddingThought = true } label: { Label("Capture a thought", systemImage: "square.and.pencil") }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
         }
     }
 
@@ -280,13 +303,12 @@ struct RootTabView: View {
         ToolbarItem(placement: .topBarTrailing) {
             if selectedSection != .saved {
                 Button { isAddingThought = true } label: { Label("Capture a thought", systemImage: "square.and.pencil") }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
             }
         }
     }
 }
 
-private enum TenoraSection: String, CaseIterable, Identifiable {
+enum TenoraSection: String, CaseIterable, Identifiable {
     case today
     case inbox
     case saved
