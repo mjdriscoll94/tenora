@@ -1,18 +1,19 @@
 # Tenora Family Transition — Project Brief
 
-**Status:** Planning only
-**Audit date:** October 21, 2026
-**Current release baseline:** iOS 17+, app version 1.0.0 (build 1)
+**Status:** Product Steps 01 and 02 are complete; Steps 03 and 04 are implemented behind signed-device and production-operation gates; Step 05 has not started.
+**Audit date:** December 16, 2026
+**Current release baseline:** iOS 17+, app version 1.0.0 (build 8 integration candidate)
 
 ## Purpose
 
 Tenora is evolving from a single-person, ADHD-friendly productivity app into a family-first household management app. The transition must add collaboration without weakening the features that make Tenora useful to an individual or exposing one adult's private attention, health-adjacent, calendar, or financial information to another household member.
 
-This brief defines the desired outcome and guardrails. It does not authorize implementation of household features.
+This brief defines the desired outcome and guardrails. Household implementation proceeds
+in the numbered order defined in [ROADMAP.md](ROADMAP.md).
 
 ## Current product
 
-The shipped code is a local-first iPhone app with four tabs: Today, Inbox, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline.
+The app is a local-first iPhone app with five tabs: Today, Inbox, Saved, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The integration branch adds optional adult accounts plus explicitly separate household-task and household-routine screens. Private personal sync has been implemented and validated only as an explicitly opted-in development pilot; every normal Debug launch and every Release build remains local-only.
 
 The product's strongest differentiator is not generic task storage. It is continuity support for executive-function failure points:
 
@@ -60,6 +61,8 @@ Owns private tasks, habits, settings, focus state, working hours, calendar selec
 ### Adult household member
 
 Can see and act on records explicitly created in or moved into the household. They must not be able to infer another adult's private record titles, notes, capacity, calendar event titles, habits, or financial connections.
+Personal attention choices for shared records, such as “keep in front today,” remain
+visible only to the adult who set them.
 
 ### Household owner/admin
 
@@ -80,7 +83,7 @@ Can manage membership and household-level configuration. Administrative status d
 
 | Area | Current state | Household readiness |
 |---|---|---|
-| SwiftUI app and navigation | Implemented | Good presentation foundation; no account/household navigation |
+| SwiftUI app and navigation | Implemented | Account, Household, and explicitly shared Household Tasks and Routines destinations exist |
 | Tasks and ADHD workflows | Implemented | Preserve; add ownership/scope without changing behavior |
 | Habits | Implemented | Personal-only data model; legacy game columns remain |
 | Gamification | Retired from the current UI; legacy persistence remains | Preserve stored progress/unlocks during all migrations |
@@ -89,9 +92,9 @@ Can manage membership and household-level configuration. Administrative status d
 | Calendar | Implemented as on-device EventKit read access | Add privacy-safe availability sharing; do not upload event detail by default |
 | Notifications | Implemented locally | Shared assignment notifications and server push are missing |
 | Widgets and App Intents | Implemented | Need account/scope-safe snapshots and shared-record deep links later |
-| Authentication | Implemented only inside a disabled Agent Bridge build path | No production account lifecycle for the normal app |
+| Authentication | Optional Apple/Supabase client foundation is implemented and device-verified; Agent Bridge auth remains separate and disabled | Development gate complete; production operations and disclosures remain release gates |
 | Backend | Read-only Agent Bridge prototype with one snapshot per Auth0 subject | Not a collaboration backend |
-| Household model and sync | Missing | Core new platform work |
+| Household model and sync | Step 03 identity lifecycle plus Step 04 shared-task and routine authorization are implemented; private personal-sync validation is development-only and all production client gates remain off | Complete signed two-adult and two-device gates, production operations, then realtime/offline household convergence and conflict UX |
 | Financial integrations | Missing | Deliberately defer behind a hardened server boundary |
 
 The detailed evidence is in [ARCHITECTURE.md](ARCHITECTURE.md). Decisions are in [DECISIONS.md](DECISIONS.md), sequencing is in [ROADMAP.md](ROADMAP.md), and verified results are in [PROGRESS.md](PROGRESS.md).

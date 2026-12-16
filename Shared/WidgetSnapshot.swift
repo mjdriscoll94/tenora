@@ -1,6 +1,10 @@
 import Foundation
 
 struct WidgetSnapshot: Codable {
+    private static let generalCacheLifetime: TimeInterval = 48 * 3600
+    private static let scheduledReturnVisibilityLifetime: TimeInterval = 24 * 3600
+    private static let maximumVisibilityTransitionCount = 16
+
     static let groupID = "group.com.tenora.app"
     static let key = "tenora.widget.snapshot.v1"
     static let activeProfileKey = "tenora.widget.active-profile.v1"
@@ -27,8 +31,56 @@ struct WidgetSnapshot: Codable {
 
     static func storageKey(profileID: String) -> String { key + "." + profileID }
 
+    func isFresh(at date: Date) -> Bool {
+        date.timeIntervalSince(updatedAt) < 6 * 3600
+    }
+
+    func visibilityTransitionDates(after date: Date) -> [Date] {
+        let generalCacheExpires = updatedAt.addingTimeInterval(Self.generalCacheLifetime)
+        let generalBoundaries = [
+            updatedAt.addingTimeInterval(6 * 3600),
+            generalCacheExpires,
+            Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))
+        ].compactMap { $0 }.filter { $0 > date && $0 <= generalCacheExpires }
+        let deliberateReturnBoundaries = tasks.compactMap(deliberateReturnDate)
+            .flatMap { [$0, $0.addingTimeInterval(Self.scheduledReturnVisibilityLifetime)] }
+            .filter { $0 > date }
+        return Array(
+            Set(generalBoundaries + deliberateReturnBoundaries)
+                .sorted()
+                .prefix(Self.maximumVisibilityTransitionCount)
+        )
+    }
+
+    // Cached calendar data can't tell us what fits now after expiry. A user's deliberate
+    // return can still be shown for a bounded time, without claiming there's a free slot.
+    func cachedVisibilityTask(at date: Date) -> TenoraTask? {
+        if date.timeIntervalSince(updatedAt) < Self.generalCacheLifetime,
+           let pinned = tasks.first(where: { $0.isVisiblePin(at: date) }) {
+            return pinned
+        }
+        return scheduledReturn(at: date)
+    }
+
+    private func scheduledReturn(at date: Date) -> TenoraTask? {
+        tasks.filter {
+            guard $0.isScheduledReturnReady(at: date),
+                  let returnDate = deliberateReturnDate(for: $0) else { return false }
+            return date < returnDate.addingTimeInterval(Self.scheduledReturnVisibilityLifetime)
+        }.min { lhs, rhs in
+            (lhs.nextSurfaceAt ?? .distantFuture) < (rhs.nextSurfaceAt ?? .distantFuture)
+        }
+    }
+
+    private func deliberateReturnDate(for task: TenoraTask) -> Date? {
+        guard task.status == .scheduled, task.returnTrigger == nil,
+              let scheduled = task.scheduledDate,
+              let resurfaces = task.nextSurfaceAt else { return nil }
+        return max(scheduled, resurfaces)
+    }
+
     func recommendation(at date: Date) -> TenoraTask? {
-        guard date.timeIntervalSince(updatedAt) < 6 * 3600 else { return nil }
+        guard isFresh(at: date) else { return cachedVisibilityTask(at: date) }
         let snapshot = AvailabilityEngine().snapshot(at: date, events: events,
             workingHours: WorkingHours(startHour: startHour, endHour: endHour), schedule: schedule)
         let capacityMode: TaskCapacityMode = {
@@ -43,10 +95,7 @@ struct WidgetSnapshot: Codable {
         let engine = TaskPriorityEngine()
         if let focused = tasks.first(where: { $0.id == focusedTaskID }), engine.isEligible(focused, context: context) { return focused }
         if let kept = tasks
-            .filter({ task in
-                task.isKeptInFront(at: date)
-                    && !(task.snoozeCount > 0 && (task.nextSurfaceAt ?? .distantPast) > date)
-            })
+            .filter({ $0.isVisiblePin(at: date) })
             .max(by: { lhs, rhs in
                 let lhsScore = engine.score(for: lhs, context: context)
                 let rhsScore = engine.score(for: rhs, context: context)
@@ -54,6 +103,7 @@ struct WidgetSnapshot: Codable {
             }) {
             return kept
         }
+        if let ready = scheduledReturn(at: date) { return ready }
         guard snapshot.currentEvent == nil, snapshot.availableMinutes != nil else { return nil }
         return engine.recommendation(from: tasks, context: context)
     }

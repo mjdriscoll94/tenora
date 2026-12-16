@@ -6,12 +6,15 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
+                destination("Account", icon: "person.crop.circle") { AccountSettingsView() }
+                destination("Household", icon: "person.2.fill") { HouseholdSettingsView() }
                 destination("Weekly schedule", icon: "calendar.badge.clock") {
                     WorkingScheduleView(settings: settings.repository) { settings.workingScheduleJSON = $0 }
                 }
                 destination("Calendar", icon: "calendar") { CalendarSettingsView() }
                 destination("Reminders", icon: "bell") { ReminderSettingsView() }
                 destination("Recovery", icon: "arrow.uturn.backward.circle") { RecoverySettingsView() }
+                destination("Saved", icon: "bookmark") { SavedSettingsView() }
             }
 
             Section {

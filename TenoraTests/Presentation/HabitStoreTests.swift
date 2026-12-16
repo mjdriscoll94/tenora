@@ -57,6 +57,57 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertFalse(store.isCompleted(habit))
     }
 
+    func testDeletingHabitRemovesItsHistoryAndRefreshesWidgetWithoutAffectingOtherHabits() async throws {
+        let (container, store) = try makeStore()
+        let yesterday = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -1, to: Date()))
+        let removed = Habit(name: "Read", createdAt: yesterday)
+        let retained = Habit(name: "Walk", createdAt: yesterday)
+        for habit in [removed, retained] {
+            let saved = await store.save(habit)
+            let completed = await store.toggleCompletion(habit)
+            XCTAssertTrue(saved)
+            XCTAssertTrue(completed)
+        }
+        let pastCheckIn = await store.toggleCompletion(removed, on: yesterday)
+        XCTAssertTrue(pastCheckIn)
+        var publishedSnapshot: HabitWidgetSnapshot?
+        store.didChange = { publishedSnapshot = store.widgetSnapshot }
+
+        let deleted = await store.delete(removed)
+
+        XCTAssertTrue(deleted)
+        XCTAssertNil(store.errorMessage)
+        XCTAssertEqual(store.habits.map(\.id), [retained.id])
+        XCTAssertEqual(store.completions.map(\.habitID), [retained.id])
+        XCTAssertEqual(store.progress.totalCompletions, 1)
+        XCTAssertEqual(publishedSnapshot?.habits.map(\.id), [retained.id])
+        let reopened = SwiftDataHabitRepository(modelContext: container.mainContext)
+        XCTAssertEqual(try reopened.fetchHabits().map(\.id), [retained.id])
+        XCTAssertEqual(try reopened.fetchHabitCompletions().map(\.habitID), [retained.id])
+    }
+
+    func testFailedHabitDeletionPreservesHabitAndCheckInHistory() async throws {
+        let (container, store) = try makeStore()
+        let habit = Habit(name: "Keep my history")
+        let saved = await store.save(habit)
+        let completed = await store.toggleCompletion(habit)
+        XCTAssertTrue(saved)
+        XCTAssertTrue(completed)
+        let directory = FileManager.default.temporaryDirectory.appending(path: "HabitDeleteRollback-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // File-backed outboxes cannot join a SwiftData transaction and must reject staging.
+        let outbox = try FileMutationOutbox(directory: directory)
+        let repository = SwiftDataHabitRepository(modelContext: container.mainContext, outbox: outbox)
+        let failingStore = HabitStore(habitRepository: repository, completionRepository: repository, progressRepository: repository)
+
+        let deleted = await failingStore.delete(habit)
+
+        XCTAssertFalse(deleted)
+        XCTAssertEqual(failingStore.errorMessage, "Tenora couldn't delete that habit.")
+        XCTAssertEqual(try repository.fetchHabits().map(\.id), [habit.id])
+        XCTAssertEqual(try repository.fetchHabitCompletions().map(\.habitID), [habit.id])
+    }
+
     func testPreviousDayCheckInIsStoredOnSelectedDate() async throws {
         let (container, store) = try makeStore()
         let calendar = Calendar.autoupdatingCurrent
@@ -81,6 +132,21 @@ final class HabitStoreTests: XCTestCase {
         await reopened.load()
         XCTAssertTrue(reopened.isCompleted(habit, on: yesterday))
         XCTAssertFalse(reopened.isCompleted(habit))
+    }
+
+    func testBrowsingFutureDatesCannotRecordAnEarlyCheckIn() async throws {
+        let (_, store) = try makeStore()
+        let tomorrow = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: Date()))
+        let habit = Habit(name: "Read")
+        let saved = await store.save(habit)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(store.scheduledHabits(on: tomorrow).map(\.id), [habit.id])
+
+        let completed = await store.toggleCompletion(habit, on: tomorrow)
+
+        XCTAssertFalse(completed)
+        XCTAssertTrue(store.completions.isEmpty)
+        XCTAssertEqual(store.errorMessage, "Check-ins are available for today and past days.")
     }
 
     func testLoadingPracticalTrackerPreservesRetiredGameProgress() async throws {

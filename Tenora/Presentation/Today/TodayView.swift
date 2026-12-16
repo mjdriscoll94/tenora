@@ -10,6 +10,8 @@ struct TodayView: View {
     @State private var showingLostTrackRecovery = false
     @State private var justStartTask: TenoraTask?
     @State private var stuckTask: TenoraTask?
+    @State private var showAllResurfaced = false
+    var onAddTask: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -17,6 +19,15 @@ struct TodayView: View {
                 Text(calendarStore.currentDate.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+
+                if taskStore.inboxTasks.isEmpty {
+                    Button(action: onAddTask) {
+                        Label(emptyCaptureTitle, systemImage: "plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TenoraPrimaryButtonStyle())
+                    .accessibilityIdentifier("first-task-cta")
+                }
 
                 lostTrackCard
                 if let task = taskStore.activeJustStartTask {
@@ -34,11 +45,12 @@ struct TodayView: View {
                     keptInFrontSection
                 }
 
-                if !horizonItems.isEmpty { horizonSection }
-
-                if !remainingResurfacedTasks.isEmpty {
-                    resurfacedSection
+                let resurfaced = remainingResurfacedTasks
+                if !resurfaced.isEmpty {
+                    resurfacedSection(resurfaced)
                 }
+
+                if !horizonItems.isEmpty { horizonSection }
                 VStack(alignment: .leading, spacing: 12) {
                     sectionLabel("A MOMENT TO REORIENT")
                     HStack(spacing: 12) {
@@ -332,10 +344,10 @@ struct TodayView: View {
                                  transitions: transitionStore.plans, now: calendarStore.currentDate)
     }
 
-    private var resurfacedSection: some View {
+    private func resurfacedSection(_ ready: [TenoraTask]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionLabel("RESURFACED")
-            ForEach(remainingResurfacedTasks) { task in
+            ForEach(showAllResurfaced ? ready : Array(ready.prefix(2))) { task in
                 VStack(alignment: .leading, spacing: 12) {
                     Text("This is ready for another look:")
                         .font(.subheadline)
@@ -343,13 +355,9 @@ struct TodayView: View {
                     Text(task.title)
                         .font(.headline)
                     NavigationLink(task.snoozeCount >= 3 ? "Still important? Schedule or let go" : "Edit or schedule") { TaskDetailView(task: task) }
-                    HStack {
-                        Button("Done") {
-                            Task { await taskStore.complete(task) }
-                        }
-                        Button("Later") {
-                            Task { await taskStore.postpone(task) }
-                        }
+                    ViewThatFits(in: .horizontal) {
+                        HStack { resurfacingActions(for: task) }.fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading) { resurfacingActions(for: task) }
                     }
                     .buttonStyle(.bordered)
                 }
@@ -363,16 +371,35 @@ struct TodayView: View {
                         .padding(.vertical, 12)
                 }
             }
+            if ready.count > 2 {
+                Button(showAllResurfaced ? "Show fewer" : "See all \(ready.count) resurfaced items") {
+                    showAllResurfaced.toggle()
+                }.buttonStyle(TenoraSecondaryButtonStyle())
+            }
         }
     }
 
+    @ViewBuilder
+    private func resurfacingActions(for task: TenoraTask) -> some View {
+        Button("Done") {
+            Task { await taskStore.complete(task) }
+        }
+        Button("Later") {
+            Task { await taskStore.postpone(task) }
+        }
+        Button("Tomorrow") {
+            Task { await taskStore.bringBackTomorrow(task.id) }
+        }
+        .accessibilityHint("Bring this back at 9 AM tomorrow")
+    }
+
     private var remainingResurfacedTasks: [TenoraTask] {
-        let context = TaskPriorityEngine.Context(now: calendarStore.currentDate, availableMinutes: calendarStore.availability?.availableMinutes, schedule: settings.schedule)
-        return Array(taskStore.resurfacedTasks.filter {
-            $0.id != recommendation?.id
-                && !$0.isKeptInFront(at: calendarStore.currentDate)
-                && TaskPriorityEngine().isEligible($0, context: context)
-        }.prefix(2))
+        let context = TaskPriorityEngine.Context(
+            now: calendarStore.currentDate,
+            availableMinutes: calendarStore.availability?.availableMinutes,
+            schedule: settings.schedule
+        )
+        return ResurfacingEngine().tasksForReview(from: taskStore.tasks, excluding: recommendation?.id, context: context)
     }
 
     private var remainingKeptInFrontTasks: [TenoraTask] {
@@ -385,6 +412,10 @@ struct TodayView: View {
 
     private var capacityMode: TaskCapacityMode {
         settings.capacityMode(at: calendarStore.currentDate)
+    }
+
+    private var emptyCaptureTitle: String {
+        taskStore.tasks.isEmpty ? "Add your first task" : "Add a task"
     }
 
     private func selectCapacity(_ mode: TaskCapacityMode) {

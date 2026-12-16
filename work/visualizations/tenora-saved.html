@@ -1,0 +1,100 @@
+<style>
+#tenora-saved-preview{--ts-bg:light-dark(#f5f6f8,#141a28);--ts-paper:light-dark(#ffffff,#20283a);--ts-ink:light-dark(#0f1f3a,#f0f2fa);--ts-muted:light-dark(#526078,#b4bed2);--ts-line:light-dark(#dce0eb,#3b455c);--ts-blue:light-dark(#315de0,#a0b6ff);--ts-soft:light-dark(#ece9fb,#302d49);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--ts-ink);padding:24px 12px}
+#tenora-saved-preview *{box-sizing:border-box}
+#tenora-saved-preview .ts-phone{max-width:410px;margin:auto;background:var(--ts-bg);border:1px solid var(--ts-line);border-radius:26px;overflow:hidden}
+#tenora-saved-preview .ts-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 20px 16px}
+#tenora-saved-preview h2{font-size:30px;line-height:1.15;font-weight:650;letter-spacing:-.025em;margin:0}
+#tenora-saved-preview h3{font-size:15px;line-height:1.4;font-weight:600;margin:0}
+#tenora-saved-preview p{font-size:16px;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}
+#tenora-saved-preview .ts-sub{font-size:12px;line-height:1.5;color:var(--ts-muted);margin-top:5px}
+#tenora-saved-preview button{font:inherit;min-height:44px;border:0;background:transparent;color:var(--ts-blue);padding:8px 12px;border-radius:12px}
+#tenora-saved-preview button:disabled{opacity:.5}
+#tenora-saved-preview .ts-add{background:var(--ts-blue);color:var(--ts-bg);display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
+#tenora-saved-preview .ts-add svg{width:17px;height:17px}
+#tenora-saved-preview .ts-search{padding:0 20px;display:block}
+#tenora-saved-preview input,#tenora-saved-preview textarea{width:100%;font:inherit;font-size:16px;color:var(--ts-ink);background:var(--ts-paper);border:1px solid var(--ts-line);border-radius:12px;padding:13px;caret-color:var(--ts-blue)}
+#tenora-saved-preview input::placeholder,#tenora-saved-preview textarea::placeholder{color:var(--ts-muted);opacity:1}
+#tenora-saved-preview .ts-filters{display:flex;gap:2px;flex-wrap:wrap;margin:10px 12px}
+#tenora-saved-preview .ts-filters button{font-size:13px;color:var(--ts-muted)}
+#tenora-saved-preview .ts-filters button[aria-pressed=true]{background:var(--ts-soft);color:var(--ts-ink)}
+#tenora-saved-preview .ts-content{padding:0 20px 16px}
+#tenora-saved-preview details{padding:7px 0 12px;border-bottom:1px solid var(--ts-line)}
+#tenora-saved-preview summary{font-size:14px;min-height:32px;padding:6px 0;color:var(--ts-muted)}
+#tenora-saved-preview .ts-pin{font-size:15px;line-height:1.5;padding:6px 0}
+#tenora-saved-preview .ts-revisit{background:var(--ts-soft);border-radius:14px;padding:14px;margin-top:16px}
+#tenora-saved-preview .ts-revisit button{padding:6px 0;text-align:left;color:var(--ts-ink);width:100%}
+#tenora-saved-preview .ts-date{font-size:13px;color:var(--ts-muted);margin:24px 0 4px;font-weight:500}
+#tenora-saved-preview .ts-item{padding:15px 0;border-bottom:1px solid var(--ts-line)}
+#tenora-saved-preview .ts-item button{padding:0;text-align:left;width:100%;display:block;color:var(--ts-ink)}
+#tenora-saved-preview .ts-item:last-child{border:0}
+#tenora-saved-preview .ts-meta{font-size:12px;line-height:1.5;color:var(--ts-muted);margin-top:7px}
+#tenora-saved-preview .ts-topic{color:var(--ts-blue)}
+#tenora-saved-preview .ts-nav{display:flex;justify-content:space-around;gap:2px;padding:12px 5px 17px;background:var(--ts-paper);border-top:1px solid var(--ts-line)}
+#tenora-saved-preview .ts-nav span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:var(--ts-muted);min-width:44px}
+#tenora-saved-preview .ts-nav svg{width:19px;height:19px}
+#tenora-saved-preview .ts-nav [aria-current=page]{color:var(--ts-blue);font-weight:600}
+#tenora-saved-preview .ts-editor{padding:0 20px 24px}
+#tenora-saved-preview textarea{min-height:200px;resize:vertical;border:0;background:transparent;padding:8px 0;line-height:1.6}
+#tenora-saved-preview .ts-tools{display:flex;gap:5px;flex-wrap:wrap;border-top:1px solid var(--ts-line);padding-top:12px}
+#tenora-saved-preview .ts-tools button{display:flex;align-items:center;gap:5px;font-size:13px}
+#tenora-saved-preview .ts-tools svg{width:16px;height:16px}
+#tenora-saved-preview .ts-notice{font-size:13px;line-height:1.5;color:var(--ts-muted);padding:0 20px 12px}
+#tenora-saved-preview .ts-detail{padding:0 20px 24px}
+#tenora-saved-preview .ts-actions{display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid var(--ts-line);padding-top:12px;margin-top:22px}
+#tenora-saved-preview .ts-actions button{font-size:13px;background:var(--ts-paper)}
+#tenora-saved-preview [hidden]{display:none!important}
+#tenora-saved-preview ::selection{background:var(--ts-soft);color:var(--ts-ink)}
+@media(max-width:360px){#tenora-saved-preview{padding:16px 0}#tenora-saved-preview .ts-head{padding:20px 15px 14px}#tenora-saved-preview .ts-content{padding-left:15px;padding-right:15px}}
+</style>
+<div id="tenora-saved-preview" class="viz-dotted-background">
+ <div class="ts-phone" aria-label="Illustrative Tenora Saved design with fictional content">
+  <section id="ts-collection">
+   <header class="ts-head"><div><h2>Saved</h2><div class="ts-sub">Private to you</div></div><button class="ts-add" type="button" id="ts-open"><i data-lucide="plus" aria-hidden="true"></i>Capture</button></header>
+   <label class="ts-search"><input id="ts-search" type="search" placeholder="Search your saved thoughts" aria-label="Search sample captures"></label>
+   <div class="ts-filters" role="group" aria-label="Content type"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="thought" aria-pressed="false">Thoughts</button><button type="button" data-filter="link" aria-pressed="false">Links</button><button type="button" data-filter="media" aria-pressed="false">Media</button></div>
+   <div class="ts-content">
+    <details id="ts-pinned" open><summary>Pinned</summary><div class="ts-pin">Ideas for making our weekends feel less rushed</div></details>
+    <section class="ts-revisit" id="ts-revisit"><h3>Worth another look</h3><button type="button" id="ts-garden">A raised garden bed by the kitchen window</button><div class="ts-sub">Related to your recent garden search</div></section>
+    <div class="ts-date">Recent captures</div><div id="ts-list"></div><p id="ts-empty" hidden>No matching captures. Try another word or filter.</p>
+   </div>
+   <nav class="ts-nav" aria-label="Proposed app navigation"><span><i data-lucide="sun" aria-hidden="true"></i>Today</span><span><i data-lucide="inbox" aria-hidden="true"></i>Inbox</span><span aria-current="page"><i data-lucide="bookmark" aria-hidden="true"></i>Saved</span><span><i data-lucide="calendar" aria-hidden="true"></i>Calendar</span><span><i data-lucide="repeat" aria-hidden="true"></i>Habits</span></nav>
+  </section>
+  <section id="ts-compose" hidden>
+   <header class="ts-head"><button type="button" id="ts-close">Close</button><button type="button" class="ts-add" id="ts-save" disabled>Save</button></header>
+   <div class="ts-editor"><h2>What's on your mind?</h2><textarea id="ts-draft" aria-label="Your thought" placeholder="An idea, a link, a thing to remember…"></textarea><div class="ts-tools"><button type="button" data-media="Photo"><i data-lucide="image" aria-hidden="true"></i>Photo</button><button type="button" data-media="Voice"><i data-lucide="mic" aria-hidden="true"></i>Voice</button></div></div>
+   <p class="ts-notice" id="ts-composer-note">No title or sorting needed. Closing keeps your draft in this preview.</p>
+  </section>
+  <section id="ts-detail" hidden>
+   <header class="ts-head"><button type="button" id="ts-back">Back to Saved</button></header>
+   <div class="ts-detail"><div class="ts-meta" id="ts-detail-meta"></div><p id="ts-detail-body"></p><div class="ts-actions"><button type="button" id="ts-remind">Remind me</button><button type="button" id="ts-task">Make a task</button><button type="button" id="ts-pin-action">Pin</button></div><p class="ts-sub" id="ts-detail-note">Your original stays here when you make a task.</p><div id="ts-reminder-form" hidden><label class="ts-sub" for="ts-reminder-time">Reminder time</label><input type="datetime-local" id="ts-reminder-time"><button type="button" id="ts-confirm-reminder">Confirm reminder</button></div><div id="ts-task-form" hidden><label class="ts-sub" for="ts-task-title">Task title</label><input id="ts-task-title" type="text"><button type="button" id="ts-confirm-task">Create linked task</button></div></div>
+  </section>
+  <div class="ts-notice" id="ts-status" role="status" aria-live="polite"></div>
+ </div>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById('tenora-saved-preview');
+ const q=s=>root.querySelector(s);
+ const items=[{text:'Tenora idea: a place to put a thought without having to decide what it is yet.',kind:'thought',meta:'Thought · Just now',topic:'Tenora'},{text:'Try a slow Sunday breakfast before we make any plans.',kind:'thought',meta:'Thought · Earlier today',topic:'Home'},{text:'Sourdough notes — keep the starter somewhere warmer this winter.',kind:'link',meta:'Saved link · Yesterday',topic:'Food'},{text:'Voice note: a few ideas for the garden next spring.',kind:'media',meta:'Voice · 0:42 · Yesterday',topic:'Garden'}];
+ let filter='all',active=null;
+ const status=t=>q('#ts-status').textContent=t;
+ function show(id){['ts-collection','ts-compose','ts-detail'].forEach(x=>q('#'+x).hidden=x!==id);status('');}
+ function detail(item){active=item;q('#ts-detail-body').textContent=item.text;q('#ts-detail-meta').textContent=item.meta;q('#ts-detail-note').textContent='Your original stays here when you make a task.';q('#ts-reminder-form').hidden=true;q('#ts-task-form').hidden=true;show('ts-detail');}
+ function render(){const query=q('#ts-search').value.toLowerCase().trim();const list=q('#ts-list');list.replaceChildren();const visible=items.filter(x=>(filter==='all'||x.kind===filter)&&(!query||(x.text+' '+x.topic).toLowerCase().includes(query)));visible.forEach(item=>{const row=document.createElement('article');row.className='ts-item';const b=document.createElement('button');b.type='button';const p=document.createElement('p');p.textContent=item.text;b.append(p);b.onclick=()=>detail(item);const m=document.createElement('div');m.className='ts-meta';m.textContent=item.meta+' · ';const t=document.createElement('span');t.className='ts-topic';t.textContent=item.topic;m.append(t);row.append(b,m);list.append(row);});q('#ts-empty').hidden=visible.length>0;const browsing=!query&&filter==='all';q('#ts-pinned').hidden=!browsing;q('#ts-revisit').hidden=!browsing;}
+ q('#ts-search').oninput=render;
+ root.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;root.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();});
+ q('#ts-open').onclick=()=>{show('ts-compose');q('#ts-draft').focus();};
+ q('#ts-close').onclick=()=>show('ts-collection');
+ q('#ts-draft').oninput=()=>q('#ts-save').disabled=!q('#ts-draft').value.trim();
+ q('#ts-save').onclick=()=>{const text=q('#ts-draft').value.trim();if(!text)return;items.unshift({text,kind:'thought',meta:'Thought · Just now',topic:'Saved'});q('#ts-draft').value='';q('#ts-save').disabled=true;filter='all';q('#ts-search').value='';root.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter==='all')));render();show('ts-collection');status('Saved in this preview.');};
+ q('#ts-back').onclick=()=>show('ts-collection');
+ q('#ts-garden').onclick=()=>detail({text:'A raised garden bed by the kitchen window. Herbs we can pick while cooking, with room for tomatoes.',kind:'thought',meta:'Thought · Garden',topic:'Garden'});
+ root.querySelectorAll('[data-media]').forEach(b=>b.onclick=()=>{q('#ts-composer-note').textContent=b.dataset.media==='Voice'?'In Tenora, this opens recording. This layout preview does not access your microphone.':'In Tenora, this opens your photo picker. This layout preview does not access your photos.';});
+ q('#ts-remind').onclick=()=>{q('#ts-reminder-form').hidden=false;q('#ts-task-form').hidden=true;};
+ q('#ts-task').onclick=()=>{q('#ts-task-form').hidden=false;q('#ts-reminder-form').hidden=true;q('#ts-task-title').value=active.text;};
+ q('#ts-confirm-reminder').onclick=()=>{if(!q('#ts-reminder-time').value){status('Choose a reminder time.');return;}q('#ts-reminder-form').hidden=true;status('Reminder confirmed in this preview. No notification is scheduled.');};
+ q('#ts-confirm-task').onclick=()=>{if(!q('#ts-task-title').value.trim()){status('Enter a task title.');return;}q('#ts-task-form').hidden=true;q('#ts-detail-note').textContent='Linked task · '+q('#ts-task-title').value.trim()+' · Open';status('Linked task shown in this preview. Your original is still saved.');};
+ q('#ts-pin-action').onclick=()=>{q('#ts-pinned .ts-pin').textContent=active.text;status('Pinned in this preview.');};
+ render();
+})();
+</script>

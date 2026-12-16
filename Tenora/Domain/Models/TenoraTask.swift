@@ -100,6 +100,17 @@ struct TenoraTask: Identifiable, Equatable, Sendable, Codable {
         clearJustStart()
     }
 
+    // A deliberate date is a visibility promise, not a claim that there is time to work on it.
+    func isScheduledReturnReady(at date: Date) -> Bool {
+        guard status == .scheduled, returnTrigger == nil, let scheduledDate, let nextSurfaceAt else { return false }
+        return max(scheduledDate, nextSurfaceAt) <= date
+    }
+
+    func isVisiblePin(at date: Date, calendar: Calendar = .current) -> Bool {
+        isKeptInFront(at: date, calendar: calendar)
+            && !(snoozeCount > 0 && (nextSurfaceAt ?? .distantPast) > date)
+    }
+
     func isKeptInFront(at date: Date, calendar: Calendar = .current) -> Bool {
         guard ![.completed, .archived].contains(status),
               let keepInFrontUntil else { return false }

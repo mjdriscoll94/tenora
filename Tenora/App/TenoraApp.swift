@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftData
 import SwiftUI
 
@@ -10,7 +11,13 @@ struct TenoraApp: App {
     @StateObject private var calendarStore: CalendarStore
     @StateObject private var transitionStore: TransitionStore
     @StateObject private var habitStore: HabitStore
+    @StateObject private var savedStore: SavedStore
     @StateObject private var appSettings: AppSettingsStore
+    @StateObject private var accountStore: AccountStore
+    @StateObject private var householdStore: HouseholdStore
+    @StateObject private var householdTaskStore: HouseholdTaskStore
+    @StateObject private var householdRoutineStore: HouseholdRoutineStore
+    @StateObject private var personalSyncLifecycle: PersonalSyncLifecycleStore
 
     init() {
         let runtime = AppRuntime.shared
@@ -20,7 +27,24 @@ struct TenoraApp: App {
         _calendarStore = StateObject(wrappedValue: runtime.calendar)
         _transitionStore = StateObject(wrappedValue: runtime.transitions)
         _habitStore = StateObject(wrappedValue: runtime.habits)
+        _savedStore = StateObject(wrappedValue: runtime.saved)
         _appSettings = StateObject(wrappedValue: runtime.appSettings)
+        let accountProvider = AccountProviderFactory.make()
+        _accountStore = StateObject(wrappedValue: AccountStore(provider: accountProvider))
+        _householdStore = StateObject(wrappedValue: HouseholdStore(service: accountProvider.householdService))
+        _householdTaskStore = StateObject(wrappedValue: HouseholdTaskStore(service: accountProvider.householdTaskService))
+        _householdRoutineStore = StateObject(wrappedValue: HouseholdRoutineStore(service: accountProvider.householdRoutineService))
+        _personalSyncLifecycle = StateObject(wrappedValue: PersonalSyncLifecycleStore(
+            remote: accountProvider.personalSyncRemoteService,
+            modelContext: runtime.container.mainContext,
+            outbox: runtime.outbox,
+            profileID: runtime.profileID,
+            didApplyRemoteChanges: {
+                await runtime.tasks.load()
+                await runtime.habits.load()
+            }
+        ))
+        TenoraShortcuts.updateAppShortcutParameters()
     }
 
     var body: some Scene {
@@ -30,7 +54,14 @@ struct TenoraApp: App {
                 .environmentObject(calendarStore)
                 .environmentObject(transitionStore)
                 .environmentObject(habitStore)
+                .environmentObject(savedStore)
                 .environmentObject(appSettings)
+                .environmentObject(accountStore)
+                .environmentObject(householdStore)
+                .environmentObject(householdTaskStore)
+                .environmentObject(householdRoutineStore)
+                .environmentObject(personalSyncLifecycle)
+                .task { await accountStore.restore() }
         }
         .modelContainer(modelContainer)
     }
@@ -38,25 +69,64 @@ struct TenoraApp: App {
 
 private struct TenoraRootView: View {
     let persistenceIssue: PersistenceIssue?
+    @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var accountStore: AccountStore
+    @EnvironmentObject private var personalSyncLifecycle: PersonalSyncLifecycleStore
 
     @ViewBuilder
     var body: some View {
+        Group {
+            #if DEBUG
+            if requiresAccountPrivacyGate {
+                AccountProfileGateView()
+            } else if ProcessInfo.processInfo.arguments.contains("-habit-tracker-test") {
+                NavigationStack { HabitDashboardView() }
+                    .environmentObject(HabitStore.preview(.partial))
+            } else if let persistenceIssue {
+                PersistenceRecoveryView(issue: persistenceIssue)
+            } else {
+                standardRoot
+            }
+            #else
+            if requiresAccountPrivacyGate {
+                AccountProfileGateView()
+            } else if let persistenceIssue {
+                PersistenceRecoveryView(issue: persistenceIssue)
+            } else {
+                standardRoot
+            }
+            #endif
+        }
+        .task(id: lifecycleTaskID) {
+            guard scenePhase == .active else { return }
+            await personalSyncLifecycle.synchronize(accountUserID: accountStore.authenticatedAdult?.userID)
+        }
+        .onChange(of: requiresAccountPrivacyGate, initial: true) { _, gated in
+            let group = UserDefaults(suiteName: SavedPaths.group)
+            if gated { group?.removeObject(forKey: SavedPaths.activeProfileKey) }
+            else if AppRuntime.shared.saved.ready { group?.set(AppRuntime.shared.profileID.rawValue, forKey: SavedPaths.activeProfileKey) }
+        }
+        .preferredColorScheme(savedTestAppearance)
+    }
+
+    private var savedTestAppearance: ColorScheme? {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-habit-tracker-test") {
-            NavigationStack { HabitDashboardView() }
-                .environmentObject(HabitStore.preview(.partial))
-        } else if let persistenceIssue {
-            PersistenceRecoveryView(issue: persistenceIssue)
-        } else {
-            standardRoot
-        }
-        #else
-        if let persistenceIssue {
-            PersistenceRecoveryView(issue: persistenceIssue)
-        } else {
-            standardRoot
-        }
+        if ProcessInfo.processInfo.arguments.contains("-ui-testing"), ProcessInfo.processInfo.arguments.contains("-saved-dark-mode") { return .dark }
         #endif
+        return nil
+    }
+
+    private var lifecycleTaskID: String {
+        "\(scenePhase)-\(accountStore.authenticatedAdult?.userID.uuidString ?? "signed-out")"
+    }
+
+    private var requiresAccountPrivacyGate: Bool {
+        switch accountStore.state {
+        case .needsAssociation, .profileSwitchRequired:
+            return true
+        default:
+            return false
+        }
     }
 
     @ViewBuilder

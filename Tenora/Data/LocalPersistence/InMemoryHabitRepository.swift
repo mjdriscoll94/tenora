@@ -19,7 +19,10 @@ final class InMemoryHabitRepository: HabitRepository, HabitCompletionRepository,
         habits.append(habit)
     }
 
-    func deleteHabit(id: UUID) throws { habits.removeAll { $0.id == id } }
+    func deleteHabit(id: UUID) throws {
+        habits.removeAll { $0.id == id }
+        completions.removeAll { $0.habitID == id }
+    }
     func deleteAllHabits() throws { habits = [] }
 
     func fetchHabitCompletions() throws -> [HabitCompletion] {

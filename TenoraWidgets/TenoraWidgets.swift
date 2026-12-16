@@ -6,8 +6,9 @@ struct TenoraEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot?
     var task: TenoraTask? { snapshot?.recommendation(at: date) }
+    var usesCachedTask: Bool { task != nil && snapshot?.isFresh(at: date) == false }
     var nextEvent: CalendarEvent? {
-        guard let snapshot, date.timeIntervalSince(snapshot.updatedAt) < 6 * 3600 else { return nil }
+        guard let snapshot, snapshot.isFresh(at: date) else { return nil }
         return snapshot.events.filter { !$0.isAllDay && $0.startDate > date }.min { $0.startDate < $1.startDate }
     }
     var url: URL { URL(string: task.map { "tenora://task/\($0.id)" } ?? "tenora://today")! }
@@ -24,6 +25,7 @@ struct TenoraProvider: TimelineProvider {
         let now = Date()
         let snapshot = WidgetSnapshot.read()
         var dates = (0...24).map { now.addingTimeInterval(Double($0) * 900) }
+        dates += snapshot?.visibilityTransitionDates(after: now) ?? []
         dates += (snapshot?.events ?? []).flatMap { [$0.startDate, $0.endDate] }.filter { $0 > now && $0 < now.addingTimeInterval(6 * 3600) }
         dates += (snapshot?.tasks ?? []).compactMap(\.nextSurfaceAt).filter { $0 > now && $0 < now.addingTimeInterval(6 * 3600) }
         dates += (snapshot?.tasks ?? []).compactMap(\.scheduledDate).filter { $0 > now && $0 < now.addingTimeInterval(6 * 3600) }
@@ -44,7 +46,7 @@ struct TenoraWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("NOW").font(.caption.weight(.bold)).foregroundStyle(Color(red: 0.88, green: 0.63, blue: 0.50))
+                Text(entry.usesCachedTask ? "KEEP IN VIEW" : "NOW").font(.caption.weight(.bold)).foregroundStyle(Color(red: 0.88, green: 0.63, blue: 0.50))
                 Spacer()
                 if family == .systemMedium {
                     Link(destination: URL(string: "tenora://add")!) {

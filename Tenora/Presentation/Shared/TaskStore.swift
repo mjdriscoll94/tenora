@@ -42,7 +42,7 @@ final class TaskStore: ObservableObject {
 
     var keptInFrontTasks: [TenoraTask] {
         tasks
-            .filter { $0.isKeptInFront(at: clock.now, calendar: calendar) }
+            .filter { $0.isVisiblePin(at: clock.now, calendar: calendar) }
             .sorted { lhs, rhs in
                 if lhs.priority != rhs.priority {
                     return priorityRank(lhs.priority) > priorityRank(rhs.priority)
@@ -221,16 +221,36 @@ final class TaskStore: ObservableObject {
         title: String,
         notes: String = "",
         estimatedDurationMinutes: Int? = nil,
-        source: TaskSource = .manual
+        source: TaskSource = .manual,
+        id: UUID? = nil,
+        nextStep: String? = nil,
+        visibility: CaptureVisibility = .inbox,
+        scheduledReturnDay: Date? = nil
     ) async -> Bool {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTitle.isEmpty else { return false }
 
         do {
-            var task = TenoraTask(title: cleanTitle, notes: notes, createdAt: clock.now)
+            if let id, try await repository.fetchTasks().contains(where: { $0.id == id }) {
+                tasks = try await repository.fetchTasks()
+                return true
+            }
+            var task = TenoraTask(id: id ?? UUID(), title: cleanTitle, notes: notes, createdAt: clock.now, nextStep: nextStep)
             task.estimatedDurationMinutes = estimatedDurationMinutes
             task.source = source
-            task.nextSurfaceAt = resurfacingEngine.initialSurfaceDate(for: task, calendar: calendar)
+            if let scheduledReturnDay {
+                guard resurfacingEngine.schedule(
+                    &task,
+                    on: scheduledReturnDay,
+                    after: clock.now,
+                    calendar: calendar
+                ) else {
+                    errorMessage = "Choose tomorrow or a later date to bring this task back."
+                    return false
+                }
+            } else {
+                resurfacingEngine.applyCaptureVisibility(visibility, to: &task, calendar: calendar)
+            }
             try await repository.save(task)
             tasks = try await repository.fetchTasks()
             errorMessage = nil
@@ -301,6 +321,13 @@ final class TaskStore: ObservableObject {
         await saveAndReload(postponedTask, failureMessage: "Tenora couldn't bring that task back later.")
     }
 
+    func bringBackTomorrow(_ id: UUID) async {
+        guard var task = tasks.first(where: { $0.id == id }),
+              ![.completed, .archived].contains(task.status) else { return }
+        resurfacingEngine.scheduleForTomorrow(&task, at: clock.now, calendar: calendar)
+        await saveAndReload(task, failureMessage: "Tenora couldn't bring that task back tomorrow.")
+    }
+
     func notificationAction(id: UUID, action: String) async -> Bool {
         do { tasks = try await repository.fetchTasks() } catch { return false }
         guard var task = tasks.first(where: { $0.id == id }) else { return true }
@@ -310,13 +337,7 @@ final class TaskStore: ObservableObject {
         case "DONE_FOR_NOW": return await finishJustStart(id, keepGoing: false)
         case "DONE": task.complete(at: clock.now)
         case "LATER": task.clearJustStart(); task = resurfacingEngine.postpone(task, at: clock.now, calendar: calendar)
-        case "TOMORROW":
-            task.clearJustStart()
-            let tomorrow = calendar.date(byAdding: .day, value: 1, to: clock.now)!
-            task.scheduledDate = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow)!
-            task.nextSurfaceAt = task.scheduledDate
-            task.status = .scheduled
-            task.keepInFrontUntil = nil
+        case "TOMORROW": resurfacingEngine.scheduleForTomorrow(&task, at: clock.now, calendar: calendar)
         default: return false
         }
         return await saveAndReload(task, failureMessage: "Your reminder decision couldn't be saved.")

@@ -8,8 +8,12 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: "W4TS7E96Q9"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "8"
     MARKETING_VERSION: "1.0.0"
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift.git
+    exactVersion: 2.55.4
 targets:
   Tenora:
     type: application
@@ -19,14 +23,20 @@ targets:
       properties:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
+        ITSAppUsesNonExemptEncryption: false
         CFBundleURLTypes:
           - CFBundleURLName: com.tenora.app
             CFBundleURLSchemes: [tenora]
+        TENORA_SUPABASE_URL: $(TENORA_SUPABASE_URL)
+        TENORA_SUPABASE_PUBLISHABLE_KEY: $(TENORA_SUPABASE_PUBLISHABLE_KEY)
     sources:
       - path: Tenora
       - path: Shared
     dependencies:
       - target: TenoraWidgets
+      - target: TenoraShare
+      - package: Supabase
+        product: Supabase
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tenora.app
@@ -38,14 +48,21 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Tenora
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Tenora uses your calendar to show what is coming up and find time for tasks."
         INFOPLIST_KEY_NSCalendarsUsageDescription: "Tenora uses your calendar to show what is coming up and find time for tasks."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Record a private voice thought in Saved on this device."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Transcribe your saved recordings on this device. Tenora does not send your audio to a server."
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_TENORA_BRIDGE_URL: $(TENORA_BRIDGE_URL)
         INFOPLIST_KEY_TENORA_OAUTH_ISSUER: $(TENORA_OAUTH_ISSUER)
         INFOPLIST_KEY_TENORA_OAUTH_CLIENT_ID: $(TENORA_OAUTH_CLIENT_ID)
+        INFOPLIST_KEY_TENORA_SUPABASE_URL: $(TENORA_SUPABASE_URL)
+        INFOPLIST_KEY_TENORA_SUPABASE_PUBLISHABLE_KEY: $(TENORA_SUPABASE_PUBLISHABLE_KEY)
         TENORA_BRIDGE_URL: ""
         TENORA_OAUTH_ISSUER: ""
         TENORA_OAUTH_CLIENT_ID: ""
+        TENORA_SUPABASE_URL: "https://hcwtsntljmpbkgzclnxs.supabase.co"
+        TENORA_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_hsyeR7Qm8gis1mWpa7poeA_YGiAwSI2"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
@@ -53,6 +70,34 @@ targets:
       testTargets:
         - TenoraTests
         - TenoraUITests
+  TenoraShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: TenoraShare
+      - path: Shared/SavedCapture.swift
+      - path: Tenora/Presentation/DesignSystem/TenoraTheme.swift
+    info:
+      path: TenoraShare/Info.plist
+      properties:
+        CFBundleDisplayName: Save to Tenora
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SavedShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 8
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tenora.app.share
+        CODE_SIGN_ENTITLEMENTS: TenoraShare/TenoraShare.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   TenoraWidgets:
     type: app-extension
     platform: iOS

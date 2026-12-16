@@ -7,7 +7,10 @@ struct RootTabView: View {
     @EnvironmentObject private var calendarStore: CalendarStore
     @EnvironmentObject private var transitionStore: TransitionStore
     @EnvironmentObject private var habitStore: HabitStore
+    @EnvironmentObject private var savedStore: SavedStore
     @State private var isAddingTask = false
+    @State private var isAddingThought = false
+    @State private var openedCapture: SavedCapture?
     @ObservedObject private var reminders = ReminderService.shared
     @State private var openedTask: TenoraTask?
     @State private var openedHabit: Habit?
@@ -16,11 +19,12 @@ struct RootTabView: View {
     @State private var missingTask = false
     @State private var showingResume = false
     @State private var returnSince: Date?
+    @State private var householdInvitation: HouseholdInvitationRoute?
 
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                TodayView()
+                TodayView(onAddTask: presentCapture)
                     .toolbar { addButton }
             }
             .tabItem { Label("Today", systemImage: "sun.max") }
@@ -32,6 +36,12 @@ struct RootTabView: View {
             }
             .tabItem { Label("Inbox", systemImage: "tray") }
             .tag(1)
+
+            NavigationStack {
+                SavedView().toolbar { settingsButton }
+            }
+            .tabItem { Label("Saved", systemImage: "bookmark") }
+            .tag(4)
 
             NavigationStack {
                 CalendarView()
@@ -50,6 +60,8 @@ struct RootTabView: View {
         .sheet(isPresented: $isAddingTask) {
             AddTaskView(initialTitle: captureTitle, onResume: { selectedTab = 0 })
         }
+        .sheet(isPresented: $isAddingThought, onDismiss: { Task { await savedStore.processPhotoText() } }) { SavedComposerView() }
+        .sheet(item: $openedCapture) { capture in NavigationStack { SavedDetailView(id: capture.id) } }
         .tint(.tenoraForest)
         .toolbarBackground(Color.tenoraCard, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
@@ -76,17 +88,31 @@ struct RootTabView: View {
                     openedTask = taskStore.tasks.first { $0.id == id }
                     missingTask = openedTask == nil
                 case .today: selectedTab = 0
+                case .saved(let id):
+                    isAddingThought = false
+                    selectedTab = 4
+                    if let id { openedCapture = savedStore.capture(id) }
+                case .thought(let text):
+                    var draft = savedStore.draft
+                    if !text.isEmpty { draft.text += (draft.text.isEmpty ? "" : "\n\n") + text }
+                    savedStore.updateDraft(draft)
+                    isAddingThought = true
                 case .habits: selectedTab = 3
                 case .habit(let id):
                     await habitStore.load()
                     selectedTab = 3
                     openedHabit = habitStore.habits.first { $0.id == id }
+                case .householdInvitation(let token):
+                    householdInvitation = HouseholdInvitationRoute(token: token)
                 }
             }
         }
         .alert("This task is no longer available", isPresented: $missingTask) { Button("OK", role: .cancel) {} }
         .sheet(item: $openedTask) { task in NavigationStack { TaskDetailView(task: task) } }
         .sheet(item: $openedHabit) { habit in NavigationStack { HabitDetailView(habit: habit) } }
+        .sheet(item: $householdInvitation) { invitation in
+            NavigationStack { HouseholdSettingsView(initialInvitationToken: invitation.token) }
+        }
         .onChange(of: reminders.openedTaskID) { _, id in
             guard let id else { return }
             showingResume = false
@@ -105,11 +131,18 @@ struct RootTabView: View {
                 reminders.openedHabitID = nil
             }
         }
+        .onChange(of: reminders.openedCaptureID) { _, id in
+            guard let id else { return }
+            showingResume = false
+            selectedTab = 4
+            openedCapture = savedStore.capture(id).flatMap { $0.deletedAt == nil ? $0 : nil }
+            reminders.openedCaptureID = nil
+        }
         .onChange(of: settings.legacyWorkStart) { _, _ in Task { await calendarStore.refresh() } }
         .onChange(of: settings.legacyWorkEnd) { _, _ in Task { await calendarStore.refresh() } }
         .onChange(of: settings.workingScheduleJSON) { _, _ in Task { await calendarStore.refresh(); await taskStore.load() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { settings.lastLeft = Date().timeIntervalSince1970 }
+            if phase == .background { settings.lastLeft = Date().timeIntervalSince1970; _ = savedStore.flushDraft() }
         }
         .task(id: scenePhase) {
             await handleScenePhase()
@@ -120,12 +153,26 @@ struct RootTabView: View {
         settings.capacityMode(at: Date())
     }
 
+    private func presentCapture() {
+        captureTitle = ""
+        isAddingTask = true
+    }
+
     private func handleScenePhase() async {
         guard scenePhase == .active else { return }
         if TenoraFeatures.agentBridgeEnabled { await AgentBridgeSyncService.shared.warmUp() }
         await taskStore.load()
         await habitStore.load()
         await habitStore.drainWidgetActions()
+        savedStore.purgeExpired()
+        savedStore.importIncoming()
+        Task { await savedStore.processPhotoText() }
+        await reminders.synchronizeCaptures(savedStore.captures, profileID: savedStore.repository.profileID)
+        if let id = reminders.openedCaptureID {
+            selectedTab = 4
+            openedCapture = savedStore.capture(id).flatMap { $0.deletedAt == nil ? $0 : nil }
+            reminders.openedCaptureID = nil
+        }
         if shouldOfferRecovery {
             returnSince = Date(timeIntervalSince1970: settings.lastLeft)
             showingResume = true
@@ -139,6 +186,9 @@ struct RootTabView: View {
             await taskStore.resolveReturnTriggers(events: calendarStore.events, availability: calendarStore.availability)
             await transitionStore.synchronize(events: calendarStore.events)
             await reminders.drainActions()
+            savedStore.importIncoming()
+            Task { await savedStore.processPhotoText() }
+            await reminders.synchronizeCaptures(savedStore.captures, profileID: savedStore.repository.profileID)
             if let id = reminders.openedTaskID {
                 openedTask = taskStore.tasks.first { $0.id == id }
                 reminders.openedTaskID = nil
@@ -151,6 +201,8 @@ struct RootTabView: View {
         settings.shouldOfferRecovery(now: Date())
             && taskStore.resumeTask != nil
             && !isAddingTask
+            && !isAddingThought
+            && openedCapture == nil
             && openedTask == nil
             && reminders.openedTaskID == nil
     }
@@ -161,12 +213,12 @@ struct RootTabView: View {
             NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
         }
         ToolbarItem(placement: .primaryAction) {
-            Button {
-                captureTitle = ""
-                isAddingTask = true
-            } label: {
+            Button(action: presentCapture) {
                 Label("Add task", systemImage: "plus")
             }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { isAddingThought = true } label: { Label("Capture a thought", systemImage: "square.and.pencil") }
         }
     }
 
@@ -175,5 +227,15 @@ struct RootTabView: View {
         ToolbarItem(placement: .topBarLeading) {
             NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
         }
+        ToolbarItem(placement: .topBarTrailing) {
+            if selectedTab != 4 {
+                Button { isAddingThought = true } label: { Label("Capture a thought", systemImage: "square.and.pencil") }
+            }
+        }
     }
+}
+
+private struct HouseholdInvitationRoute: Identifiable {
+    let token: String
+    var id: String { token }
 }

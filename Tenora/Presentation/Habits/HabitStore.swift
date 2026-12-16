@@ -102,9 +102,9 @@ final class HabitStore: ObservableObject {
     @discardableResult
     func delete(_ habit: Habit) async -> Bool {
         do {
-            try completionRepository.deleteHabitCompletions(habitID: habit.id)
             try habitRepository.deleteHabit(id: habit.id)
             try refresh()
+            errorMessage = nil
             await didChange?()
             return true
         } catch {
@@ -117,6 +117,10 @@ final class HabitStore: ObservableObject {
     @discardableResult
     func toggleCompletion(_ habit: Habit, on date: Date? = nil) async -> Bool {
         let targetDate = date ?? clock.now
+        guard calendar.startOfDay(for: targetDate) <= calendar.startOfDay(for: clock.now) else {
+            errorMessage = "Check-ins are available for today and past days."
+            return false
+        }
         do {
             if let existing = completions.first(where: {
                 $0.habitID == habit.id && calendar.isDate($0.completionDate, inSameDayAs: targetDate)

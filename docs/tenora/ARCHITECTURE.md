@@ -1,7 +1,7 @@
 # Tenora Family Transition — Architecture Audit and Recommendation
 
-**Audit date:** October 21, 2026
-**Scope:** Repository as checked out on `main`; no household implementation performed.
+**Audit date:** December 16, 2026
+**Scope:** Consolidated build 8 integration candidate, including Saved, household collaboration, and the development-only private sync pilot.
 
 ## Executive recommendation
 
@@ -15,7 +15,7 @@ All existing records migrate to a private personal workspace. Household records 
 
 ```mermaid
 flowchart TD
-    UI[SwiftUI: Today / Inbox / Calendar / Habits / Settings]
+    UI[SwiftUI: Today / Inbox / Saved / Calendar / Habits / Settings]
     TS[TaskStore]
     HS[HabitStore]
     CS[CalendarStore]
@@ -59,21 +59,39 @@ flowchart TD
 - Presentation stores depend on repository protocols. `HabitStore` no longer imports or queries SwiftData, and the settings screens observe `AppSettingsStore` rather than owning raw defaults keys.
 - SwiftData initialization now uses the explicit V1 schema. An ordinary persistent-store open failure shows a non-destructive recovery screen backed by a temporary in-memory container; the original store is not deleted.
 - Store `didChange` closures fan changes out to widgets, notifications, calendar-trigger resolution, and—only when compiled with `TENORA_AGENT_BRIDGE_ENABLED`—snapshot synchronization.
-- `RootTabView` owns a four-tab `TabView`, deep-link routing, task/habit sheets, scene lifecycle refresh, and a repeating 60-second foreground refresh loop.
+- `RootTabView` owns a five-tab `TabView`, deep-link routing, task/Saved/habit sheets, scene lifecycle refresh, and a repeating 60-second foreground refresh loop.
 - Settings are reachable from all task-oriented tabs and the Habits tab; Agent Bridge settings are absent in the default build.
 
 ### Navigation
 
 Implemented routes include:
 
-- tabs: Today, Inbox, Calendar, Habits;
+- tabs: Today, Inbox, Saved, Calendar, Habits;
 - task capture and task detail sheets;
 - habit detail and editor sheets;
 - morning/evening review, recovery, “I'm stuck,” Hold My Place, Just Start, and return-trigger flows;
 - settings detail pages for weekly schedule, calendar, reminders, recovery, data/privacy, and about;
 - URL routes for `tenora://add`, `tenora://today`, `tenora://task/<uuid>`, `tenora://habits`, and `tenora://habit/<uuid>`.
 
-There is no account, household, membership, invite, people, shared-list, or household activity navigation in the default app.
+Settings contains concise Account and Household destinations. A privacy gate replaces
+personal content during an incomplete or cross-profile account transition. Authenticated
+adults can create or join a household, view named members, manage invitations and
+ownership transfer, leave or close a household when policy permits, and open explicitly
+shared task and routine screens. Personal Today, Inbox, Saved, habits, capacity, and
+attention state remain outside those household screens.
+
+### Phase 3 identity boundary
+
+- `AccountStore` owns optional adult session state independently from the disabled Agent Bridge.
+- `AdultAuthenticationProvider` and `ProfileAssociationRepository` keep domain and presentation code independent of Supabase types.
+- The production adapter uses Supabase Swift 2.55.4, native Sign in with Apple, and the SDK's supported Keychain session storage.
+- A private `auth.users` trigger maps each Supabase Auth UUID to a stable Tenora UUID; the provider UUID is never used as the local profile or future record owner ID.
+- Local account/profile associations are explicit, durable, and recoverable. They do not copy or upload local records.
+- Cross-profile restores lock the productivity UI and clear destination widget snapshots before activating another local namespace.
+- The outbox remains profile-scoped and has no network consumer.
+
+The implementation and operational lifecycle are detailed in
+[ACCOUNT_LIFECYCLE.md](ACCOUNT_LIFECYCLE.md).
 
 ## Current persistence inventory
 
@@ -102,14 +120,17 @@ live account switching belongs to Phase 3.
 
 | Location | Information |
 |---|---|
-| Standard `UserDefaults` | `UserDefaultsSettingsRepository` stores Tenora preferences under `profile.<profile>.settings.v1.*`. The offline profile copies and mirrors legacy keys for compatibility. Agent Bridge preferences remain isolated in its disabled subsystem. |
+| Standard `UserDefaults` | `UserDefaultsSettingsRepository` stores Tenora preferences under `profile.<profile>.settings.v1.*`. The offline profile copies and mirrors legacy keys for compatibility. Personal-sync bootstrap evidence, content-free first-upload session, and inbound cursor use separate profile keys; the lifecycle derives its status from those account-bound records, which reject regression. Agent Bridge preferences remain isolated in its disabled subsystem. |
 | App Group `UserDefaults` | Active-profile marker plus profile-keyed task/calendar widget snapshot, habit widget snapshot, and queued interactive habit-completion IDs |
-| Application Support JSON | `FileMutationOutbox` stores durable mutation envelopes in one atomic file per local profile. Nothing reads these files for upload yet. |
-| Keychain | Agent Bridge OAuth token bundle, using `AfterFirstUnlockThisDeviceOnly` |
+| Application Support JSON | `FileMutationOutbox` is now a legacy/import-only queue. Pending Phase 2 envelopes move idempotently into the profile's SwiftData journal before the source file is cleared. |
+| Keychain | Supabase account session through the supported SDK default; disabled Agent Bridge tokens remain in their separate Keychain entry |
 | EventKit | Calendar events are read live and are not persisted in SwiftData |
 
-The profile namespace now prevents ordinary cross-profile reads, but deletion and export
-must still coordinate SwiftData, settings, outbox, App Group state, and Keychain.
+The profile namespace now prevents ordinary cross-profile reads. Task and habit content,
+sync metadata, and mutation envelopes share one SwiftData transaction; a nontransactional
+outbox is rejected and the repository rolls back its pending model changes. Deletion and
+export must still coordinate SwiftData, settings, the legacy import location, App Group
+state, and Keychain.
 
 ### Backup, restore, and deletion
 
@@ -122,6 +143,16 @@ Restore verifies the checksum and record relationships, stages all records in an
 in-memory store, writes a pre-restore recovery backup in Application Support, then replaces
 live SwiftData records inside a transaction. The UI requires explicit confirmation and
 reloads stores, transition plans, and focus afterward.
+
+Before any future personal upload, `PersonalSyncPreparationService` writes and reopens a
+complete backup in a profile-scoped Application Support directory. It then creates a
+separate versioned report containing only counts, state totals, and stable SHA-256
+fingerprints for IDs, record content, metadata, transitions, and pending mutations. The
+report exposes no raw identifiers or user content. Consistency issues make the report not
+ready but do not remove the recovery backup. Both artifacts are removed during local-data
+deletion, and restore invalidates the prior report. An explicitly opted-in Debug lifecycle
+now consumes these artifacts before test uploads; normal Debug launches and every Release
+build remain local-only.
 
 Remaining gaps:
 
@@ -166,7 +197,7 @@ Remaining gaps:
 - EventKit full read access and on-device availability calculations.
 - Local task, Just Start, transition, and habit notifications with actions.
 - Small and medium NOW widget and habit widget; task widget is marked privacy-sensitive.
-- App Intent / App Shortcut for adding a task.
+- App Intents / App Shortcuts for adding a task and capturing a Saved thought.
 - Deep links for tasks, habits, Today, and capture.
 - App Group sharing between app and widgets.
 
@@ -174,33 +205,31 @@ Remaining gaps:
 
 - App and widget privacy manifests declare UserDefaults access and no tracking.
 - App icon, logo, theme colors, and habit assets are bundled.
-- 96 unit tests and 9 UI tests are defined and passing.
+- The consolidated build 8 gate passes 248 unit tests and 23 UI tests, including isolated disk-backed relaunch coverage.
 - Agent Bridge has a lockfile, six Node tests, a TypeScript build, Dockerfile, Render blueprint, and GitHub Actions workflow.
 
 ### Partially implemented
 
 | Feature | What exists | Missing or unsafe for production |
 |---|---|---|
-| Account onboarding | Sign-up/sign-in/offline UI, Auth0/OIDC PKCE, refresh token handling, Keychain storage | Compiled out by default; tied to Agent Bridge configuration; no normal-app session, profile, account deletion, recovery, linking, or multi-device personal sync |
-| Cloud sharing | Opt-in task snapshot with separate note/calendar toggles | One-way full replacement; no client download, edits, conflicts, tombstones, retry queue, or household scope |
+| Optional adult account | Normal-app state machine, native Apple client, Supabase Keychain session, stable Tenora UUID mapping, explicit local-profile association, privacy gate, and signed-device development verification | Staging/production provisioning, cloud deletion/export, administrative revocation operations, monitoring, and disclosures |
+| Agent Bridge account onboarding | Auth0/OIDC PKCE and separate Keychain token flow | Compiled out by default and deliberately isolated from the Tenora account identity |
+| Private personal sync | Additive server contract, typed development transport, safety backup, explicit starting-copy decision, local mutation journal, tombstones, conflict visibility, retries, and convergence tests | Release gates remain off; signed same-account two-device adoption/reconciliation and production operations are pending |
 | Agent access | Read-only MCP tools scoped to authenticated `sub` | Feature disabled; no production rate limiting/monitoring demonstrated; no household-aware authorization; no write tools |
-| Backend authorization | JWT issuer/audience/scope validation and forced Postgres RLS by `app.user_id` | Only one row per user; no household memberships/roles/invites; Postgres integration is not exercised by the current test suite |
+| Backend authorization | Supabase Auth identities, normalized households/memberships/invitations/shared records, command functions, RLS, immutable history, and development authorization suites | Staging/production adversarial verification, monitoring, backup drills, and incident procedures remain |
 | Data portability | Versioned/checksummed backup, validated restore with recovery copy, legacy export import, and destructive local reset | Physical-device drill and cloud export/deletion orchestration remain |
 | Gamification | Legacy persistence entities and fields | Current UI/engine intentionally suppress XP/levels; no migration contract documents prior values |
-| Test automation | Local iOS tests are green; backend CI exists; legacy-store and backup/restore regressions are covered | No iOS GitHub Actions workflow; no released-binary fixture matrix, RLS integration, or sync conflict tests |
+| Test automation | 248 unit and 23 UI tests are green; backend CI, migration/RLS suites, legacy-store, backup/restore, and sync-conflict regressions exist | No iOS GitHub Actions workflow, no released-binary fixture matrix, and signed multi-user/multi-device gates remain |
 | Calendar connection | Reads local calendars, filter/buffer settings | No writes, shared household calendar, provider-to-server integration, or privacy-safe availability sync |
 
 ### Missing
 
-- Production authentication and account lifecycle in the normal app.
-- User profile and identity-provider mapping.
-- Households, memberships, roles, invitations, revocation, and ownership transfer.
-- Record scope/visibility, creator, assignee, participants, comments, and activity history.
-- Collaborative task/list/routine mutation APIs.
-- Offline outbox/inbox sync, server revisions, tombstones, idempotency, and conflict handling.
+- Verified production provider configuration and complete cloud account deletion/export lifecycle.
+- Member removal and the final administrator-role policy after signed adult-lifecycle verification.
+- Production realtime/offline household convergence and user-facing conflict recovery.
 - Push notifications for remote household changes or assignments.
-- Server-side audit logs and household security tests.
-- Multi-device restore and account-aware widget safety.
+- Production monitoring, backup/PITR drills, incident handling, and automated staging authorization gates.
+- Signed same-account two-device adoption/reconciliation and household-aware widget behavior.
 - Shared calendar/availability controls.
 - Financial models, integrations, consent, token storage, webhook handling, and compliance controls.
 - Child/dependent identity model.
@@ -269,7 +298,26 @@ flowchart LR
 2. **Domain:** Existing priority, availability, resurfacing, recovery, and habit engines remain deterministic and provider-independent.
 3. **Repository:** Task, habit, completion, retained progress, transition, settings, and profile protocols are implemented locally. Household repositories arrive only with the household model. Phase 4 must make local data and outbox writes transactionally consistent before transmission.
 4. **Local database:** Versioned SwiftData contains personal and cached shared records plus sync metadata. Secrets stay in Keychain.
-5. **Sync coordinator:** Uploads idempotent mutations, downloads changes after a cursor, updates local state, resolves expected conflicts, and reports actionable failures without blocking personal use.
+5. **Sync coordinator:** A deterministic injected coordinator now validates and applies
+   acknowledgements, schedules transport retries, validates inbound pages, and advances a
+   durable cursor only after an idempotent applier succeeds. A canonical first-copy stager
+   creates durable mutations for all five personal record types, and the real inbound
+   applier commits a whole page to SwiftData transactionally while rejecting implicit
+   merges. A content-free bootstrap session binds a first upload to the opaque IDs of the
+   exact verified snapshot, resumes it over bounded batches, and completes after the final
+   cursor page. Ongoing synchronized edits use ordered per-record compaction, durable
+   upload leases, and acknowledgement-driven successor rebasing. Backup restore and local
+   reset invalidate every starting-copy decision, bootstrap/replacement session, and
+   cursor for that local profile before sync may be reconsidered. A deterministic
+   stateful server harness proves lost-response retry, receipt deduplication, profile/account
+   isolation, restore invalidation, and two-device convergence. An app-root lifecycle may
+   execute the coordinator only in Debug with the exact explicit development
+   launch argument. It revalidates the safety backup, account, evidence, and fresh inventory;
+   runs bounded reconciliation; reloads stores after inbound application; and reports only
+   content-free state. Release builds and ordinary Debug launches remain inert. Existing-cloud
+   replacement is now connected only to a separate destructive development confirmation;
+   foreground activation never initiates it. Its completed durable checkpoint establishes
+   the second device's starting copy so later cursor reconciliation can continue normally.
 6. **Auth session:** Owns account state independently from Agent Bridge and maps the provider identity to a stable Tenora user UUID.
 
 ### Server layers
@@ -296,20 +344,75 @@ flowchart LR
 | Household membership and roles | Household | Server-authoritative |
 | Financial connection/token | Server-restricted | Never exposed to general household client tables |
 
-### Suggested relational core
+### Relational core
 
-This is a planning model, not migration SQL.
+Implemented identity and Step 03 foundation:
 
-- `users(id, display_name, created_at, deleted_at)`
-- `user_identities(id, user_id, provider, provider_subject, created_at)` with a unique provider/subject pair
-- `households(id, name, created_by, created_at, version, deleted_at)`
-- `household_memberships(household_id, user_id, role, status, joined_at, revoked_at)`
-- `household_invites(id, household_id, invited_email_hash, role, token_hash, expires_at, accepted_by, revoked_at)`
-- `tasks(id, scope, owner_user_id, household_id, created_by, assigned_to, fields…, version, created_at, updated_at, deleted_at)`
+- `tenora_users(id, created_at)`
+- `user_identities(id, user_id, auth_user_id, provider, provider_subject, created_at)`
+- `account_profiles(user_id, display_name, created_at, updated_at)`
+- `households(id, name, created_by, created_at, updated_at)`
+- `household_memberships(id, household_id, user_id, role, status, invited_by, joined_at, ended_at, created_at)`
+- `household_invitations(id, household_id, created_by, recipient_email, token_hash, role, status, expires_at, accepted_by, accepted_at, created_at)`
+- `household_ownership_transfers(id, household_id, requested_by, recipient_user_id, status, expires_at, created_at, resolved_at)`
+- `household_audit_events(id, household_id, actor_user_id, event_type, subject_user_id, invitation_id, ownership_transfer_id, occurred_at)`
+- `household_tasks(id, household_id, title, notes, status, priority, due_at, scheduled_at, estimated_duration_minutes, assigned_to, created_by, updated_by, completed_by, completed_at, version, created_at, updated_at, deleted_at)`
+- `household_task_events(id, task_id, household_id, actor_user_id, event_type, task_version, occurred_at)`
+- `household_task_comments(id, task_id, household_id, author_user_id, body, created_at)`
+- `household_task_preferences(task_id, household_id, user_id, keep_in_front_until, created_at, updated_at)`
+- `household_routines(id, household_id, title, notes, status, weekdays, assigned_to, created_by, updated_by, version, created_at, updated_at, archived_at)`
+- `household_routine_completions(id, routine_id, household_id, occurrence_date, completed_by, completed_at)`
+
+The database enforces one active household per adult for this release. Household creation
+atomically creates an owner membership. Clients receive no direct mutation privilege for
+memberships, invitations, or audit events; invitation and membership lifecycle operations
+use authenticated command functions. Invitation tokens contain 256 random bits, are
+returned only at creation, and are stored only as SHA-256 hashes. Acceptance locks the
+invitation row and changes the membership and invitation state in one transaction, making
+the token single-use. Anonymous and anonymous-auth accounts cannot call these commands.
+Preferred names remain account-level but are readable only by adults sharing an active
+household. Direct profile-name updates are replaced by a guarded command that normalizes
+names and prevents case-insensitive duplicates within the household. Ownership transitions
+are server-authoritative commands that lock the request and household, enforce one active
+owner, require recipient consent, and append every terminal transition to audit history.
+Household tasks are a distinct shared record type rather than a scope flag added to the
+local personal model. Active-membership RLS governs all reads and writes, immutable column
+grants prevent household reassignment, database triggers assign actors and versions, and
+task events retain the accepted change history. Hard deletion and direct history writes
+are not exposed to clients. Household task comments are append-only. A guarded insert
+derives the author from the authenticated Tenora identity, while active-membership RLS
+controls both insertion and visibility. Authenticated clients receive no comment update
+or delete privilege. Household routines are structurally separate from personal habits.
+Routine definitions carry their weekday schedule, optional household assignee, lifecycle
+status, and optimistic version. Dated completion rows are append-only check-ins whose
+actor is derived by the database; reopening deletes only that dated check-in. Active
+membership RLS applies to both tables, and former-member completion history is retained
+for the household without remaining visible to the former member. The client can update
+only the user-controlled definition columns (`title`, `notes`, `weekdays`, and
+`assigned_to`); identity, attribution, version, timestamp, and archive columns remain
+server-controlled. Routine history is fetched in deterministic 500-row pages so the
+detail screen is not silently truncated by the Data API row limit.
+
+The first iOS client slice preserves the same boundary. `HouseholdTaskService` is exposed
+by the authenticated provider separately from `HouseholdService` and the local
+`TaskRepository`. `HouseholdTaskStore` holds only active household rows. The Household
+Tasks screen explicitly names the household scope and supports create, assignment,
+detail editing, completion/reopen, refresh, and soft removal. A task detail timeline reads
+the immutable server events and resolves actors to household member names. The same
+detail surface shows named, timestamped comments as a distinct shared record rather than
+editing task notes. Private per-adult attention rows let one adult keep a shared task in
+front without exposing that choice to another member or changing the shared task. The
+database derives the preference owner, RLS returns only that adult's rows, and the iOS
+store clears the state on household or account changes. Mutations include the last server version;
+a stale write is rejected and followed by a list refresh. No personal SwiftData task is
+read, converted, or uploaded by this flow. Realtime subscriptions, durable offline writes,
+and merge/conflict UI are not yet implemented.
+
+Planned shared-record and synchronization work after the permission gate:
+
 - `task_participants(task_id, user_id, permission)` only when selected-member sharing is introduced
-- `task_events(id, task_id, actor_user_id, kind, payload, client_mutation_id, occurred_at)`
 - `habits` and `habit_completions` with the same scope rules; keep personal by default
-- `member_task_preferences(user_id, task_id, keep_in_front_until, local_attention_fields…)`
+- Additional private member-task fields only when a concrete ADHD-support workflow needs them
 - `availability_blocks(id, user_id, household_id, starts_at, ends_at, expires_at)` with no event content
 - `sync_changes(sequence, household_id, user_id, entity_type, entity_id, operation, version, changed_at)` or an equivalent change-feed abstraction
 - `audit_events(id, actor_user_id, household_id, action, target_type, target_id, security_context, created_at)`
@@ -360,6 +463,71 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 5. The client downloads changes after its cursor, including tombstones.
 6. Local records are reconciled; accepted mutations leave the outbox only after acknowledgement.
 7. Realtime/APNs wakes sync but never replaces cursor catch-up.
+
+### Implemented server boundary
+
+The development Supabase project now implements the server half of this protocol without
+enabling the client. `personal_sync_records` holds only the latest owner-scoped state,
+`personal_sync_changes` provides a monotonic cursor, and
+`personal_sync_mutation_receipts` makes mutation retries durable. The mobile roles have no
+raw-table privileges. Three authenticated RPCs derive the owner from `auth.uid()`:
+
+- `apply_personal_sync_batch` validates bounded inputs, locks keys in a stable order,
+  applies optimistic versions/tombstones, and returns one durable acknowledgement per
+  valid mutation ID;
+- `personal_sync_inventory` returns counts and a deterministic fingerprint without IDs or
+  content;
+- `read_personal_sync_changes` returns the caller's current record state after a cursor so
+  older log entries cannot resurrect deleted payloads.
+
+These commands intentionally use a restricted `SECURITY DEFINER` boundary because the app
+has no direct table grants. Each command performs an explicit authenticated Tenora identity
+check, uses an empty `search_path`, and filters exclusively by the derived owner. The iOS
+adapter now has typed inventory, mutation-batch, acknowledgement, and change-page contracts
+for these commands. The setup/read/write gates remain false, so no enabled app path invokes
+them yet.
+
+### Starting-copy decision boundary
+
+Tenora does not infer that a newly signed-in account should upload, download, or combine
+data. The bootstrap planner permits only device-only operation, seeding an empty cloud copy
+from this device, or using an existing nonempty cloud copy. Cloud choices require a verified
+local preparation report and a current content-free server inventory. The persisted choice
+is local-profile isolated and binds the account UUID, preparation UUID, backup digest,
+server fingerprint, and high-water revision. A changed account or either changed evidence
+set invalidates the choice. Refresh, restore, and local deletion also clear it. Automatic
+merge is intentionally absent; later reconciliation must present a visible recovery choice
+instead of silently selecting a winner.
+
+For upload-this-device, a durable bootstrap session freezes the exact canonical mutation
+IDs produced from that evidence. It does not expose record identities or content. The
+coordinator may continue that session after its own earlier batches make the cloud
+inventory nonempty, but it cannot absorb transition work or edits created after staging.
+Journal-derived progress makes restart between local acknowledgement and session saving
+recoverable. A blocked snapshot mutation blocks the session, and completion requires the
+final validated cursor page.
+
+For use-existing-cloud, a different content-free session records explicit confirmation,
+the selected inventory, and monotonic `confirmed`, `applying`, `localApplied`, and
+`complete` phases. The engine verifies the exact safety-backup bytes before confirmation,
+requires the selected inventory to remain current, collapses the cursor history into one
+validated current record per key, reproduces the server inventory fingerprint, and stages
+decoding in a temporary in-memory SwiftData store. Only then may one live transaction
+replace tasks, habits, completions, retained progress/unlocks, their sync metadata, and
+their supported sync mutations. Transition-plan journal entries and preferences are not
+part of that transaction. The cursor is saved only after local replacement, and an
+`applying` checkpoint lets restart detect an already committed transaction without
+running an implicit merge. This engine also remains disconnected from production.
+
+After a record has an acknowledged server version, its local journal becomes an ordered
+per-record chain. Repeated edits that have never been claimed or attempted compact to the
+latest payload against that acknowledged base version. A mutation that may have reached
+the server keeps its original ID and payload; later edits wait as a successor. The
+coordinator durably leases at most the oldest mutation for each record, and abandoned
+leases recover with the same idempotency key after restart. A successful acknowledgement
+rebases the waiting successor to the new version in the same SwiftData save. A rejected,
+conflicting, or remotely deleted predecessor blocks its successors instead of silently
+reordering or discarding them.
 
 ### Conflict policy
 
@@ -425,7 +593,7 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 | Risk | Severity | Evidence | Mitigation |
 |---|---|---|---|
 | SwiftData evolution loses or rejects released stores | Critical after first public release | V1 and a generated legacy-store test exist; pre-release historical fixtures were waived because development data may be discarded | Capture immutable release fixtures before V2 and require upgrade/retry tests for every post-release schema change |
-| Privacy leak across adults/households | Critical | Current records have no scope/owner fields | Explicit scope, RLS, command authorization, adversarial cross-tenant tests |
+| Privacy leak across adults/households | Critical | Local personal metadata and owner-derived server RLS now exist; the client transport and consent flow remain disabled | Keep raw-table grants closed, preserve explicit scope, and require adversarial cross-tenant tests for every command/transport change |
 | Existing records accidentally become shared | Critical | No current notion of personal vs shared | Backfill personal only; explicit share confirmation; migration tests |
 | Whole-snapshot overwrite/data loss | Critical | Agent Bridge replaces one JSON snapshot | New incremental protocol with versions, mutations, tombstones, cursors |
 | Fragmented local state is omitted from migration | High | SwiftData + multiple defaults suites + Keychain + EventKit | Formal data inventory, settings repository, export schema, per-key tests |
@@ -464,8 +632,8 @@ The outbox stores `clientMutationID`, entity ID/type, intended operation, base s
 See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 
 - Unsigned generic iPhone build: passed, including Tenora and TenoraWidgets.
-- iOS unit tests: 105/105 passed after Phase 2 (the Phase 1 baseline was 96/96).
-- iOS UI tests: 9/9 passed.
+- iOS unit tests: 198/198 passed after the ordered personal-sync compaction slice (the Phase 2 baseline was 105/105).
+- Latest full iOS UI run: 10/10 passed.
 - Agent Bridge TypeScript build: passed.
 - Agent Bridge tests: 6/6 passed.
 - A generated unversioned SwiftData upgrade and backup/restore suite now pass. No released-binary fixture matrix, database integration, RLS adversarial, multi-device sync, or finance security tests exist.
@@ -477,7 +645,9 @@ See [PROGRESS.md](PROGRESS.md) for commands and exact results. In summary:
 3. Cloud foundation: stable Tenora identity, Postgres schema, RLS, audit, API, CI security tests.
 4. Personal sync pilot: idempotent outbox/cursor protocol and reversible private import.
 5. Household identity: create/join/invite/revoke/transfer ownership.
-6. Shared tasks/routines: explicit scope, assignment, activity, remote notifications, conflict UX.
+6. Shared tasks/routines: explicit task and routine types, assignment, and initial
+   activity are implemented; remote notifications, offline reconciliation, and full
+   conflict UX remain.
 7. Privacy-safe scheduling: derived availability and household calendar views.
 8. Hardening and staged beta: migration metrics, backup/restore drills, accessibility, threat model, support/admin tools.
 9. Finance discovery only after the household platform passes security and reliability gates.

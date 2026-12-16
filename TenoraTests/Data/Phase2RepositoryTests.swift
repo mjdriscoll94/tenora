@@ -61,13 +61,107 @@ final class Phase2RepositoryTests: XCTestCase {
         XCTAssertTrue(try reopened.pending(profileID: first).isEmpty)
     }
 
+    func testLegacyFileOutboxUpgradesToVersionedEnvelope() throws {
+        struct LegacyMutation: Codable {
+            let id: UUID
+            let profileID: LocalProfileID
+            let entity: LocalMutation.Entity
+            let recordID: String
+            let operation: LocalMutation.Operation
+            let createdAt: Date
+            let payload: Data?
+        }
+
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraLegacyOutbox-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let profile = LocalProfileID(rawValue: "legacy")
+        let id = UUID()
+        let legacy = LegacyMutation(
+            id: id,
+            profileID: profile,
+            entity: .task,
+            recordID: "task",
+            operation: .upsert,
+            createdAt: Date(timeIntervalSince1970: 100),
+            payload: nil
+        )
+        let url = directory.appending(path: "\(profile.storageComponent).json")
+        try JSONEncoder().encode([legacy]).write(to: url)
+
+        let outbox = try FileMutationOutbox(directory: directory)
+        let migrated = try XCTUnwrap(outbox.pending(profileID: profile).first)
+
+        XCTAssertEqual(migrated.id, id)
+        XCTAssertEqual(migrated.attemptCount, 0)
+        XCTAssertEqual(migrated.state, .pending)
+        XCTAssertEqual(try XCTUnwrap(String(data: Data(contentsOf: url), encoding: .utf8)).first, "{")
+    }
+
+    func testSwiftDataOutboxPersistsIdempotencyRetryAndBlockingState() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
+        let profile = LocalProfileID(rawValue: "retry-owner")
+        let first = LocalMutation(profileID: profile, entity: .task, recordID: "one", operation: .upsert)
+        let second = LocalMutation(profileID: profile, entity: .habit, recordID: "two", operation: .delete)
+        let attemptedAt = Date(timeIntervalSince1970: 1_000)
+
+        try outbox.enqueue(first)
+        try outbox.enqueue(second)
+        XCTAssertEqual(try outbox.ready(profileID: profile, now: attemptedAt, limit: 10).map(\.id), [first.id, second.id])
+
+        try outbox.recordAttempt(
+            ids: [first.id],
+            profileID: profile,
+            attemptedAt: attemptedAt,
+            outcome: .retryable(failureCode: "network")
+        )
+        try outbox.recordAttempt(
+            ids: [second.id],
+            profileID: profile,
+            attemptedAt: attemptedAt,
+            outcome: .blocked(failureCode: "conflict")
+        )
+
+        let pending = try outbox.pending(profileID: profile)
+        let retried = try XCTUnwrap(pending.first { $0.id == first.id })
+        let blocked = try XCTUnwrap(pending.first { $0.id == second.id })
+        XCTAssertEqual(retried.idempotencyKey, first.id.uuidString.lowercased())
+        XCTAssertEqual(retried.attemptCount, 1)
+        XCTAssertEqual(retried.nextAttemptAt, attemptedAt.addingTimeInterval(30))
+        XCTAssertEqual(blocked.state, .blocked)
+        XCTAssertTrue(try outbox.ready(profileID: profile, now: attemptedAt.addingTimeInterval(29), limit: 10).isEmpty)
+        XCTAssertEqual(
+            try outbox.ready(profileID: profile, now: attemptedAt.addingTimeInterval(30), limit: 10).map(\.id),
+            [first.id]
+        )
+    }
+
+    func testLegacyFileQueueMovesToTransactionalJournalWithoutDuplication() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraOutboxMove-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let profile = LocalProfileID(rawValue: "move-owner")
+        let mutation = LocalMutation(profileID: profile, entity: .task, recordID: "task", operation: .upsert)
+        let file = try FileMutationOutbox(directory: directory)
+        try file.enqueue(mutation)
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let journal = SwiftDataMutationOutbox(modelContext: container.mainContext)
+
+        XCTAssertEqual(try file.migratePending(profileID: profile, to: journal), 1)
+        XCTAssertTrue(try file.pending(profileID: profile).isEmpty)
+        XCTAssertEqual(try journal.pending(profileID: profile), [mutation])
+
+        try file.enqueue(mutation)
+        XCTAssertEqual(try file.migratePending(profileID: profile, to: journal), 1)
+        XCTAssertEqual(try journal.pending(profileID: profile), [mutation])
+    }
+
     func testHabitRepositoryContractPersistsRecordsAndQueuesMutations() throws {
         let container = try TenoraModelContainerFactory.makeInMemory()
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "TenoraHabitOutbox-\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: directory) }
         let profile = LocalProfileID(rawValue: "habit-owner")
-        let outbox = try FileMutationOutbox(directory: directory)
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
         let repository = SwiftDataHabitRepository(
             modelContext: container.mainContext,
             profileID: profile,
@@ -95,13 +189,103 @@ final class Phase2RepositoryTests: XCTestCase {
         XCTAssertEqual(mutations.map(\.operation), [.upsert, .upsert, .upsert, .delete, .delete])
     }
 
-    func testTaskRepositoryQueuesProfileScopedUpsertAndDelete() async throws {
+    func testNontransactionalOutboxRollsBackTaskContentAndMetadata() async throws {
         let container = try TenoraModelContainerFactory.makeInMemory()
         let directory = FileManager.default.temporaryDirectory
-            .appending(path: "TenoraTaskOutbox-\(UUID().uuidString)", directoryHint: .isDirectory)
+            .appending(path: "TenoraRejectedTaskOutbox-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: directory) }
+        let profile = LocalProfileID(rawValue: "rollback-owner")
+        let fileOutbox = try FileMutationOutbox(directory: directory)
+        let repository = SwiftDataTaskRepository(
+            modelContext: container.mainContext,
+            profileID: profile,
+            outbox: fileOutbox
+        )
+
+        do {
+            try await repository.save(TenoraTask(title: "Must not partially save"))
+            XCTFail("A separate file outbox must not be accepted as transactional staging")
+        } catch {
+            XCTAssertEqual(error as? MutationOutboxError, .transactionalStagingUnavailable)
+        }
+
+        let tasksAfterFailure = try await repository.fetchTasks()
+        XCTAssertTrue(tasksAfterFailure.isEmpty)
+        XCTAssertTrue(try PersonalSyncMetadataStore(modelContext: container.mainContext).allMetadata().isEmpty)
+        XCTAssertTrue(try fileOutbox.pending(profileID: profile).isEmpty)
+    }
+
+    func testNontransactionalOutboxRollsBackHabitContentAndMetadata() throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraRejectedHabitOutbox-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let profile = LocalProfileID(rawValue: "rollback-habit-owner")
+        let fileOutbox = try FileMutationOutbox(directory: directory)
+        let repository = SwiftDataHabitRepository(
+            modelContext: container.mainContext,
+            profileID: profile,
+            outbox: fileOutbox
+        )
+
+        XCTAssertThrowsError(try repository.saveHabit(Habit(name: "Must not partially save"))) { error in
+            XCTAssertEqual(error as? MutationOutboxError, .transactionalStagingUnavailable)
+        }
+        XCTAssertTrue(try repository.fetchHabits().isEmpty)
+        XCTAssertTrue(try PersonalSyncMetadataStore(modelContext: container.mainContext).allMetadata().isEmpty)
+        XCTAssertTrue(try fileOutbox.pending(profileID: profile).isEmpty)
+    }
+
+    func testJournalAndContentRecoverTogetherAfterPersistentRestart() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "TenoraJournalRestart-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "Tenora.store")
+        let profile = LocalProfileID(rawValue: "restart-owner")
+        let task = TenoraTask(title: "Recover content and intent")
+        let attemptedAt = Date(timeIntervalSince1970: 10_000)
+        var mutationID: UUID?
+
+        do {
+            let container = try TenoraModelContainerFactory.make(at: storeURL)
+            let journal = SwiftDataMutationOutbox(modelContext: container.mainContext)
+            let repository = SwiftDataTaskRepository(
+                modelContext: container.mainContext,
+                profileID: profile,
+                outbox: journal
+            )
+            try await repository.save(task)
+            let mutation = try XCTUnwrap(journal.pending(profileID: profile).first)
+            mutationID = mutation.id
+            try journal.recordAttempt(
+                ids: [mutation.id],
+                profileID: profile,
+                attemptedAt: attemptedAt,
+                outcome: .retryable(failureCode: "offline")
+            )
+        }
+
+        let reopened = try TenoraModelContainerFactory.make(at: storeURL)
+        let repository = SwiftDataTaskRepository(modelContext: reopened.mainContext, profileID: profile)
+        let journal = SwiftDataMutationOutbox(modelContext: reopened.mainContext)
+        let recovered = try XCTUnwrap(journal.pending(profileID: profile).first)
+
+        let recoveredTasks = try await repository.fetchTasks()
+        XCTAssertEqual(recoveredTasks, [task])
+        XCTAssertEqual(recovered.id, mutationID)
+        XCTAssertEqual(recovered.idempotencyKey, mutationID?.uuidString.lowercased())
+        XCTAssertEqual(recovered.attemptCount, 1)
+        XCTAssertEqual(recovered.state, .retryScheduled)
+        XCTAssertEqual(recovered.lastAttemptAt, attemptedAt)
+        XCTAssertEqual(recovered.nextAttemptAt, attemptedAt.addingTimeInterval(30))
+        XCTAssertEqual(recovered.lastFailureCode, "offline")
+    }
+
+    func testTaskRepositoryQueuesProfileScopedUpsertAndDelete() async throws {
+        let container = try TenoraModelContainerFactory.makeInMemory()
         let profile = LocalProfileID(rawValue: "task-owner")
-        let outbox = try FileMutationOutbox(directory: directory)
+        let outbox = SwiftDataMutationOutbox(modelContext: container.mainContext)
         let repository = SwiftDataTaskRepository(
             modelContext: container.mainContext,
             profileID: profile,

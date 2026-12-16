@@ -7,16 +7,20 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		000EF4D5E7C52BBD40BD69F8 /* SavedUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E59F4CF23474C9189908282B /* SavedUITests.swift */; };
 		0189AB457FC9055C28CFBA69 /* HabitWeeklyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F189E04A9711C2EE5877E4 /* HabitWeeklyView.swift */; };
+		01A9E327FF737364B3350995 /* HouseholdTaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E5430A489ACA081794E88A /* HouseholdTaskStore.swift */; };
 		04C66F964F31ADC4F8123C8A /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7896AE69EBCE9FAF58815FD6 /* TaskDetailView.swift */; };
 		06841887A9C11964FCC806EF /* EventKitCalendarRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA6544FC5F9EDC67110D2CC9 /* EventKitCalendarRepository.swift */; };
 		080F9BB245D411A349086A40 /* TenoraDataArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9CEAA5BE9430CA188F5E960 /* TenoraDataArchive.swift */; };
 		099C8F64695FB24D476D8B1F /* TenoraWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 163306FCA5F71DD4F1C6B8DF /* TenoraWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		0B0DFADD94148FE03736D015 /* AvailabilityEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A59288033B3920E4AA9539 /* AvailabilityEngineTests.swift */; };
 		0B3345A3678763E36A1D274A /* TaskEditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FEADB9C842341BBFE93BAC7 /* TaskEditorTests.swift */; };
+		0B41FD324778573BC7B1F9E9 /* SavedCaptureRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA82AF776014ED0DA4A3F25E /* SavedCaptureRepository.swift */; };
 		0C819A0AA3A325B5809D5AFC /* TenoraTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F72AA20E4FD3F2F0588C1D0 /* TenoraTheme.swift */; };
 		0EFC3B132C806F86DD78386F /* ReturnTriggerAndHorizonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33822CD21A913AB5F111CB4F /* ReturnTriggerAndHorizonTests.swift */; };
 		0F2F1BEC60C274416F49AA3D /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B5DF93911830F780A3C6D2F /* RootTabView.swift */; };
+		1486B0CE8DB92A38AB3E1614 /* StoredSyncMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4B056ADA144A6C348E221B /* StoredSyncMetadata.swift */; };
 		14980D8B2E14247D8B06B1AB /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4274B603B59539ED701D1BFE /* TodayView.swift */; };
 		16783E6F47FFA852B411F15C /* ReviewEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09D1338468E0A708CBA17ED /* ReviewEngineTests.swift */; };
 		18DB53640FC7C817C425E430 /* ResumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B038186373CD861DF2FABED /* ResumeView.swift */; };
@@ -25,8 +29,14 @@
 		1DF2C61F7C28443C32F2C205 /* TaskStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8433CE527CC435A423A25CA0 /* TaskStoreTests.swift */; };
 		20AD5872EEADE2F4FB61C54B /* AvailabilityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD3A86FF0217FBDF1AC7F96 /* AvailabilityEngine.swift */; };
 		2393B8B6054E621075903A5A /* StoredHabitModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD3825F00CF836F52E03EC4 /* StoredHabitModels.swift */; };
+		254238FFD80DB7A12D6E513D /* PersonalSyncPreparation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F049150253A7640FD8996B5A /* PersonalSyncPreparation.swift */; };
+		2544EA63E8675230ED3411CE /* HouseholdStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7181C043E2471F68FA7129 /* HouseholdStore.swift */; };
+		257F9BF379037C7CBD0DB504 /* SwiftDataMutationOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9C824A213B73853A502C3D /* SwiftDataMutationOutbox.swift */; };
+		26422B433F0A7B15BB3D392B /* SavedCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6863633FE4067B7E249F6929 /* SavedCapture.swift */; };
 		2BEA67D92CE64346ED4DC289 /* TenoraTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFB1939D430BE027D318ECB2 /* TenoraTask.swift */; };
 		30A3174F03A6B85D55EE2E92 /* ReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6933A55158FECF10EF2EEB92 /* ReminderService.swift */; };
+		30C84A905068E5484DF9BEA8 /* HouseholdSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72206694980401C1EDA62F1B /* HouseholdSettingsView.swift */; };
+		318600102779880B93DB2676 /* AccountSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98782347AC97A149D3CFE03B /* AccountSettingsView.swift */; };
 		32376056CC447F33D8629365 /* HabitArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63DCF99DE86C1D5F466EA344 /* HabitArtwork.swift */; };
 		324E8FAD36D5D401DA850D3A /* HabitTrackingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E2FBC5F97D8EAD28F6C3C2 /* HabitTrackingEngine.swift */; };
 		32AF791F93D1EF37ADF8E186 /* AttentionPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BEA5F503C74A21E3C107415 /* AttentionPreferences.swift */; };
@@ -35,49 +45,68 @@
 		35635E90A53B0319DD9D47B9 /* HabitDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E231AAF29CA61CF2D8D869B1 /* HabitDashboardView.swift */; };
 		36008BCEE42E99A7EAEE4A3D /* StuckAssistanceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 360259A7CA3F430445B2D742 /* StuckAssistanceView.swift */; };
 		372A8421BFC36C8C8CF0B8B2 /* TaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7103B4F45D830AB456714BEE /* TaskStore.swift */; };
+		395E34161DCBF8CAB11E21A5 /* HouseholdStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E373C9AFD75D3900FB1BC8 /* HouseholdStoreTests.swift */; };
 		399D164F3E4F22C855C53116 /* HabitRepositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0699C6A8A6DF41F94C2D59AE /* HabitRepositories.swift */; };
+		39F03C0F3AD78F2EC9D9B905 /* SavedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A2A162D4B49B9139BB93D1 /* SavedStore.swift */; };
 		3C5159C284A3EBE3F3AA6936 /* HabitTrackingEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8EC718BD556CB8E2D352731 /* HabitTrackingEngineTests.swift */; };
 		3DFA95E7E87EACD8FB4AE016 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A53CB65C882B6D7CF17EFEB /* InboxView.swift */; };
+		3EB72A0F8BFE100817152EC7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3E2EDA063E5FE25ECD5EF341 /* Assets.xcassets */; };
 		403609666CE3263ECAB9C958 /* AgentBridgeSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CDA64E65F12BB008E1CC197 /* AgentBridgeSyncService.swift */; };
 		407A2E1D409D679C508202E9 /* AgentBridgeOAuthClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2AB20BB875340E79477903 /* AgentBridgeOAuthClient.swift */; };
 		415CEE715C820C4549F150B2 /* UserDefaultsTransitionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 715585BB4B55B8BD14C3CD28 /* UserDefaultsTransitionRepository.swift */; };
 		42BF030D9039FAA71890E547 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 477A14FE7DCE18D29CD0FB89 /* PrivacyInfo.xcprivacy */; };
 		445BDF798448384F201194CD /* WidgetSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59FBBC66681C734960039382 /* WidgetSnapshotTests.swift */; };
+		4B9177B135217A4042C61757 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA711CC4B1C387B5C61C4F39 /* PrivacyInfo.xcprivacy */; };
 		4D87E9862A7B5F07302E5C08 /* ReminderPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CCF9D44CFCCC227BF002888 /* ReminderPlannerTests.swift */; };
 		4E2D9277EEC04F3F3A5271E6 /* CalendarRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 573A0DBF08C57424EF79BACA /* CalendarRepository.swift */; };
+		4EA992844955874F296FEFEF /* SavedComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED86F43500050FF5674AD67 /* SavedComposerView.swift */; };
 		520BA38140A0311ADFB5809B /* InMemoryHabitRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D94440950DA4E1CD9F44F5 /* InMemoryHabitRepository.swift */; };
 		55537D5C4CE1A7BFDBCC6A00 /* AgentBridgeSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE95205C16E1A275CDC9A52D /* AgentBridgeSnapshot.swift */; };
 		5A4BAFCB67FF377485A1FC59 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9C62C833A4A9B5283A2A3A0C /* Assets.xcassets */; };
 		5A5AD50A65F5686658A16919 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F8853A90211A4B982F760F2 /* SettingsView.swift */; };
+		5ECC72B97E4B06D7CF76D833 /* SavedShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C02F95BEE72DDF6029B40E2 /* SavedShareViewController.swift */; };
 		5F73A1C540A813009D3B133B /* TenoraDataArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE83E373D11604A04E1FA031 /* TenoraDataArchiveTests.swift */; };
 		60FEFCA2E15B9D0201854426 /* AddTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604F3CF4EBF37F94368BCFC9 /* AddTaskView.swift */; };
 		6329FB0E673FA5E466B8EB3E /* AttentionLoopUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 542383F66EBA91110223583F /* AttentionLoopUITests.swift */; };
 		644E2AFB793684717395777A /* LostTrackRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D764B39990454B15DBC7C90F /* LostTrackRecoveryView.swift */; };
 		661C4A214173857BA3C21967 /* ReminderPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7FF88060CCA737FB8B089CB /* ReminderPlanner.swift */; };
 		6BA8BE22E0DBE0037ED1B3A7 /* TaskRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C8F837184BFD98E3459E985 /* TaskRepository.swift */; };
+		6BC5881BE19AD1FD6C0E7E84 /* TenoraTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F72AA20E4FD3F2F0588C1D0 /* TenoraTheme.swift */; };
 		6C72525EB19B50DA6209BD56 /* TenoraRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A0F9DB53B7840A29FF463F /* TenoraRoute.swift */; };
+		6CA1E82CCD472E79119120DD /* SavedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 171906D0FAA795222AFC686F /* SavedView.swift */; };
 		6D48EF0408EBBA662E06234D /* ResurfacingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FFA17589D90E3E4B1ED1CCD /* ResurfacingEngine.swift */; };
 		6F083C1DCD34E705F67D4028 /* AppRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F19E6E8CD40C49962E57D3 /* AppRuntime.swift */; };
+		701EC38FF4ECDCF93F979729 /* HouseholdTasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E24C508723CA14C019E281A /* HouseholdTasksView.swift */; };
 		737713C44F26DF32D2F20C34 /* Habit.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA747D4781160DEC2BF368B9 /* Habit.swift */; };
+		74E06DBB75178BDA260B2880 /* Household.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93AC18201240C9B6A9BE9093 /* Household.swift */; };
 		756F3F8C64A3C26AC4854241 /* WidgetPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 836E8036D961E35CBBDF538C /* WidgetPublisher.swift */; };
 		785471ADFD779481990FF92E /* JustStartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D79121D1E428AB1FF0FDD53 /* JustStartView.swift */; };
 		78A8864B009A338EBF65C54D /* WorkingSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A36739B23B71D41557D752 /* WorkingSchedule.swift */; };
 		79BB50144F12E9D750F3E0B7 /* DayHorizonEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E04727DCD4984B8396189FE /* DayHorizonEngine.swift */; };
+		7B04BDC1B1D8D9F336D44408 /* StoredLocalMutation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D93A6D327E4D3D3D743D46C /* StoredLocalMutation.swift */; };
 		7B2D12CDB9E604B6A87BDFF8 /* TenoraClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4D308B84A73C48483E0987 /* TenoraClock.swift */; };
+		7F2F1C91A5F8BC9229B6D2A9 /* AccountFoundationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B210F4ED5B77A9803B7B134D /* AccountFoundationTests.swift */; };
 		81DC58F12B6DAB31910134F6 /* HabitStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED6F94B8FF23335A2A9EF582 /* HabitStoreTests.swift */; };
 		82EE04DE38E456B14034BED0 /* AgentBridgeSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9ED8DF54E8B8CB2B4EF0E7E /* AgentBridgeSnapshotTests.swift */; };
+		864383DB522CF5715FDE8A55 /* SavedMediaService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 461008BEFA294C3463416BD2 /* SavedMediaService.swift */; };
 		8A514F4D76731275F9B7232E /* TransitionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5477C59CD3DF3082CA1CBD36 /* TransitionRepository.swift */; };
+		8AD383D33A70F711D28E0B4A /* SavedCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6863633FE4067B7E249F6929 /* SavedCapture.swift */; };
 		8BD6BFD000ACC2DB40FFB148 /* ReturnTriggerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFB8EC27C0F9348CEC9633BF /* ReturnTriggerView.swift */; };
 		8D3F3E31B17B93DA3C8586C1 /* TaskPriorityEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C66726052401F713836DD7E /* TaskPriorityEngineTests.swift */; };
 		9215B39CB44625FE0D5F99E6 /* WorkingScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F397661F77BEED30C63991C5 /* WorkingScheduleTests.swift */; };
+		92FE55A77CB5AB795FD68319 /* SupabaseAuthenticationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6750EFA39F0A0051D28B1CE /* SupabaseAuthenticationProvider.swift */; };
+		94DFE12E403A1EE750BF5C4E /* UserDefaultsProfileAssociationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C2EA7323C5ACA8227891BB /* UserDefaultsProfileAssociationRepository.swift */; };
 		951620D8547676CAFB785D84 /* TenoraFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F49EE97554970F1BCAD12AC3 /* TenoraFeatures.swift */; };
 		95D268E986CA5A605BD4118C /* TaskPriorityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E87296818AA1E88F045EB17 /* TaskPriorityEngine.swift */; };
 		971ADF97835B51BD90696C52 /* TenoraWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC6C3E3B4D480D6870CCBE17 /* TenoraWidgets.swift */; };
 		97A031BE777A3F045A209ED3 /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED388995C0FC3ABF0FCC6E50 /* ProfileRepository.swift */; };
 		97D1587772CADDAC643B6E37 /* TaskPriorityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E87296818AA1E88F045EB17 /* TaskPriorityEngine.swift */; };
+		98876A48D2EBB6ADBEC56E1C /* AccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA885EF5FE778C81B02C7A39 /* AccountStore.swift */; };
+		9D9FF3E5DC77F47B5A0CB120 /* HouseholdRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9977639B66B8D97B6231DAF /* HouseholdRepository.swift */; };
 		9E868298E79D04132FA3238A /* CalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEBBB461D5EE714B551CAA2 /* CalendarView.swift */; };
 		9E937895BF5AEC7A161355B5 /* HabitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324322CB6A9010F94F61F95E /* HabitStore.swift */; };
 		9EA090A1D9CFD5AF6E85D232 /* TenoraDataSchema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A837E1EA66E9BC92F69BF4 /* TenoraDataSchema.swift */; };
+		9FB4D3DBE2A524C0EDCC5EBB /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 769D7A17212F9D5450132F97 /* Supabase */; };
 		A0DD0C0BCDE140A28965DFD4 /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45DCBACC2B7061F69FDC55FF /* ReviewView.swift */; };
 		A3E4DCCAAF0ADD56AC1AA802 /* HabitWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 002B729B37A48630DEB6AA47 /* HabitWidgetSnapshot.swift */; };
 		A5D4D262BE97E4E29CE52502 /* AgentBridgeTokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3197B14D4577EA491823ED0 /* AgentBridgeTokenStore.swift */; };
@@ -85,26 +114,37 @@
 		A7C681922BB2A03C67CF1CBF /* TenoraRouteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5371FB5D531D33CDDCD675F1 /* TenoraRouteTests.swift */; };
 		A8854A3DFFC27EC0654F923D /* StoredTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32C111D0AB90057D68F77C2 /* StoredTask.swift */; };
 		A96312DD6AE260B5E948340D /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEBD863E438A9164DFAFB3B3 /* WidgetSnapshot.swift */; };
+		AA515CCEBB6A683623A152C2 /* PersonalSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2D92738E012303B94CE0835 /* PersonalSync.swift */; };
 		AC8099B5AF218BE1F7816EA4 /* AvailabilityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECD3A86FF0217FBDF1AC7F96 /* AvailabilityEngine.swift */; };
 		B15604E0CA5032879EAD7576 /* TransitionPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37F3FD4897A41789F7650FC /* TransitionPlanView.swift */; };
 		B2EB490955356B0208858D88 /* Phase2RepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E1E8BA9904E7A834A9BCA /* Phase2RepositoryTests.swift */; };
+		B5E79323FD6A8762F9F120E4 /* PersonalSyncMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF9E7FDD96CB21BF74E43143 /* PersonalSyncMetadataStore.swift */; };
 		B6B102658B0DF7D9B6300440 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEBD863E438A9164DFAFB3B3 /* WidgetSnapshot.swift */; };
+		B7946976CBE0505ABC140478 /* TenoraShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA2F0AA42F2378C1046B72F0 /* TenoraShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B8E9E1BDA57543DA0D3ED6D0 /* AdultAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C67E71D38D526A8DFC75BAB /* AdultAccount.swift */; };
 		B9CE76FECDB9863EFFCCD28B /* RecoverySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6CE93BEA5A32B9663340AE /* RecoverySettingsView.swift */; };
 		BCB410D06BF33C2AFCCAF696 /* AboutSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B86EE5F7D85D17A44DE5EB8 /* AboutSettingsView.swift */; };
 		BDCC9CDE05A1B767978EE8DE /* SwiftDataHabitRepositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F6FB498E0C60E2FF35433C3 /* SwiftDataHabitRepositories.swift */; };
 		C10C155FCC16EE5C4954871B /* SettingsRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDF761863C9517ADE63C55A2 /* SettingsRepository.swift */; };
 		C32467DAE01914D3C2B1C922 /* TransitionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CEB3DCC1A9E4C642CF2A756 /* TransitionStore.swift */; };
 		C4BD3ABAF521AED9DEDE8252 /* TransitionPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = C126DD5B2154D6CD5A5E23C5 /* TransitionPlan.swift */; };
+		C6863F8B1BA3D929807A7A9A /* HouseholdTaskStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE765FE78F217BB1646EB083 /* HouseholdTaskStoreTests.swift */; };
 		C6F2A596E352B76CC0163AE7 /* TaskEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 280A223B544BC7B3F89E81C8 /* TaskEditor.swift */; };
 		CC2151A91055066FBD324822 /* MutationOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 938C13249E28C6E847FC2A47 /* MutationOutbox.swift */; };
 		CDD0D9364606D4CF0136B14A /* FileMutationOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = B228CB8E840A3C104FD52149 /* FileMutationOutbox.swift */; };
 		D38B1A595D4B0BDBD2BB0C7D /* CalendarStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B8721CBD26427721185F52 /* CalendarStore.swift */; };
 		D3DDCCD541043387E702CB84 /* ReturnTriggerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B8E439EC8238F9CEE34E3A0 /* ReturnTriggerEngine.swift */; };
+		D4B9A7EFC4B26B7500EC7540 /* SavedCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6863633FE4067B7E249F6929 /* SavedCapture.swift */; };
 		D6FAAE697F128211EB98C7DF /* HabitWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 002B729B37A48630DEB6AA47 /* HabitWidgetSnapshot.swift */; };
 		D73117B6CD73D61EF82BF2A4 /* WorkingSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A36739B23B71D41557D752 /* WorkingSchedule.swift */; };
+		D8BEBEE7FE01B9AE7F81B438 /* SavedDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBFDE975F7E7FFC38E599335 /* SavedDetailView.swift */; };
+		D9FB88C995354EF8E25DC20D /* SavedActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F5C9ECF2AA0ACC061925775 /* SavedActions.swift */; };
+		DA5F39B2DFCDBB13D2423413 /* SavedCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 167974DE7989B1034B4396D0 /* SavedCaptureTests.swift */; };
 		DAB043AB24C2B6404417D082 /* TransitionStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E38104CFAAA9B1F9B1E62ECA /* TransitionStoreTests.swift */; };
 		E01D7AB5987FC05940502018 /* LocalMutation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD3D5E7FBCDFC63A13D2A0A2 /* LocalMutation.swift */; };
+		E0EA31CAAA50680632728105 /* AccountRepositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566CC3EF2511EC2510EF774D /* AccountRepositories.swift */; };
 		E2A67032527C1684336B0BBC /* SwiftDataTaskRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D4AC1B40D0945D73975D96 /* SwiftDataTaskRepository.swift */; };
+		E39522E70763BF1EAABC8410 /* AppleSignInNonce.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CFC2D9B8BF88CE5FDA1E55 /* AppleSignInNonce.swift */; };
 		E3C46AB9F2CEA716A6B93023 /* AddTenoraTaskIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8DEC2E47D1ECE34CF3BD9F1 /* AddTenoraTaskIntent.swift */; };
 		E5C547BC8E8E140AC6966DF8 /* CalendarStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B3B79C90A2DD2800B812252 /* CalendarStoreTests.swift */; };
 		E606E5B62BAC378834975315 /* CalendarSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2054E85D1C10D8EF85E211 /* CalendarSettingsView.swift */; };
@@ -112,6 +152,7 @@
 		EB61B2A7939D2EA4CF1DB162 /* DataPrivacySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72EBDF80FCA5CB223ECEA993 /* DataPrivacySettingsView.swift */; };
 		ECA88619CA0CB9CBD5ED08B7 /* WorkingScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF0F402F160274492F263C08 /* WorkingScheduleView.swift */; };
 		EF4A262204F1B816EC6668F7 /* UserDefaultsSettingsRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0CFEBA3740893550EF6E7A /* UserDefaultsSettingsRepository.swift */; };
+		EF781F3F82625A22005A440A /* PersonalSyncFoundationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7CFD73C4CBE0AB400C5080A /* PersonalSyncFoundationTests.swift */; };
 		F0F2676A336AA0641FDAC392 /* TenoraApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675BBBBAD84FAABC4FC78C11 /* TenoraApp.swift */; };
 		F2D618D935E8515463619602 /* AgentBridgeConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03CCC010B34D5320027778E /* AgentBridgeConfiguration.swift */; };
 		F5BB42BDCC888B6C857013B1 /* CalendarEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C48283DFF888C7FF92625D6 /* CalendarEvent.swift */; };
@@ -124,6 +165,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		1166AB66FB4F9D79A027C087 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1DEB33B7E57D9DEB94FFE18E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 40CD08F65E8B50B41D45010E;
+			remoteInfo = TenoraShare;
+		};
 		3B80A379D9BE114484A4E9E9 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 1DEB33B7E57D9DEB94FFE18E /* Project object */;
@@ -155,6 +203,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				099C8F64695FB24D476D8B1F /* TenoraWidgets.appex in Embed Foundation Extensions */,
+				B7946976CBE0505ABC140478 /* TenoraShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -167,14 +216,20 @@
 		097586400EF8CF9FB953F7FE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		0CCF9D44CFCCC227BF002888 /* ReminderPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderPlannerTests.swift; sourceTree = "<group>"; };
 		0E04727DCD4984B8396189FE /* DayHorizonEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayHorizonEngine.swift; sourceTree = "<group>"; };
+		11746FF1C95A50861A3F8B2E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		11A837E1EA66E9BC92F69BF4 /* TenoraDataSchema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraDataSchema.swift; sourceTree = "<group>"; };
 		1587D811C78444FE2ABA5A6A /* AppSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsStore.swift; sourceTree = "<group>"; };
 		163306FCA5F71DD4F1C6B8DF /* TenoraWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TenoraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		167974DE7989B1034B4396D0 /* SavedCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedCaptureTests.swift; sourceTree = "<group>"; };
+		171906D0FAA795222AFC686F /* SavedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedView.swift; sourceTree = "<group>"; };
+		17C2EA7323C5ACA8227891BB /* UserDefaultsProfileAssociationRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsProfileAssociationRepository.swift; sourceTree = "<group>"; };
+		1C02F95BEE72DDF6029B40E2 /* SavedShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedShareViewController.swift; sourceTree = "<group>"; };
 		204DD08DFB30AB4B6C759764 /* ReminderSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderSettingsView.swift; sourceTree = "<group>"; };
 		2206AB6F9FD70DA8DEEE5E2C /* HoldPlaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldPlaceView.swift; sourceTree = "<group>"; };
 		25F189E04A9711C2EE5877E4 /* HabitWeeklyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitWeeklyView.swift; sourceTree = "<group>"; };
 		280A223B544BC7B3F89E81C8 /* TaskEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskEditor.swift; sourceTree = "<group>"; };
 		2B86EE5F7D85D17A44DE5EB8 /* AboutSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSettingsView.swift; sourceTree = "<group>"; };
+		2E24C508723CA14C019E281A /* HouseholdTasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdTasksView.swift; sourceTree = "<group>"; };
 		314C15E4DE51716B6CF64291 /* TenoraUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TenoraUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		324322CB6A9010F94F61F95E /* HabitStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitStore.swift; sourceTree = "<group>"; };
 		33822CD21A913AB5F111CB4F /* ReturnTriggerAndHorizonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnTriggerAndHorizonTests.swift; sourceTree = "<group>"; };
@@ -183,11 +238,15 @@
 		37321E3F7287D21A2716E2BC /* ResurfacingEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResurfacingEngineTests.swift; sourceTree = "<group>"; };
 		3AD3825F00CF836F52E03EC4 /* StoredHabitModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredHabitModels.swift; sourceTree = "<group>"; };
 		3C48283DFF888C7FF92625D6 /* CalendarEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEvent.swift; sourceTree = "<group>"; };
+		3C67E71D38D526A8DFC75BAB /* AdultAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdultAccount.swift; sourceTree = "<group>"; };
+		3D93A6D327E4D3D3D743D46C /* StoredLocalMutation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredLocalMutation.swift; sourceTree = "<group>"; };
 		3E2054E85D1C10D8EF85E211 /* CalendarSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSettingsView.swift; sourceTree = "<group>"; };
+		3E2EDA063E5FE25ECD5EF341 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3F72AA20E4FD3F2F0588C1D0 /* TenoraTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraTheme.swift; sourceTree = "<group>"; };
 		3F8853A90211A4B982F760F2 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		4274B603B59539ED701D1BFE /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		45DCBACC2B7061F69FDC55FF /* ReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewView.swift; sourceTree = "<group>"; };
+		461008BEFA294C3463416BD2 /* SavedMediaService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedMediaService.swift; sourceTree = "<group>"; };
 		477A14FE7DCE18D29CD0FB89 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		49D4AC1B40D0945D73975D96 /* SwiftDataTaskRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataTaskRepository.swift; sourceTree = "<group>"; };
 		4C66726052401F713836DD7E /* TaskPriorityEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskPriorityEngineTests.swift; sourceTree = "<group>"; };
@@ -196,7 +255,9 @@
 		5371FB5D531D33CDDCD675F1 /* TenoraRouteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraRouteTests.swift; sourceTree = "<group>"; };
 		542383F66EBA91110223583F /* AttentionLoopUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttentionLoopUITests.swift; sourceTree = "<group>"; };
 		5477C59CD3DF3082CA1CBD36 /* TransitionRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionRepository.swift; sourceTree = "<group>"; };
+		566CC3EF2511EC2510EF774D /* AccountRepositories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountRepositories.swift; sourceTree = "<group>"; };
 		573A0DBF08C57424EF79BACA /* CalendarRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarRepository.swift; sourceTree = "<group>"; };
+		588B3A33E96E1F384D564971 /* TenoraShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TenoraShare.entitlements; sourceTree = "<group>"; };
 		59FBBC66681C734960039382 /* WidgetSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotTests.swift; sourceTree = "<group>"; };
 		5BEA5F503C74A21E3C107415 /* AttentionPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttentionPreferences.swift; sourceTree = "<group>"; };
 		5CEB3DCC1A9E4C642CF2A756 /* TransitionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionStore.swift; sourceTree = "<group>"; };
@@ -207,12 +268,14 @@
 		63DCF99DE86C1D5F466EA344 /* HabitArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitArtwork.swift; sourceTree = "<group>"; };
 		675BBBBAD84FAABC4FC78C11 /* TenoraApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraApp.swift; sourceTree = "<group>"; };
 		67A21DB4A81A3680B2429D5E /* TenoraTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TenoraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6863633FE4067B7E249F6929 /* SavedCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedCapture.swift; sourceTree = "<group>"; };
 		6933A55158FECF10EF2EEB92 /* ReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderService.swift; sourceTree = "<group>"; };
 		6D4D308B84A73C48483E0987 /* TenoraClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraClock.swift; sourceTree = "<group>"; };
 		6F6FB498E0C60E2FF35433C3 /* SwiftDataHabitRepositories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataHabitRepositories.swift; sourceTree = "<group>"; };
 		6FEADB9C842341BBFE93BAC7 /* TaskEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskEditorTests.swift; sourceTree = "<group>"; };
 		7103B4F45D830AB456714BEE /* TaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStore.swift; sourceTree = "<group>"; };
 		715585BB4B55B8BD14C3CD28 /* UserDefaultsTransitionRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsTransitionRepository.swift; sourceTree = "<group>"; };
+		72206694980401C1EDA62F1B /* HouseholdSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdSettingsView.swift; sourceTree = "<group>"; };
 		72EBDF80FCA5CB223ECEA993 /* DataPrivacySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataPrivacySettingsView.swift; sourceTree = "<group>"; };
 		7896AE69EBCE9FAF58815FD6 /* TaskDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDetailView.swift; sourceTree = "<group>"; };
 		7A53CB65C882B6D7CF17EFEB /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
@@ -223,66 +286,103 @@
 		80E81327A28AB9CC8468B5B4 /* LocalProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalProfile.swift; sourceTree = "<group>"; };
 		836E8036D961E35CBBDF538C /* WidgetPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPublisher.swift; sourceTree = "<group>"; };
 		8433CE527CC435A423A25CA0 /* TaskStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStoreTests.swift; sourceTree = "<group>"; };
+		87CFC2D9B8BF88CE5FDA1E55 /* AppleSignInNonce.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInNonce.swift; sourceTree = "<group>"; };
 		8B038186373CD861DF2FABED /* ResumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeView.swift; sourceTree = "<group>"; };
 		8B3B79C90A2DD2800B812252 /* CalendarStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarStoreTests.swift; sourceTree = "<group>"; };
 		8B8E439EC8238F9CEE34E3A0 /* ReturnTriggerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnTriggerEngine.swift; sourceTree = "<group>"; };
+		8F5C9ECF2AA0ACC061925775 /* SavedActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedActions.swift; sourceTree = "<group>"; };
 		90B8721CBD26427721185F52 /* CalendarStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarStore.swift; sourceTree = "<group>"; };
 		925B32348C57BAF1E50224E4 /* ReviewEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewEngine.swift; sourceTree = "<group>"; };
 		93713418D0B9463FEE2EF4A7 /* HabitDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitDetailView.swift; sourceTree = "<group>"; };
 		938C13249E28C6E847FC2A47 /* MutationOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MutationOutbox.swift; sourceTree = "<group>"; };
+		93AC18201240C9B6A9BE9093 /* Household.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Household.swift; sourceTree = "<group>"; };
 		9775125D4BE592E5B30197F5 /* TenoraWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TenoraWidgets.entitlements; sourceTree = "<group>"; };
+		98782347AC97A149D3CFE03B /* AccountSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSettingsView.swift; sourceTree = "<group>"; };
 		9B5DF93911830F780A3C6D2F /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		9C62C833A4A9B5283A2A3A0C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9C8F837184BFD98E3459E985 /* TaskRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskRepository.swift; sourceTree = "<group>"; };
+		9E4B056ADA144A6C348E221B /* StoredSyncMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredSyncMetadata.swift; sourceTree = "<group>"; };
 		A32C111D0AB90057D68F77C2 /* StoredTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredTask.swift; sourceTree = "<group>"; };
+		A4E373C9AFD75D3900FB1BC8 /* HouseholdStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdStoreTests.swift; sourceTree = "<group>"; };
 		A8DEC2E47D1ECE34CF3BD9F1 /* AddTenoraTaskIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTenoraTaskIntent.swift; sourceTree = "<group>"; };
+		A9977639B66B8D97B6231DAF /* HouseholdRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdRepository.swift; sourceTree = "<group>"; };
 		A9CEAA5BE9430CA188F5E960 /* TenoraDataArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraDataArchive.swift; sourceTree = "<group>"; };
+		AA2F0AA42F2378C1046B72F0 /* TenoraShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TenoraShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA711CC4B1C387B5C61C4F39 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		AA885EF5FE778C81B02C7A39 /* AccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountStore.swift; sourceTree = "<group>"; };
 		AC5E1E8BA9904E7A834A9BCA /* Phase2RepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase2RepositoryTests.swift; sourceTree = "<group>"; };
 		AC6CE93BEA5A32B9663340AE /* RecoverySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoverySettingsView.swift; sourceTree = "<group>"; };
 		AD0CFEBA3740893550EF6E7A /* UserDefaultsSettingsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsSettingsRepository.swift; sourceTree = "<group>"; };
 		AE83E373D11604A04E1FA031 /* TenoraDataArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraDataArchiveTests.swift; sourceTree = "<group>"; };
 		AFEBBB461D5EE714B551CAA2 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
+		B210F4ED5B77A9803B7B134D /* AccountFoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountFoundationTests.swift; sourceTree = "<group>"; };
 		B228CB8E840A3C104FD52149 /* FileMutationOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileMutationOutbox.swift; sourceTree = "<group>"; };
+		B4E5430A489ACA081794E88A /* HouseholdTaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdTaskStore.swift; sourceTree = "<group>"; };
+		B7CFD73C4CBE0AB400C5080A /* PersonalSyncFoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalSyncFoundationTests.swift; sourceTree = "<group>"; };
 		B9ED8DF54E8B8CB2B4EF0E7E /* AgentBridgeSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeSnapshotTests.swift; sourceTree = "<group>"; };
 		BA6544FC5F9EDC67110D2CC9 /* EventKitCalendarRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitCalendarRepository.swift; sourceTree = "<group>"; };
 		BA747D4781160DEC2BF368B9 /* Habit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Habit.swift; sourceTree = "<group>"; };
 		BC2AB20BB875340E79477903 /* AgentBridgeOAuthClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeOAuthClient.swift; sourceTree = "<group>"; };
+		BF9E7FDD96CB21BF74E43143 /* PersonalSyncMetadataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalSyncMetadataStore.swift; sourceTree = "<group>"; };
 		BFB8EC27C0F9348CEC9633BF /* ReturnTriggerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReturnTriggerView.swift; sourceTree = "<group>"; };
 		C03CCC010B34D5320027778E /* AgentBridgeConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeConfiguration.swift; sourceTree = "<group>"; };
 		C126DD5B2154D6CD5A5E23C5 /* TransitionPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionPlan.swift; sourceTree = "<group>"; };
 		C37F3FD4897A41789F7650FC /* TransitionPlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionPlanView.swift; sourceTree = "<group>"; };
+		CA82AF776014ED0DA4A3F25E /* SavedCaptureRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedCaptureRepository.swift; sourceTree = "<group>"; };
+		CE765FE78F217BB1646EB083 /* HouseholdTaskStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdTaskStoreTests.swift; sourceTree = "<group>"; };
+		CE9C824A213B73853A502C3D /* SwiftDataMutationOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftDataMutationOutbox.swift; sourceTree = "<group>"; };
 		CFB1939D430BE027D318ECB2 /* TenoraTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraTask.swift; sourceTree = "<group>"; };
 		D0A0F9DB53B7840A29FF463F /* TenoraRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraRoute.swift; sourceTree = "<group>"; };
 		D2226ECEA8A388C073F70CA3 /* Tenora.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tenora.entitlements; sourceTree = "<group>"; };
 		D2E2FBC5F97D8EAD28F6C3C2 /* HabitTrackingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitTrackingEngine.swift; sourceTree = "<group>"; };
+		D6750EFA39F0A0051D28B1CE /* SupabaseAuthenticationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuthenticationProvider.swift; sourceTree = "<group>"; };
 		D764B39990454B15DBC7C90F /* LostTrackRecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LostTrackRecoveryView.swift; sourceTree = "<group>"; };
+		DBFDE975F7E7FFC38E599335 /* SavedDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedDetailView.swift; sourceTree = "<group>"; };
 		DDF761863C9517ADE63C55A2 /* SettingsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRepository.swift; sourceTree = "<group>"; };
 		DEBD863E438A9164DFAFB3B3 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		DED86F43500050FF5674AD67 /* SavedComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedComposerView.swift; sourceTree = "<group>"; };
 		DF0F402F160274492F263C08 /* WorkingScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingScheduleView.swift; sourceTree = "<group>"; };
 		E231AAF29CA61CF2D8D869B1 /* HabitDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitDashboardView.swift; sourceTree = "<group>"; };
 		E3197B14D4577EA491823ED0 /* AgentBridgeTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeTokenStore.swift; sourceTree = "<group>"; };
 		E38104CFAAA9B1F9B1E62ECA /* TransitionStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionStoreTests.swift; sourceTree = "<group>"; };
+		E59F4CF23474C9189908282B /* SavedUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedUITests.swift; sourceTree = "<group>"; };
 		E60B9C1E87BB4040D684F879 /* Tenora.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Tenora.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E8EC718BD556CB8E2D352731 /* HabitTrackingEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitTrackingEngineTests.swift; sourceTree = "<group>"; };
 		EC6C3E3B4D480D6870CCBE17 /* TenoraWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraWidgets.swift; sourceTree = "<group>"; };
 		ECD3A86FF0217FBDF1AC7F96 /* AvailabilityEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvailabilityEngine.swift; sourceTree = "<group>"; };
 		ED388995C0FC3ABF0FCC6E50 /* ProfileRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileRepository.swift; sourceTree = "<group>"; };
 		ED6F94B8FF23335A2A9EF582 /* HabitStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitStoreTests.swift; sourceTree = "<group>"; };
+		F049150253A7640FD8996B5A /* PersonalSyncPreparation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalSyncPreparation.swift; sourceTree = "<group>"; };
 		F09D1338468E0A708CBA17ED /* ReviewEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewEngineTests.swift; sourceTree = "<group>"; };
 		F1A59288033B3920E4AA9539 /* AvailabilityEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvailabilityEngineTests.swift; sourceTree = "<group>"; };
+		F2D92738E012303B94CE0835 /* PersonalSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalSync.swift; sourceTree = "<group>"; };
 		F397661F77BEED30C63991C5 /* WorkingScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingScheduleTests.swift; sourceTree = "<group>"; };
 		F3A36739B23B71D41557D752 /* WorkingSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingSchedule.swift; sourceTree = "<group>"; };
 		F49EE97554970F1BCAD12AC3 /* TenoraFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraFeatures.swift; sourceTree = "<group>"; };
+		F7A2A162D4B49B9139BB93D1 /* SavedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedStore.swift; sourceTree = "<group>"; };
 		F7FF88060CCA737FB8B089CB /* ReminderPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderPlanner.swift; sourceTree = "<group>"; };
+		FB7181C043E2471F68FA7129 /* HouseholdStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdStore.swift; sourceTree = "<group>"; };
 		FD3D5E7FBCDFC63A13D2A0A2 /* LocalMutation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMutation.swift; sourceTree = "<group>"; };
 		FE95205C16E1A275CDC9A52D /* AgentBridgeSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentBridgeSnapshot.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		96A712ABBC281097E79E2605 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9FB4D3DBE2A524C0EDCC5EBB /* Supabase in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		02132AE1B9CEEDE5FF8E0948 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				E60B9C1E87BB4040D684F879 /* Tenora.app */,
+				AA2F0AA42F2378C1046B72F0 /* TenoraShare.appex */,
 				67A21DB4A81A3680B2429D5E /* TenoraTests.xctest */,
 				314C15E4DE51716B6CF64291 /* TenoraUITests.xctest */,
 				163306FCA5F71DD4F1C6B8DF /* TenoraWidgets.appex */,
@@ -321,17 +421,34 @@
 		18CDFDBDBCBBB0E530D9E604 /* Data */ = {
 			isa = PBXGroup;
 			children = (
+				B210F4ED5B77A9803B7B134D /* AccountFoundationTests.swift */,
+				A4E373C9AFD75D3900FB1BC8 /* HouseholdStoreTests.swift */,
+				CE765FE78F217BB1646EB083 /* HouseholdTaskStoreTests.swift */,
+				B7CFD73C4CBE0AB400C5080A /* PersonalSyncFoundationTests.swift */,
 				AC5E1E8BA9904E7A834A9BCA /* Phase2RepositoryTests.swift */,
+				167974DE7989B1034B4396D0 /* SavedCaptureTests.swift */,
 				61958874194B7B375841513D /* SwiftDataTaskRepositoryTests.swift */,
 				AE83E373D11604A04E1FA031 /* TenoraDataArchiveTests.swift */,
 			);
 			path = Data;
 			sourceTree = "<group>";
 		};
+		18D46FEBA0ABE5F2B9F989A1 /* Household */ = {
+			isa = PBXGroup;
+			children = (
+				72206694980401C1EDA62F1B /* HouseholdSettingsView.swift */,
+				FB7181C043E2471F68FA7129 /* HouseholdStore.swift */,
+				B4E5430A489ACA081794E88A /* HouseholdTaskStore.swift */,
+				2E24C508723CA14C019E281A /* HouseholdTasksView.swift */,
+			);
+			path = Household;
+			sourceTree = "<group>";
+		};
 		1A0B1F9FC9F88AA8C0FBF569 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
 				002B729B37A48630DEB6AA47 /* HabitWidgetSnapshot.swift */,
+				6863633FE4067B7E249F6929 /* SavedCapture.swift */,
 				DEBD863E438A9164DFAFB3B3 /* WidgetSnapshot.swift */,
 			);
 			path = Shared;
@@ -380,12 +497,19 @@
 			children = (
 				B228CB8E840A3C104FD52149 /* FileMutationOutbox.swift */,
 				34D94440950DA4E1CD9F44F5 /* InMemoryHabitRepository.swift */,
+				BF9E7FDD96CB21BF74E43143 /* PersonalSyncMetadataStore.swift */,
+				F049150253A7640FD8996B5A /* PersonalSyncPreparation.swift */,
+				CA82AF776014ED0DA4A3F25E /* SavedCaptureRepository.swift */,
 				3AD3825F00CF836F52E03EC4 /* StoredHabitModels.swift */,
+				3D93A6D327E4D3D3D743D46C /* StoredLocalMutation.swift */,
+				9E4B056ADA144A6C348E221B /* StoredSyncMetadata.swift */,
 				A32C111D0AB90057D68F77C2 /* StoredTask.swift */,
 				6F6FB498E0C60E2FF35433C3 /* SwiftDataHabitRepositories.swift */,
+				CE9C824A213B73853A502C3D /* SwiftDataMutationOutbox.swift */,
 				49D4AC1B40D0945D73975D96 /* SwiftDataTaskRepository.swift */,
 				A9CEAA5BE9430CA188F5E960 /* TenoraDataArchive.swift */,
 				11A837E1EA66E9BC92F69BF4 /* TenoraDataSchema.swift */,
+				17C2EA7323C5ACA8227891BB /* UserDefaultsProfileAssociationRepository.swift */,
 				AD0CFEBA3740893550EF6E7A /* UserDefaultsSettingsRepository.swift */,
 				715585BB4B55B8BD14C3CD28 /* UserDefaultsTransitionRepository.swift */,
 			);
@@ -417,10 +541,13 @@
 		3AADCAF53ACD489028526C5E /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				3C67E71D38D526A8DFC75BAB /* AdultAccount.swift */,
 				3C48283DFF888C7FF92625D6 /* CalendarEvent.swift */,
 				BA747D4781160DEC2BF368B9 /* Habit.swift */,
+				93AC18201240C9B6A9BE9093 /* Household.swift */,
 				FD3D5E7FBCDFC63A13D2A0A2 /* LocalMutation.swift */,
 				80E81327A28AB9CC8468B5B4 /* LocalProfile.swift */,
+				F2D92738E012303B94CE0835 /* PersonalSync.swift */,
 				D0A0F9DB53B7840A29FF463F /* TenoraRoute.swift */,
 				CFB1939D430BE027D318ECB2 /* TenoraTask.swift */,
 				C126DD5B2154D6CD5A5E23C5 /* TransitionPlan.swift */,
@@ -448,12 +575,15 @@
 		448E1D8DD34A2C5CFBCB648B /* Presentation */ = {
 			isa = PBXGroup;
 			children = (
+				FAD6613EC2EF9E3F756843F6 /* Account */,
 				34A50A353BE2496C6679385E /* Calendar */,
 				4371043D5E70E72A22CB1FD8 /* DesignSystem */,
 				1F2356D95C1743F2EB1D859C /* Habits */,
+				18D46FEBA0ABE5F2B9F989A1 /* Household */,
 				AE82A1A676FE5268092FA505 /* Inbox */,
 				CC38C5AD55C55CBB4EA24B31 /* Navigation */,
 				E7DB000E76CCF79A4E7FA1DF /* Review */,
+				7FEFC8E52B7D193A90DFB265 /* Saved */,
 				8FC6DADE5EFBC501D81CD8AE /* Settings */,
 				83B51FE6303480359FAC95ED /* Shared */,
 				E4CE00ACC1E9C63D1EBC59BB /* TaskCapture */,
@@ -468,6 +598,7 @@
 			children = (
 				1A0B1F9FC9F88AA8C0FBF569 /* Shared */,
 				9C101192B7838B35AC06BBC7 /* Tenora */,
+				7303242773BDB13DA48E41F5 /* TenoraShare */,
 				E491BA617F63EC5CE7AFC692 /* TenoraTests */,
 				BB83F931524879163112B7C2 /* TenoraUITests */,
 				DAAC8C455F96909CFFA36980 /* TenoraWidgets */,
@@ -475,11 +606,25 @@
 			);
 			sourceTree = "<group>";
 		};
+		7303242773BDB13DA48E41F5 /* TenoraShare */ = {
+			isa = PBXGroup;
+			children = (
+				3E2EDA063E5FE25ECD5EF341 /* Assets.xcassets */,
+				11746FF1C95A50861A3F8B2E /* Info.plist */,
+				AA711CC4B1C387B5C61C4F39 /* PrivacyInfo.xcprivacy */,
+				1C02F95BEE72DDF6029B40E2 /* SavedShareViewController.swift */,
+				588B3A33E96E1F384D564971 /* TenoraShare.entitlements */,
+			);
+			path = TenoraShare;
+			sourceTree = "<group>";
+		};
 		73641F531C097096A47B41ED /* Repositories */ = {
 			isa = PBXGroup;
 			children = (
+				566CC3EF2511EC2510EF774D /* AccountRepositories.swift */,
 				573A0DBF08C57424EF79BACA /* CalendarRepository.swift */,
 				0699C6A8A6DF41F94C2D59AE /* HabitRepositories.swift */,
+				A9977639B66B8D97B6231DAF /* HouseholdRepository.swift */,
 				938C13249E28C6E847FC2A47 /* MutationOutbox.swift */,
 				ED388995C0FC3ABF0FCC6E50 /* ProfileRepository.swift */,
 				DDF761863C9517ADE63C55A2 /* SettingsRepository.swift */,
@@ -498,6 +643,18 @@
 				E38104CFAAA9B1F9B1E62ECA /* TransitionStoreTests.swift */,
 			);
 			path = Presentation;
+			sourceTree = "<group>";
+		};
+		7FEFC8E52B7D193A90DFB265 /* Saved */ = {
+			isa = PBXGroup;
+			children = (
+				8F5C9ECF2AA0ACC061925775 /* SavedActions.swift */,
+				DED86F43500050FF5674AD67 /* SavedComposerView.swift */,
+				DBFDE975F7E7FFC38E599335 /* SavedDetailView.swift */,
+				F7A2A162D4B49B9139BB93D1 /* SavedStore.swift */,
+				171906D0FAA795222AFC686F /* SavedView.swift */,
+			);
+			path = Saved;
 			sourceTree = "<group>";
 		};
 		83B51FE6303480359FAC95ED /* Shared */ = {
@@ -578,6 +735,7 @@
 			isa = PBXGroup;
 			children = (
 				542383F66EBA91110223583F /* AttentionLoopUITests.swift */,
+				E59F4CF23474C9189908282B /* SavedUITests.swift */,
 			);
 			path = TenoraUITests;
 			sourceTree = "<group>";
@@ -597,8 +755,10 @@
 			children = (
 				163A10C801A874EEAEEB24FA /* AgentBridge */,
 				40F43A14C87877A63800F68D /* AppIntents */,
+				CAF617A9356921CB90EF1D37 /* Authentication */,
 				0B2320877134A0E3B2424C15 /* EventKit */,
 				DAC30C38490F49F46F5AA645 /* Notifications */,
+				FD35F9612B0539EAD1B4F819 /* Saved */,
 				1FDCC93A5898D58DE26A3B73 /* Widgets */,
 			);
 			path = Platform;
@@ -613,6 +773,15 @@
 				7896AE69EBCE9FAF58815FD6 /* TaskDetailView.swift */,
 			);
 			path = TaskDetail;
+			sourceTree = "<group>";
+		};
+		CAF617A9356921CB90EF1D37 /* Authentication */ = {
+			isa = PBXGroup;
+			children = (
+				87CFC2D9B8BF88CE5FDA1E55 /* AppleSignInNonce.swift */,
+				D6750EFA39F0A0051D28B1CE /* SupabaseAuthenticationProvider.swift */,
+			);
+			path = Authentication;
 			sourceTree = "<group>";
 		};
 		CC38C5AD55C55CBB4EA24B31 /* Navigation */ = {
@@ -687,6 +856,23 @@
 			path = Review;
 			sourceTree = "<group>";
 		};
+		FAD6613EC2EF9E3F756843F6 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				98782347AC97A149D3CFE03B /* AccountSettingsView.swift */,
+				AA885EF5FE778C81B02C7A39 /* AccountStore.swift */,
+			);
+			path = Account;
+			sourceTree = "<group>";
+		};
+		FD35F9612B0539EAD1B4F819 /* Saved */ = {
+			isa = PBXGroup;
+			children = (
+				461008BEFA294C3463416BD2 /* SavedMediaService.swift */,
+			);
+			path = Saved;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -707,6 +893,24 @@
 			productName = TenoraUITests;
 			productReference = 314C15E4DE51716B6CF64291 /* TenoraUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		40CD08F65E8B50B41D45010E /* TenoraShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B44905AE50433DC76EE1BDBE /* Build configuration list for PBXNativeTarget "TenoraShare" */;
+			buildPhases = (
+				599F28C7C46CD4EDF2EB6969 /* Sources */,
+				1164719BA01E33DBD59BCE0D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TenoraShare;
+			packageProductDependencies = (
+			);
+			productName = TenoraShare;
+			productReference = AA2F0AA42F2378C1046B72F0 /* TenoraShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		B2F926ADB2D538701BFA5A19 /* TenoraTests */ = {
 			isa = PBXNativeTarget;
@@ -732,15 +936,18 @@
 			buildPhases = (
 				7E46F36B062E0CC867246945 /* Sources */,
 				DD55B94C9D43AB59C29CE35F /* Resources */,
+				96A712ABBC281097E79E2605 /* Frameworks */,
 				A2E0573453CC1700763F9596 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				4D8448CB8B65366FE8DF32B5 /* PBXTargetDependency */,
+				A4817733C8A187631D8CDA6F /* PBXTargetDependency */,
 			);
 			name = Tenora;
 			packageProductDependencies = (
+				769D7A17212F9D5450132F97 /* Supabase */,
 			);
 			productName = Tenora;
 			productReference = E60B9C1E87BB4040D684F879 /* Tenora.app */;
@@ -777,6 +984,9 @@
 						DevelopmentTeam = W4TS7E96Q9;
 						TestTargetID = CCF09C66E1D46695BF16BBCF;
 					};
+					40CD08F65E8B50B41D45010E = {
+						DevelopmentTeam = W4TS7E96Q9;
+					};
 					B2F926ADB2D538701BFA5A19 = {
 						DevelopmentTeam = W4TS7E96Q9;
 					};
@@ -799,11 +1009,15 @@
 			);
 			mainGroup = 57C7E37E074E538B72E85204;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6EF9F3400586860EAB87E14B /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				CCF09C66E1D46695BF16BBCF /* Tenora */,
+				40CD08F65E8B50B41D45010E /* TenoraShare */,
 				B2F926ADB2D538701BFA5A19 /* TenoraTests */,
 				23B8336F44AFCD51D07FEDC7 /* TenoraUITests */,
 				FF99FE73B8311E98F6452418 /* TenoraWidgets */,
@@ -812,6 +1026,15 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1164719BA01E33DBD59BCE0D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3EB72A0F8BFE100817152EC7 /* Assets.xcassets in Resources */,
+				4B9177B135217A4042C61757 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B61C1EA25B5B83E8963D7E2E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -836,16 +1059,21 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7F2F1C91A5F8BC9229B6D2A9 /* AccountFoundationTests.swift in Sources */,
 				82EE04DE38E456B14034BED0 /* AgentBridgeSnapshotTests.swift in Sources */,
 				0B0DFADD94148FE03736D015 /* AvailabilityEngineTests.swift in Sources */,
 				E5C547BC8E8E140AC6966DF8 /* CalendarStoreTests.swift in Sources */,
 				81DC58F12B6DAB31910134F6 /* HabitStoreTests.swift in Sources */,
 				3C5159C284A3EBE3F3AA6936 /* HabitTrackingEngineTests.swift in Sources */,
+				395E34161DCBF8CAB11E21A5 /* HouseholdStoreTests.swift in Sources */,
+				C6863F8B1BA3D929807A7A9A /* HouseholdTaskStoreTests.swift in Sources */,
+				EF781F3F82625A22005A440A /* PersonalSyncFoundationTests.swift in Sources */,
 				B2EB490955356B0208858D88 /* Phase2RepositoryTests.swift in Sources */,
 				4D87E9862A7B5F07302E5C08 /* ReminderPlannerTests.swift in Sources */,
 				FD2795F09FD35262B448FD83 /* ResurfacingEngineTests.swift in Sources */,
 				0EFC3B132C806F86DD78386F /* ReturnTriggerAndHorizonTests.swift in Sources */,
 				16783E6F47FFA852B411F15C /* ReviewEngineTests.swift in Sources */,
+				DA5F39B2DFCDBB13D2423413 /* SavedCaptureTests.swift in Sources */,
 				F87D76931A25DFDC59728325 /* SwiftDataTaskRepositoryTests.swift in Sources */,
 				0B3345A3678763E36A1D274A /* TaskEditorTests.swift in Sources */,
 				8D3F3E31B17B93DA3C8586C1 /* TaskPriorityEngineTests.swift in Sources */,
@@ -865,6 +1093,7 @@
 				AC8099B5AF218BE1F7816EA4 /* AvailabilityEngine.swift in Sources */,
 				F5BB42BDCC888B6C857013B1 /* CalendarEvent.swift in Sources */,
 				A3E4DCCAAF0ADD56AC1AA802 /* HabitWidgetSnapshot.swift in Sources */,
+				8AD383D33A70F711D28E0B4A /* SavedCapture.swift in Sources */,
 				95D268E986CA5A605BD4118C /* TaskPriorityEngine.swift in Sources */,
 				1C07AAAF9D1A6B4084EAB9F6 /* TenoraTask.swift in Sources */,
 				971ADF97835B51BD90696C52 /* TenoraWidgets.swift in Sources */,
@@ -878,6 +1107,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				6329FB0E673FA5E466B8EB3E /* AttentionLoopUITests.swift in Sources */,
+				000EF4D5E7C52BBD40BD69F8 /* SavedUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		599F28C7C46CD4EDF2EB6969 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4B9A7EFC4B26B7500EC7540 /* SavedCapture.swift in Sources */,
+				5ECC72B97E4B06D7CF76D833 /* SavedShareViewController.swift in Sources */,
+				6BC5881BE19AD1FD6C0E7E84 /* TenoraTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -886,8 +1126,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				BCB410D06BF33C2AFCCAF696 /* AboutSettingsView.swift in Sources */,
+				E0EA31CAAA50680632728105 /* AccountRepositories.swift in Sources */,
+				318600102779880B93DB2676 /* AccountSettingsView.swift in Sources */,
+				98876A48D2EBB6ADBEC56E1C /* AccountStore.swift in Sources */,
 				60FEFCA2E15B9D0201854426 /* AddTaskView.swift in Sources */,
 				E3C46AB9F2CEA716A6B93023 /* AddTenoraTaskIntent.swift in Sources */,
+				B8E9E1BDA57543DA0D3ED6D0 /* AdultAccount.swift in Sources */,
 				F2D618D935E8515463619602 /* AgentBridgeConfiguration.swift in Sources */,
 				407A2E1D409D679C508202E9 /* AgentBridgeOAuthClient.swift in Sources */,
 				55537D5C4CE1A7BFDBCC6A00 /* AgentBridgeSnapshot.swift in Sources */,
@@ -895,6 +1139,7 @@
 				A5D4D262BE97E4E29CE52502 /* AgentBridgeTokenStore.swift in Sources */,
 				6F083C1DCD34E705F67D4028 /* AppRuntime.swift in Sources */,
 				F68CB1FAF062DE5A5AEBF916 /* AppSettingsStore.swift in Sources */,
+				E39522E70763BF1EAABC8410 /* AppleSignInNonce.swift in Sources */,
 				32AF791F93D1EF37ADF8E186 /* AttentionPreferences.swift in Sources */,
 				20AD5872EEADE2F4FB61C54B /* AvailabilityEngine.swift in Sources */,
 				FB4E2F41072050CF199FD9BD /* CalendarEvent.swift in Sources */,
@@ -917,6 +1162,12 @@
 				0189AB457FC9055C28CFBA69 /* HabitWeeklyView.swift in Sources */,
 				D6FAAE697F128211EB98C7DF /* HabitWidgetSnapshot.swift in Sources */,
 				340EB1CECF90DBD1E01E6AEB /* HoldPlaceView.swift in Sources */,
+				74E06DBB75178BDA260B2880 /* Household.swift in Sources */,
+				9D9FF3E5DC77F47B5A0CB120 /* HouseholdRepository.swift in Sources */,
+				30C84A905068E5484DF9BEA8 /* HouseholdSettingsView.swift in Sources */,
+				2544EA63E8675230ED3411CE /* HouseholdStore.swift in Sources */,
+				01A9E327FF737364B3350995 /* HouseholdTaskStore.swift in Sources */,
+				701EC38FF4ECDCF93F979729 /* HouseholdTasksView.swift in Sources */,
 				520BA38140A0311ADFB5809B /* InMemoryHabitRepository.swift in Sources */,
 				3DFA95E7E87EACD8FB4AE016 /* InboxView.swift in Sources */,
 				785471ADFD779481990FF92E /* JustStartView.swift in Sources */,
@@ -924,6 +1175,9 @@
 				32DF619DF5EAB81834C45425 /* LocalProfile.swift in Sources */,
 				644E2AFB793684717395777A /* LostTrackRecoveryView.swift in Sources */,
 				CC2151A91055066FBD324822 /* MutationOutbox.swift in Sources */,
+				AA515CCEBB6A683623A152C2 /* PersonalSync.swift in Sources */,
+				B5E79323FD6A8762F9F120E4 /* PersonalSyncMetadataStore.swift in Sources */,
+				254238FFD80DB7A12D6E513D /* PersonalSyncPreparation.swift in Sources */,
 				97A031BE777A3F045A209ED3 /* ProfileRepository.swift in Sources */,
 				B9CE76FECDB9863EFFCCD28B /* RecoverySettingsView.swift in Sources */,
 				661C4A214173857BA3C21967 /* ReminderPlanner.swift in Sources */,
@@ -936,12 +1190,24 @@
 				FBDECDE086D3B5A21187CBBB /* ReviewEngine.swift in Sources */,
 				A0DD0C0BCDE140A28965DFD4 /* ReviewView.swift in Sources */,
 				0F2F1BEC60C274416F49AA3D /* RootTabView.swift in Sources */,
+				D9FB88C995354EF8E25DC20D /* SavedActions.swift in Sources */,
+				26422B433F0A7B15BB3D392B /* SavedCapture.swift in Sources */,
+				0B41FD324778573BC7B1F9E9 /* SavedCaptureRepository.swift in Sources */,
+				4EA992844955874F296FEFEF /* SavedComposerView.swift in Sources */,
+				D8BEBEE7FE01B9AE7F81B438 /* SavedDetailView.swift in Sources */,
+				864383DB522CF5715FDE8A55 /* SavedMediaService.swift in Sources */,
+				39F03C0F3AD78F2EC9D9B905 /* SavedStore.swift in Sources */,
+				6CA1E82CCD472E79119120DD /* SavedView.swift in Sources */,
 				C10C155FCC16EE5C4954871B /* SettingsRepository.swift in Sources */,
 				5A5AD50A65F5686658A16919 /* SettingsView.swift in Sources */,
 				2393B8B6054E621075903A5A /* StoredHabitModels.swift in Sources */,
+				7B04BDC1B1D8D9F336D44408 /* StoredLocalMutation.swift in Sources */,
+				1486B0CE8DB92A38AB3E1614 /* StoredSyncMetadata.swift in Sources */,
 				A8854A3DFFC27EC0654F923D /* StoredTask.swift in Sources */,
 				36008BCEE42E99A7EAEE4A3D /* StuckAssistanceView.swift in Sources */,
+				92FE55A77CB5AB795FD68319 /* SupabaseAuthenticationProvider.swift in Sources */,
 				BDCC9CDE05A1B767978EE8DE /* SwiftDataHabitRepositories.swift in Sources */,
+				257F9BF379037C7CBD0DB504 /* SwiftDataMutationOutbox.swift in Sources */,
 				E2A67032527C1684336B0BBC /* SwiftDataTaskRepository.swift in Sources */,
 				04C66F964F31ADC4F8123C8A /* TaskDetailView.swift in Sources */,
 				C6F2A596E352B76CC0163AE7 /* TaskEditor.swift in Sources */,
@@ -961,6 +1227,7 @@
 				B15604E0CA5032879EAD7576 /* TransitionPlanView.swift in Sources */,
 				8A514F4D76731275F9B7232E /* TransitionRepository.swift in Sources */,
 				C32467DAE01914D3C2B1C922 /* TransitionStore.swift in Sources */,
+				94DFE12E403A1EE750BF5C4E /* UserDefaultsProfileAssociationRepository.swift in Sources */,
 				EF4A262204F1B816EC6668F7 /* UserDefaultsSettingsRepository.swift in Sources */,
 				415CEE715C820C4549F150B2 /* UserDefaultsTransitionRepository.swift in Sources */,
 				756F3F8C64A3C26AC4854241 /* WidgetPublisher.swift in Sources */,
@@ -987,6 +1254,11 @@
 			isa = PBXTargetDependency;
 			target = CCF09C66E1D46695BF16BBCF /* Tenora */;
 			targetProxy = 3B80A379D9BE114484A4E9E9 /* PBXContainerItemProxy */;
+		};
+		A4817733C8A187631D8CDA6F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 40CD08F65E8B50B41D45010E /* TenoraShare */;
+			targetProxy = 1166AB66FB4F9D79A027C087 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1059,7 +1331,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = W4TS7E96Q9;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1142,7 +1414,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = W4TS7E96Q9;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1166,6 +1438,24 @@
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
+		};
+		964A7364D4AF5DD7C607B84C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TenoraShare/TenoraShare.entitlements;
+				INFOPLIST_FILE = TenoraShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app.share;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
 		};
 		DDB9BD43B9A805A181F6F1E1 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1195,11 +1485,16 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tenora/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tenora;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a private voice thought in Saved on this device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Transcribe your saved recordings on this device. Tenora does not send your audio to a server.";
 				INFOPLIST_KEY_TENORA_BRIDGE_URL = "$(TENORA_BRIDGE_URL)";
 				INFOPLIST_KEY_TENORA_OAUTH_CLIENT_ID = "$(TENORA_OAUTH_CLIENT_ID)";
 				INFOPLIST_KEY_TENORA_OAUTH_ISSUER = "$(TENORA_OAUTH_ISSUER)";
+				INFOPLIST_KEY_TENORA_SUPABASE_PUBLISHABLE_KEY = "$(TENORA_SUPABASE_PUBLISHABLE_KEY)";
+				INFOPLIST_KEY_TENORA_SUPABASE_URL = "$(TENORA_SUPABASE_URL)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1214,6 +1509,8 @@
 				TENORA_BRIDGE_URL = "";
 				TENORA_OAUTH_CLIENT_ID = "";
 				TENORA_OAUTH_ISSUER = "";
+				TENORA_SUPABASE_PUBLISHABLE_KEY = sb_publishable_hsyeR7Qm8gis1mWpa7poeA_YGiAwSI2;
+				TENORA_SUPABASE_URL = "https://hcwtsntljmpbkgzclnxs.supabase.co";
 			};
 			name = Debug;
 		};
@@ -1228,11 +1525,16 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Tenora/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Tenora;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "Tenora uses your calendar to show what is coming up and find time for tasks.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a private voice thought in Saved on this device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Transcribe your saved recordings on this device. Tenora does not send your audio to a server.";
 				INFOPLIST_KEY_TENORA_BRIDGE_URL = "$(TENORA_BRIDGE_URL)";
 				INFOPLIST_KEY_TENORA_OAUTH_CLIENT_ID = "$(TENORA_OAUTH_CLIENT_ID)";
 				INFOPLIST_KEY_TENORA_OAUTH_ISSUER = "$(TENORA_OAUTH_ISSUER)";
+				INFOPLIST_KEY_TENORA_SUPABASE_PUBLISHABLE_KEY = "$(TENORA_SUPABASE_PUBLISHABLE_KEY)";
+				INFOPLIST_KEY_TENORA_SUPABASE_URL = "$(TENORA_SUPABASE_URL)";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1247,6 +1549,8 @@
 				TENORA_BRIDGE_URL = "";
 				TENORA_OAUTH_CLIENT_ID = "";
 				TENORA_OAUTH_ISSUER = "";
+				TENORA_SUPABASE_PUBLISHABLE_KEY = sb_publishable_hsyeR7Qm8gis1mWpa7poeA_YGiAwSI2;
+				TENORA_SUPABASE_URL = "https://hcwtsntljmpbkgzclnxs.supabase.co";
 			};
 			name = Release;
 		};
@@ -1284,6 +1588,24 @@
 			};
 			name = Release;
 		};
+		F422E3B33E189ABDF809343D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TenoraShare/TenoraShare.entitlements;
+				INFOPLIST_FILE = TenoraShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tenora.app.share;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1314,6 +1636,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		B44905AE50433DC76EE1BDBE /* Build configuration list for PBXNativeTarget "TenoraShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				964A7364D4AF5DD7C607B84C /* Debug */,
+				F422E3B33E189ABDF809343D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		C1CCE8BEA99E7578D8502573 /* Build configuration list for PBXNativeTarget "TenoraWidgets" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1333,6 +1664,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		6EF9F3400586860EAB87E14B /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.55.4;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		769D7A17212F9D5450132F97 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6EF9F3400586860EAB87E14B /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1DEB33B7E57D9DEB94FFE18E /* Project object */;
 }

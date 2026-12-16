@@ -4,7 +4,7 @@ import SwiftData
 
 struct TenoraBackupEnvelope: Codable, Equatable {
     static let format = "com.tenora.backup"
-    static let currentVersion = 1
+    static let currentVersion = 2
 
     let format: String
     let version: Int
@@ -25,6 +25,7 @@ struct TenoraBackupPayload: Codable, Equatable {
     let gameUnlocks: [GameUnlockBackup]
     let transitionPlans: [TransitionPlan]
     let preferences: TenoraPreferenceBackup
+    var saved: SavedArchive? = nil
 }
 
 struct PlayerProgressBackup: Codable, Equatable {
@@ -192,7 +193,8 @@ enum TenoraDataArchive {
         transitionPlans: [TransitionPlan],
         defaults: UserDefaults = .standard,
         bundle: Bundle = .main,
-        now: Date = Date()
+        now: Date = Date(),
+        savedArchive: SavedArchive? = nil
     ) throws -> Data {
         let tasks = try context.fetch(
             FetchDescriptor<StoredTask>(sortBy: [SortDescriptor(\.createdAt)])
@@ -212,7 +214,8 @@ enum TenoraDataArchive {
             playerProgress: try context.fetch(FetchDescriptor<StoredPlayerProgress>(sortBy: [SortDescriptor(\.recordID)])).map(PlayerProgressBackup.init),
             gameUnlocks: try context.fetch(FetchDescriptor<StoredGameUnlock>(sortBy: [SortDescriptor(\.id)])).map(GameUnlockBackup.init),
             transitionPlans: transitionPlans.sorted(by: { $0.id < $1.id }),
-            preferences: preferences
+            preferences: preferences,
+            saved: savedArchive
         )
         try validate(payload)
         let payloadData = try encodePayload(payload)
@@ -234,7 +237,7 @@ enum TenoraDataArchive {
             return try decodeLegacy(data)
         }
         guard envelope.format == TenoraBackupEnvelope.format else { throw TenoraBackupError.unsupportedFormat }
-        guard envelope.version == TenoraBackupEnvelope.currentVersion else { throw TenoraBackupError.unsupportedVersion }
+        guard (1...TenoraBackupEnvelope.currentVersion).contains(envelope.version) else { throw TenoraBackupError.unsupportedVersion }
         let checksum = SHA256.hash(data: envelope.payload).map { String(format: "%02x", $0) }.joined()
         guard checksum == envelope.checksum else { throw TenoraBackupError.checksumMismatch }
         let payload = try decoder().decode(TenoraBackupPayload.self, from: envelope.payload)
@@ -242,10 +245,12 @@ enum TenoraDataArchive {
         return payload
     }
 
+    @MainActor
     static func restore(
         _ payload: TenoraBackupPayload,
         context: ModelContext,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        profileID: LocalProfileID = .offline
     ) throws {
         try validate(payload)
         // Exercise every model insertion against an isolated store before touching
@@ -259,14 +264,21 @@ enum TenoraDataArchive {
             for item in try context.fetch(FetchDescriptor<StoredHabitCompletion>()) { context.delete(item) }
             for item in try context.fetch(FetchDescriptor<StoredPlayerProgress>()) { context.delete(item) }
             for item in try context.fetch(FetchDescriptor<StoredGameUnlock>()) { context.delete(item) }
+            for item in try context.fetch(FetchDescriptor<StoredSyncMetadata>()) { context.delete(item) }
+            for item in try context.fetch(FetchDescriptor<StoredLocalMutation>()) { context.delete(item) }
 
             try insert(payload, into: context)
         }
+        _ = try PersonalSyncMetadataStore(modelContext: context).backfill(profileID: profileID)
+        PersonalSyncLocalCheckpointInvalidator.invalidate(
+            profileID: profileID,
+            defaults: defaults
+        )
         payload.preferences.apply(to: defaults)
     }
 
     @discardableResult
-    static func savePreRestoreCopy(_ data: Data) throws -> URL {
+    static func savePreRestoreCopy(_ data: Data, profileID: LocalProfileID = .offline) throws -> URL {
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,
@@ -274,13 +286,21 @@ enum TenoraDataArchive {
             create: true
         )
         let directory = support.appending(path: "Tenora Recovery Backups", directoryHint: .isDirectory)
+            .appendingPathComponent(profileID.storageComponent, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appending(path: "Pre-Restore Backup.json")
-        try data.write(to: url, options: .atomic)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         return url
     }
 
+    static func removeRecoveryCopies(profileID: LocalProfileID) throws {
+        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+        let directory = support.appendingPathComponent("Tenora Recovery Backups").appendingPathComponent(profileID.storageComponent)
+        if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+    }
+
     private static func validate(_ payload: TenoraBackupPayload) throws {
+        try payload.saved?.validate()
         try requireUnique(payload.tasks.map(\.id), field: "task IDs")
         try requireUnique(payload.habits.map(\.id), field: "habit IDs")
         try requireUnique(payload.habitCompletions.map(\.id), field: "habit completion IDs")

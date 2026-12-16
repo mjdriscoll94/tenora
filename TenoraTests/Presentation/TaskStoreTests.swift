@@ -3,6 +3,113 @@ import XCTest
 
 @MainActor
 final class TaskStoreTests: XCTestCase {
+    func testShortcutCaptureSavesOptionalNotesAndTodayPin() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 3, hour: 12))!
+        let midnight = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4))!
+        let repository = MemoryTasks(tasks: [])
+        let store = TaskStore(repository: repository, clock: FixedClock(now: now), calendar: calendar)
+
+        let quickCapture = AddTenoraTaskIntent()
+        quickCapture.title = "Quick thought"
+        _ = try await quickCapture.perform(using: store)
+
+        let detailedCapture = AddTenoraTaskIntent()
+        detailedCapture.title = "Call the library"
+        detailedCapture.notes = "Ask about renewals\nHave the card ready"
+        detailedCapture.keepInFrontToday = true
+        _ = try await detailedCapture.perform(using: store)
+
+        let inboxCapture = AddTenoraTaskIntent()
+        inboxCapture.title = "Find a book"
+        inboxCapture.notes = "Check the reading list"
+        inboxCapture.keepInFrontToday = false
+        _ = try await inboxCapture.perform(using: store)
+
+        XCTAssertEqual(repository.tasks.count, 3)
+        XCTAssertTrue(repository.tasks.allSatisfy { $0.status == .inbox && $0.source == .shortcut })
+
+        let quick = try XCTUnwrap(repository.tasks.first { $0.title == quickCapture.title })
+        XCTAssertEqual(quick.notes, "")
+        XCTAssertNil(quick.keepInFrontUntil)
+
+        let detailed = try XCTUnwrap(repository.tasks.first { $0.title == detailedCapture.title })
+        XCTAssertEqual(detailed.notes, detailedCapture.notes)
+        XCTAssertEqual(detailed.keepInFrontUntil, midnight)
+        XCTAssertTrue(detailed.isKeptInFront(at: now))
+        XCTAssertFalse(detailed.isKeptInFront(at: midnight))
+        XCTAssertNil(detailed.dueDate)
+        XCTAssertNil(detailed.scheduledDate)
+
+        let inbox = try XCTUnwrap(repository.tasks.first { $0.title == inboxCapture.title })
+        XCTAssertEqual(inbox.notes, inboxCapture.notes)
+        XCTAssertNil(inbox.keepInFrontUntil)
+    }
+
+    func testCaptureVisibilityPersistsAcrossReloadAndShortcutsKeepTheirDefault() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 12))!
+        let tomorrow = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 9))!
+        let pickedDay = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 16))!
+        let pickedReturn = calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 9))!
+        let repository = MemoryTasks(tasks: [])
+        let store = TaskStore(repository: repository, clock: FixedClock(now: now), calendar: calendar)
+
+        let ideaSaved = await store.createTask(title: "  Family project idea ", visibility: .tomorrow)
+        let shortcutSaved = await store.createTask(title: "Quick thought", source: .shortcut)
+        let datedSaved = await store.createTask(title: "Renew library card", scheduledReturnDay: pickedDay)
+        XCTAssertTrue(ideaSaved)
+        XCTAssertTrue(shortcutSaved)
+        XCTAssertTrue(datedSaved)
+
+        let reopened = TaskStore(repository: repository, clock: FixedClock(now: pickedReturn), calendar: calendar)
+        await reopened.load()
+        let scheduled = try XCTUnwrap(reopened.tasks.first { $0.title == "Family project idea" })
+        XCTAssertEqual(reopened.resurfacedTasks.map(\.id).contains(scheduled.id), true)
+        XCTAssertEqual(scheduled.nextSurfaceAt, tomorrow)
+        let shortcut = try XCTUnwrap(reopened.tasks.first { $0.source == .shortcut })
+        XCTAssertNil(shortcut.scheduledDate)
+        XCTAssertEqual(shortcut.status, .inbox)
+        let dated = try XCTUnwrap(reopened.tasks.first { $0.title == "Renew library card" })
+        XCTAssertEqual(dated.scheduledDate, pickedReturn)
+        XCTAssertEqual(dated.nextSurfaceAt, pickedReturn)
+        XCTAssertNil(dated.dueDate)
+        XCTAssertTrue(reopened.resurfacedTasks.contains { $0.id == dated.id })
+    }
+
+    func testShortcutCaptureThrowsWhenTheTaskCannotBeSaved() async {
+        let repository = MemoryTasks(tasks: [])
+        repository.failSave = true
+        let store = TaskStore(repository: repository)
+        let capture = AddTenoraTaskIntent()
+        capture.title = "Capture should fail"
+
+        do {
+            _ = try await capture.perform(using: store)
+            XCTFail("A failed save must not return a shortcut confirmation.")
+        } catch AddTenoraTaskIntent.CaptureError.couldNotSave {
+            XCTAssertTrue(repository.tasks.isEmpty)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testCaptureRejectsChosenTodayWithoutSaving() async {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 12))!
+        let repository = MemoryTasks(tasks: [])
+        let store = TaskStore(repository: repository, clock: FixedClock(now: now), calendar: calendar)
+
+        let saved = await store.createTask(title: "Too soon", scheduledReturnDay: now)
+
+        XCTAssertFalse(saved)
+        XCTAssertTrue(repository.tasks.isEmpty)
+        XCTAssertEqual(store.errorMessage, "Choose tomorrow or a later date to bring this task back.")
+    }
+
     func testCompletingTaskImmediatelyReleasesDependentTask() async {
         let previous = UserDefaults.standard.string(forKey: "focusedTask")
         defer { UserDefaults.standard.set(previous, forKey: "focusedTask") }
