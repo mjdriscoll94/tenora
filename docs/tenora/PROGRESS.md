@@ -1028,3 +1028,33 @@ before any public cloud beta.
   still compare the devices and complete the signed-device matrix.
 - Verification: all 54 focused personal-sync tests and all 212 unit tests pass with zero
   failures or skips. The unsigned generic-device Release build also succeeds.
+
+## Universal iPad rollout — Phase 1 foundation
+
+**Date:** December 16, 2026
+
+- Changed the Tenora app, share extension, and widget extension from iPhone-only to
+  universal iPhone/iPad destinations in the XcodeGen source of truth and regenerated the
+  checked-in Xcode project.
+- Preserved the five-section tab bar in compact windows. Regular-width iPad windows now
+  use a native split view with a persistent, selectable sidebar for Today, Inbox, Saved,
+  Calendar, and Habits. Narrow iPad multitasking windows automatically return to the
+  compact tab layout.
+- Reused one typed top-level section model for tab selection, sidebar selection, deep
+  links, widget/notification routes, and recovery actions so navigation cannot drift
+  between device classes.
+- Added Command-N for task capture and Command-Shift-N for thought capture when a hardware
+  keyboard is attached.
+- Added focused iPad UI coverage for all five sidebar destinations plus dark appearance
+  and accessibility text sizing.
+
+Verification:
+
+- iPad Pro 11-inch (M4), iOS 18.3 simulator: universal app, widget, share extension,
+  unit-test target, and UI-test target build for testing passed.
+- iPad focused adaptive-navigation UI tests: 2 passed, 0 failed.
+- iPhone 16 Pro, iOS 18.3 simulator: 248 unit tests passed, 0 failed.
+- Existing iPhone large-text task-capture/tab-navigation UI smoke test passed.
+- Simulator screenshots confirm the regular-width sidebar and branded detail surface.
+  Physical iPad pointer, hardware-keyboard, rotation, and multitasking checks remain for
+  the Phase 1 release gate.

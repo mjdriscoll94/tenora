@@ -35,5 +35,16 @@
 	<string>$(TENORA_SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>TENORA_SUPABASE_URL</key>
 	<string>$(TENORA_SUPABASE_URL)</string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
 </dict>
 </plist>

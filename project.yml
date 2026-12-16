@@ -27,6 +27,13 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.tenora.app
             CFBundleURLSchemes: [tenora]
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         TENORA_SUPABASE_URL: $(TENORA_SUPABASE_URL)
         TENORA_SUPABASE_PUBLISHABLE_KEY: $(TENORA_SUPABASE_PUBLISHABLE_KEY)
     sources:
@@ -64,7 +71,7 @@ targets:
         TENORA_SUPABASE_URL: "https://hcwtsntljmpbkgzclnxs.supabase.co"
         TENORA_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_hsyeR7Qm8gis1mWpa7poeA_YGiAwSI2"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
     scheme:
       testTargets:
@@ -96,7 +103,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tenora.app.share
         CODE_SIGN_ENTITLEMENTS: TenoraShare/TenoraShare.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
   TenoraWidgets:
     type: app-extension
@@ -121,7 +128,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tenora.app.widgets
         CODE_SIGN_ENTITLEMENTS: TenoraWidgets/TenoraWidgets.entitlements
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
   TenoraUITests:
     type: bundle.ui-testing

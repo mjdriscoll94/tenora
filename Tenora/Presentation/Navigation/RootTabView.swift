@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootTabView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @EnvironmentObject private var settings: AppSettingsStore
     @EnvironmentObject private var taskStore: TaskStore
     @EnvironmentObject private var calendarStore: CalendarStore
@@ -15,50 +16,23 @@ struct RootTabView: View {
     @State private var openedTask: TenoraTask?
     @State private var openedHabit: Habit?
     @State private var captureTitle = ""
-    @State private var selectedTab = 0
+    @State private var selectedSection: TenoraSection = .today
+    @State private var splitViewVisibility: NavigationSplitViewVisibility = .all
     @State private var missingTask = false
     @State private var showingResume = false
     @State private var returnSince: Date?
     @State private var householdInvitation: HouseholdInvitationRoute?
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            NavigationStack {
-                TodayView(onAddTask: presentCapture)
-                    .toolbar { addButton }
+        Group {
+            if horizontalSizeClass == .regular {
+                regularWidthNavigation
+            } else {
+                compactNavigation
             }
-            .tabItem { Label("Today", systemImage: "sun.max") }
-            .tag(0)
-
-            NavigationStack {
-                InboxView()
-                    .toolbar { addButton }
-            }
-            .tabItem { Label("Inbox", systemImage: "tray") }
-            .tag(1)
-
-            NavigationStack {
-                SavedView().toolbar { settingsButton }
-            }
-            .tabItem { Label("Saved", systemImage: "bookmark") }
-            .tag(4)
-
-            NavigationStack {
-                CalendarView()
-                    .toolbar { addButton }
-            }
-            .tabItem { Label("Calendar", systemImage: "calendar") }
-            .tag(2)
-
-            NavigationStack {
-                HabitDashboardView()
-                    .toolbar { settingsButton }
-            }
-            .tabItem { Label("Habits", systemImage: "checkmark.circle") }
-            .tag(3)
         }
         .sheet(isPresented: $isAddingTask) {
-            AddTaskView(initialTitle: captureTitle, onResume: { selectedTab = 0 })
+            AddTaskView(initialTitle: captureTitle, onResume: { selectedSection = .today })
         }
         .sheet(isPresented: $isAddingThought, onDismiss: { Task { await savedStore.processPhotoText() } }) { SavedComposerView() }
         .sheet(item: $openedCapture) { capture in NavigationStack { SavedDetailView(id: capture.id) } }
@@ -70,7 +44,7 @@ struct RootTabView: View {
                 since: returnSince,
                 availableMinutes: calendarStore.availability?.availableMinutes,
                 capacityMode: currentCapacityMode,
-                onRecover: { selectedTab = 0 }
+                onRecover: { selectedSection = .today }
             )
         }
         .onOpenURL { url in
@@ -87,20 +61,20 @@ struct RootTabView: View {
                     isAddingTask = false
                     openedTask = taskStore.tasks.first { $0.id == id }
                     missingTask = openedTask == nil
-                case .today: selectedTab = 0
+                case .today: selectedSection = .today
                 case .saved(let id):
                     isAddingThought = false
-                    selectedTab = 4
+                    selectedSection = .saved
                     if let id { openedCapture = savedStore.capture(id) }
                 case .thought(let text):
                     var draft = savedStore.draft
                     if !text.isEmpty { draft.text += (draft.text.isEmpty ? "" : "\n\n") + text }
                     savedStore.updateDraft(draft)
                     isAddingThought = true
-                case .habits: selectedTab = 3
+                case .habits: selectedSection = .habits
                 case .habit(let id):
                     await habitStore.load()
-                    selectedTab = 3
+                    selectedSection = .habits
                     openedHabit = habitStore.habits.first { $0.id == id }
                 case .householdInvitation(let token):
                     householdInvitation = HouseholdInvitationRoute(token: token)
@@ -126,7 +100,7 @@ struct RootTabView: View {
             guard let id else { return }
             Task {
                 await habitStore.load()
-                selectedTab = 3
+                selectedSection = .habits
                 openedHabit = habitStore.habits.first { $0.id == id }
                 reminders.openedHabitID = nil
             }
@@ -134,7 +108,7 @@ struct RootTabView: View {
         .onChange(of: reminders.openedCaptureID) { _, id in
             guard let id else { return }
             showingResume = false
-            selectedTab = 4
+            selectedSection = .saved
             openedCapture = savedStore.capture(id).flatMap { $0.deletedAt == nil ? $0 : nil }
             reminders.openedCaptureID = nil
         }
@@ -153,6 +127,68 @@ struct RootTabView: View {
         settings.capacityMode(at: Date())
     }
 
+    private var compactNavigation: some View {
+        TabView(selection: $selectedSection) {
+            ForEach(TenoraSection.allCases) { section in
+                sectionNavigation(section)
+                    .tabItem { Label(section.title, systemImage: section.systemImage) }
+                    .tag(section)
+            }
+        }
+        .toolbarBackground(Color.tenoraCard, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+    }
+
+    private var regularWidthNavigation: some View {
+        NavigationSplitView(columnVisibility: $splitViewVisibility) {
+            List(TenoraSection.allCases, selection: sidebarSelection) { section in
+                Label(section.title, systemImage: section.systemImage)
+                    .tag(section)
+                    .accessibilityIdentifier("tenora.section.\(section.rawValue)")
+            }
+            .listStyle(.sidebar)
+            .navigationTitle("Tenora")
+            .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
+            .accessibilityIdentifier("tenora.sidebar")
+        } detail: {
+            sectionNavigation(selectedSection)
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    private var sidebarSelection: Binding<TenoraSection?> {
+        Binding(
+            get: { selectedSection },
+            set: { selection in
+                if let selection { selectedSection = selection }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func sectionNavigation(_ section: TenoraSection) -> some View {
+        NavigationStack {
+            switch section {
+            case .today:
+                TodayView(onAddTask: presentCapture)
+                    .toolbar { addButton }
+            case .inbox:
+                InboxView()
+                    .toolbar { addButton }
+            case .saved:
+                SavedView()
+                    .toolbar { settingsButton }
+            case .calendar:
+                CalendarView()
+                    .toolbar { addButton }
+            case .habits:
+                HabitDashboardView()
+                    .toolbar { settingsButton }
+            }
+        }
+        .id(section)
+    }
+
     private func presentCapture() {
         captureTitle = ""
         isAddingTask = true
@@ -169,7 +205,7 @@ struct RootTabView: View {
         Task { await savedStore.processPhotoText() }
         await reminders.synchronizeCaptures(savedStore.captures, profileID: savedStore.repository.profileID)
         if let id = reminders.openedCaptureID {
-            selectedTab = 4
+            selectedSection = .saved
             openedCapture = savedStore.capture(id).flatMap { $0.deletedAt == nil ? $0 : nil }
             reminders.openedCaptureID = nil
         }
@@ -216,9 +252,11 @@ struct RootTabView: View {
             Button(action: presentCapture) {
                 Label("Add task", systemImage: "plus")
             }
+            .keyboardShortcut("n", modifiers: .command)
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button { isAddingThought = true } label: { Label("Capture a thought", systemImage: "square.and.pencil") }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
         }
     }
 
@@ -228,9 +266,40 @@ struct RootTabView: View {
             NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            if selectedTab != 4 {
+            if selectedSection != .saved {
                 Button { isAddingThought = true } label: { Label("Capture a thought", systemImage: "square.and.pencil") }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
             }
+        }
+    }
+}
+
+private enum TenoraSection: String, CaseIterable, Identifiable {
+    case today
+    case inbox
+    case saved
+    case calendar
+    case habits
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .today: "Today"
+        case .inbox: "Inbox"
+        case .saved: "Saved"
+        case .calendar: "Calendar"
+        case .habits: "Habits"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .today: "sun.max"
+        case .inbox: "tray"
+        case .saved: "bookmark"
+        case .calendar: "calendar"
+        case .habits: "checkmark.circle"
         }
     }
 }
