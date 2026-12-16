@@ -13,7 +13,7 @@ in the numbered order defined in [ROADMAP.md](ROADMAP.md).
 
 ## Current product
 
-The app is a local-first iPhone app with four tabs: Today, Inbox, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The current development branch adds an optional adult-account foundation plus explicitly separate household-task and household-routine screens. Personal productivity data is still never uploaded or synchronized.
+The app is a local-first iPhone app with five tabs: Today, Inbox, Saved, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The current development branch adds an optional adult-account foundation plus explicitly separate household-task and household-routine screens. Personal productivity data is still never uploaded or synchronized.
 
 The product's strongest differentiator is not generic task storage. It is continuity support for executive-function failure points:
 

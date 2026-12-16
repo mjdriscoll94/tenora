@@ -1,6 +1,6 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** November 24, 2026
+**Last updated:** December 2, 2026
 **Current product step:** Phase 4 — Private personal-sync pilot, with all client sync gates disabled
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
@@ -17,6 +17,31 @@ check before it is closed. Historical-data gates were waived for the initial pre
 rollout because current development data may be discarded.
 
 ## Work completed
+
+### Habit deletion and date navigation — TestFlight build 5
+
+- Added native swipe-left Delete on habit rows with explicit cancel/confirm, plus deletion in the detail toolbar. Habit and history deletion now share one local transaction; widget/reminder updates use the existing publication path.
+- Enabled forward date navigation and future week-strip selection; Today returns from either direction. Future check-ins remain disabled, with a store-level guard and planned-day copy.
+- Preserved Tenora styling and adapted the date controls for accessibility text sizes.
+- Final targeted gate passed 27 unit tests and 4 UI tests on iPhone 17 Pro Max / iOS 26.5. Reviewed and confirmed light/dark and accessibility screenshots. See [HABIT_VERIFICATION.md](HABIT_VERIFICATION.md).
+- Signed and uploaded Tenora 1.0.0 build 5 on December 2, 2026. Apple accepted the package and began processing it for TestFlight.
+
+### Siri shortcut registration — TestFlight build 4
+
+- Refreshes the existing task and Saved App Shortcuts when Tenora launches. The reported spoken Siri routing failure remains subject to a device retest.
+- Release build and signed archive passed; verified app/extension versions and signatures, App Groups, both discoverable capture intents, four English phrases, and compiled Siri language assets.
+- Uploaded Tenora 1.0.0 build 4 to App Store Connect on December 2, 2026. Apple accepted it and began processing for TestFlight.
+
+### Saved — private on-device thought capture
+
+- Added the Saved tab using the existing Tenora theme, with text/link/photo/voice capture, persistent drafts, profile-isolated storage, native sharing, Siri capture, local search, topics, pins, checklists, and optional resurfacing.
+- Preserved original media and linked tasks; added independent recurring capture reminders, Recently Deleted, and version-2 backups that retain Saved and continue reading previous exports.
+- Kept cloud assistance deferred and all personal-sync production gates off.
+- Verified 222 unit tests and 15 UI tests; reviewed light/dark appearance and accessibility-size screenshots. Corrected persisted session-date comparisons exposed by the regression suite without changing the sync protocol.
+- Signed and uploaded Tenora 1.0.0 build 3 to App Store Connect for TestFlight on December 2, 2026. Apple accepted the upload and started processing it.
+
+See [SAVED_VERIFICATION.md](SAVED_VERIFICATION.md) for result bundles, release artifacts, and the signed-device TestFlight smoke check.
+
 
 ### Step 04 household task client
 
