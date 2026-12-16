@@ -1,7 +1,7 @@
 # Tenora Family Transition — Architecture Audit and Recommendation
 
-**Audit date:** October 23, 2026
-**Scope:** Repository through the Step 04 private per-member household-task attention slice.
+**Audit date:** December 16, 2026
+**Scope:** Consolidated build 8 integration candidate, including Saved, household collaboration, and the development-only private sync pilot.
 
 ## Executive recommendation
 
@@ -15,7 +15,7 @@ All existing records migrate to a private personal workspace. Household records 
 
 ```mermaid
 flowchart TD
-    UI[SwiftUI: Today / Inbox / Calendar / Habits / Settings]
+    UI[SwiftUI: Today / Inbox / Saved / Calendar / Habits / Settings]
     TS[TaskStore]
     HS[HabitStore]
     CS[CalendarStore]
@@ -59,23 +59,26 @@ flowchart TD
 - Presentation stores depend on repository protocols. `HabitStore` no longer imports or queries SwiftData, and the settings screens observe `AppSettingsStore` rather than owning raw defaults keys.
 - SwiftData initialization now uses the explicit V1 schema. An ordinary persistent-store open failure shows a non-destructive recovery screen backed by a temporary in-memory container; the original store is not deleted.
 - Store `didChange` closures fan changes out to widgets, notifications, calendar-trigger resolution, and—only when compiled with `TENORA_AGENT_BRIDGE_ENABLED`—snapshot synchronization.
-- `RootTabView` owns a four-tab `TabView`, deep-link routing, task/habit sheets, scene lifecycle refresh, and a repeating 60-second foreground refresh loop.
+- `RootTabView` owns a five-tab `TabView`, deep-link routing, task/Saved/habit sheets, scene lifecycle refresh, and a repeating 60-second foreground refresh loop.
 - Settings are reachable from all task-oriented tabs and the Habits tab; Agent Bridge settings are absent in the default build.
 
 ### Navigation
 
 Implemented routes include:
 
-- tabs: Today, Inbox, Calendar, Habits;
+- tabs: Today, Inbox, Saved, Calendar, Habits;
 - task capture and task detail sheets;
 - habit detail and editor sheets;
 - morning/evening review, recovery, “I'm stuck,” Hold My Place, Just Start, and return-trigger flows;
 - settings detail pages for weekly schedule, calendar, reminders, recovery, data/privacy, and about;
 - URL routes for `tenora://add`, `tenora://today`, `tenora://task/<uuid>`, `tenora://habits`, and `tenora://habit/<uuid>`.
 
-Settings now contains a concise Account destination. A privacy gate replaces personal
-content during an incomplete or cross-profile account transition. There is still no
-household, membership, invite, people, shared-list, or household activity navigation.
+Settings contains concise Account and Household destinations. A privacy gate replaces
+personal content during an incomplete or cross-profile account transition. Authenticated
+adults can create or join a household, view named members, manage invitations and
+ownership transfer, leave or close a household when policy permits, and open explicitly
+shared task and routine screens. Personal Today, Inbox, Saved, habits, capacity, and
+attention state remain outside those household screens.
 
 ### Phase 3 identity boundary
 
@@ -194,7 +197,7 @@ Remaining gaps:
 - EventKit full read access and on-device availability calculations.
 - Local task, Just Start, transition, and habit notifications with actions.
 - Small and medium NOW widget and habit widget; task widget is marked privacy-sensitive.
-- App Intent / App Shortcut for adding a task.
+- App Intents / App Shortcuts for adding a task and capturing a Saved thought.
 - Deep links for tasks, habits, Today, and capture.
 - App Group sharing between app and widgets.
 
@@ -202,33 +205,31 @@ Remaining gaps:
 
 - App and widget privacy manifests declare UserDefaults access and no tracking.
 - App icon, logo, theme colors, and habit assets are bundled.
-- 140 unit tests pass in the current ownership-transfer verification run; the established UI suite remains available for interface regression coverage.
+- The consolidated build 8 gate passes 248 unit tests and 23 UI tests, including isolated disk-backed relaunch coverage.
 - Agent Bridge has a lockfile, six Node tests, a TypeScript build, Dockerfile, Render blueprint, and GitHub Actions workflow.
 
 ### Partially implemented
 
 | Feature | What exists | Missing or unsafe for production |
 |---|---|---|
-| Optional adult account | Normal-app state machine, native Apple client, Supabase Keychain session, stable Tenora UUID mapping, explicit local-profile association, and privacy gate | External provider/migration not verified; no cloud deletion/export, email link, or multi-device personal sync |
+| Optional adult account | Normal-app state machine, native Apple client, Supabase Keychain session, stable Tenora UUID mapping, explicit local-profile association, privacy gate, and signed-device development verification | Staging/production provisioning, cloud deletion/export, administrative revocation operations, monitoring, and disclosures |
 | Agent Bridge account onboarding | Auth0/OIDC PKCE and separate Keychain token flow | Compiled out by default and deliberately isolated from the Tenora account identity |
-| Cloud sharing | Opt-in task snapshot with separate note/calendar toggles | One-way full replacement; no client download, edits, conflicts, tombstones, retry queue, or household scope |
+| Private personal sync | Additive server contract, typed development transport, safety backup, explicit starting-copy decision, local mutation journal, tombstones, conflict visibility, retries, and convergence tests | Release gates remain off; signed same-account two-device adoption/reconciliation and production operations are pending |
 | Agent access | Read-only MCP tools scoped to authenticated `sub` | Feature disabled; no production rate limiting/monitoring demonstrated; no household-aware authorization; no write tools |
-| Backend authorization | JWT issuer/audience/scope validation and forced Postgres RLS by `app.user_id` | Only one row per user; no household memberships/roles/invites; Postgres integration is not exercised by the current test suite |
+| Backend authorization | Supabase Auth identities, normalized households/memberships/invitations/shared records, command functions, RLS, immutable history, and development authorization suites | Staging/production adversarial verification, monitoring, backup drills, and incident procedures remain |
 | Data portability | Versioned/checksummed backup, validated restore with recovery copy, legacy export import, and destructive local reset | Physical-device drill and cloud export/deletion orchestration remain |
 | Gamification | Legacy persistence entities and fields | Current UI/engine intentionally suppress XP/levels; no migration contract documents prior values |
-| Test automation | Local iOS tests are green; backend CI exists; legacy-store and backup/restore regressions are covered | No iOS GitHub Actions workflow; no released-binary fixture matrix, RLS integration, or sync conflict tests |
+| Test automation | 248 unit and 23 UI tests are green; backend CI, migration/RLS suites, legacy-store, backup/restore, and sync-conflict regressions exist | No iOS GitHub Actions workflow, no released-binary fixture matrix, and signed multi-user/multi-device gates remain |
 | Calendar connection | Reads local calendars, filter/buffer settings | No writes, shared household calendar, provider-to-server integration, or privacy-safe availability sync |
 
 ### Missing
 
 - Verified production provider configuration and complete cloud account deletion/export lifecycle.
-- Households, memberships, roles, invitations, revocation, and ownership transfer.
-- Record scope/visibility, creator, assignee, participants, comments, and activity history.
-- Collaborative task/list/routine mutation APIs.
-- Offline outbox/inbox sync, server revisions, tombstones, idempotency, and conflict handling.
+- Member removal and the final administrator-role policy after signed adult-lifecycle verification.
+- Production realtime/offline household convergence and user-facing conflict recovery.
 - Push notifications for remote household changes or assignments.
-- Server-side audit logs and household security tests.
-- Multi-device restore and account-aware widget safety.
+- Production monitoring, backup/PITR drills, incident handling, and automated staging authorization gates.
+- Signed same-account two-device adoption/reconciliation and household-aware widget behavior.
 - Shared calendar/availability controls.
 - Financial models, integrations, consent, token storage, webhook handling, and compliance controls.
 - Child/dependent identity model.

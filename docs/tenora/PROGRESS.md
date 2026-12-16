@@ -1,7 +1,7 @@
 # Tenora Family Transition — Progress and Verification
 
-**Last updated:** December 8, 2026
-**Current product step:** Phase 4 — Private personal-sync pilot, with all client sync gates disabled
+**Last updated:** December 16, 2026
+**Current product step:** Build 8 integration and signed-device release gates
 **Implementation state:** Steps 01 and 02 are complete. Step 03 has its database
 foundation and iOS create, invite, preview, join, and revoke experience. Step 04 now
 supports leaving, protected household closure, and consensual ownership transfer without
@@ -15,6 +15,26 @@ history without exposing personal habits.
 Personal sync remains disabled, and household realtime/offline sync is not enabled. Step 03 still requires a signed-device, two-adult lifecycle
 check before it is closed. Historical-data gates were waived for the initial pre-release
 rollout because current development data may be discarded.
+
+## Build 8 integration candidate
+
+The integration branch now contains the complete current personal experience (Today,
+Inbox, Saved, Calendar, Habits, ADHD continuity tools, scheduled returns, widgets, and
+Shortcuts), optional adult authentication, household lifecycle controls, shared household
+tasks and routines, and the development-only private personal-sync validation harness.
+No Release build enables private personal sync, and no personal item becomes household
+data implicitly.
+
+Automated integration verification covers 248 unit tests and 23 UI tests. The relaunch
+test uses an isolated disk-backed test store, proving real persistence across process
+launches without reading or modifying the simulator's production data. The final unsigned
+Release build result and exact result bundles are recorded in
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+Remaining gates require real identities and devices rather than more simulator code:
+the two-adult invitation/ownership/privacy lifecycle, same-account two-device sync
+adoption and reconciliation, physical-device calendar/reminder/widget/accessibility
+checks, and production Supabase operations and disclosures.
 
 ## Personal beta readiness — scheduled returns
 
@@ -925,7 +945,7 @@ They do **not** exercise a real PostgreSQL instance, database role, forced RLS p
 
 ### Implemented
 
-- [x] SwiftUI four-tab app and settings/detail navigation
+- [x] SwiftUI five-tab app and settings/detail navigation
 - [x] Local SwiftData task and habit persistence
 - [x] Task capture/edit/complete/delete and Inbox actions
 - [x] NOW priority and capacity recommendation

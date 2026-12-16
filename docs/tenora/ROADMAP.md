@@ -1,7 +1,24 @@
 # Tenora Family Transition — Roadmap
 
-**Planning baseline:** October 27, 2026
+**Planning baseline:** December 16, 2026
 **Source of truth:** The five numbered product steps below define delivery order.
+
+## Consolidated integration status
+
+Build 8 combines the previously separated personal-beta, household, and private-sync
+validation work on `codex/tenora-integration`. The automated integration gate is 248 unit
+tests plus 23 UI tests. Release builds keep private personal sync disabled; household
+cloud features still require an authenticated adult and remain separate from local
+personal records.
+
+The next implementation order is:
+
+1. Complete the signed two-adult household lifecycle and privacy-isolation gate.
+2. Complete the signed same-account two-device personal-sync adoption gate.
+3. Add member removal and the final administrator-role policy after those gates pass.
+4. Provision staging/production operations, deletion/export, monitoring, backups,
+   disclosures, and support procedures before enabling any production cloud collection.
+5. Design parent-managed child profiles only after the adult permissions model is proven.
 
 ## Personal beta readiness (local-first)
 
@@ -24,8 +41,8 @@ deployment, signing change, cloud enablement, or household-data path is part of 
 ### Step 01 — Architecture and local data isolation
 
 **Status:** Complete. The local schema, backup/restore, profile isolation, repository
-boundaries, widget isolation, and regression gates are in place. The current unit suite
-contains 126 passing tests.
+boundaries, widget isolation, and regression gates are in place. The consolidated unit
+suite contains 248 passing tests.
 
 ### Step 02 — Adult authentication
 
@@ -49,7 +66,7 @@ personal data remains private.
 
 ### Step 04 — Household permissions
 
-**Status:** In progress. The first isolated
+**Status:** Implemented for the currently defined adult-collaboration scope; signed-device and production-operation gates remain. The first isolated
 membership-permissions slice allows an adult or administrator to leave while preserving
 the household and its history. A sole remaining owner can close the household without
 deleting its membership, invitation, or audit history; closure is blocked while another

@@ -1,8 +1,8 @@
 # Tenora Family Transition — Project Brief
 
-**Status:** Product Steps 01 and 02 are complete; Step 03 is implemented with its signed-device gate pending; Step 04 household permissions is in progress.
-**Audit date:** October 23, 2026
-**Current release baseline:** iOS 17+, app version 1.0.0 (build 1)
+**Status:** Product Steps 01 and 02 are complete; Steps 03 and 04 are implemented behind signed-device and production-operation gates; Step 05 has not started.
+**Audit date:** December 16, 2026
+**Current release baseline:** iOS 17+, app version 1.0.0 (build 8 integration candidate)
 
 ## Purpose
 
@@ -13,7 +13,7 @@ in the numbered order defined in [ROADMAP.md](ROADMAP.md).
 
 ## Current product
 
-The app is a local-first iPhone app with five tabs: Today, Inbox, Saved, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The current development branch adds an optional adult-account foundation plus explicitly separate household-task and household-routine screens. Personal productivity data is still never uploaded or synchronized.
+The app is a local-first iPhone app with five tabs: Today, Inbox, Saved, Calendar, and Habits. It uses SwiftUI, SwiftData, EventKit, UserNotifications, WidgetKit, and App Intents. It has no required sign-in and remains fully usable offline. The integration branch adds optional adult accounts plus explicitly separate household-task and household-routine screens. Private personal sync has been implemented and validated only as an explicitly opted-in development pilot; every normal Debug launch and every Release build remains local-only.
 
 The product's strongest differentiator is not generic task storage. It is continuity support for executive-function failure points:
 
@@ -94,7 +94,7 @@ Can manage membership and household-level configuration. Administrative status d
 | Widgets and App Intents | Implemented | Need account/scope-safe snapshots and shared-record deep links later |
 | Authentication | Optional Apple/Supabase client foundation is implemented and device-verified; Agent Bridge auth remains separate and disabled | Development gate complete; production operations and disclosures remain release gates |
 | Backend | Read-only Agent Bridge prototype with one snapshot per Auth0 subject | Not a collaboration backend |
-| Household model and sync | Step 03 identity lifecycle plus Step 04 shared-task and routine authorization are implemented; the private personal-sync server contract is deployed in development while iOS sync remains disabled | Add the consent/data-set choice, client transport, reconciliation proof, then realtime/offline household convergence and conflict UX |
+| Household model and sync | Step 03 identity lifecycle plus Step 04 shared-task and routine authorization are implemented; private personal-sync validation is development-only and all production client gates remain off | Complete signed two-adult and two-device gates, production operations, then realtime/offline household convergence and conflict UX |
 | Financial integrations | Missing | Deliberately defer behind a hardened server boundary |
 
 The detailed evidence is in [ARCHITECTURE.md](ARCHITECTURE.md). Decisions are in [DECISIONS.md](DECISIONS.md), sequencing is in [ROADMAP.md](ROADMAP.md), and verified results are in [PROGRESS.md](PROGRESS.md).
