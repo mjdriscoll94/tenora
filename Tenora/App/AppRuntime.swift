@@ -52,7 +52,17 @@ final class AppRuntime {
                 UserDefaults.standard.removeObject(forKey: AttentionPreferences.scheduleKey)
             }
             if uiTesting {
-                resolvedContainer = try TenoraModelContainerFactory.makeInMemory()
+                if ProcessInfo.processInfo.arguments.contains("-ui-testing-persistent-store") {
+                    let rawNamespace = ProcessInfo.processInfo.environment["TENORA_PERSISTENCE_TEST_NAMESPACE"] ?? UUID().uuidString
+                    let namespace = String(rawNamespace.filter { $0.isLetter || $0.isNumber || $0 == "-" }.prefix(80))
+                    let directory = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("TenoraPersistenceUITests", isDirectory: true)
+                        .appendingPathComponent(namespace.isEmpty ? UUID().uuidString : namespace, isDirectory: true)
+                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                    resolvedContainer = try TenoraModelContainerFactory.make(at: directory.appendingPathComponent("Tenora.store"))
+                } else {
+                    resolvedContainer = try TenoraModelContainerFactory.makeInMemory()
+                }
             } else {
                 resolvedContainer = try TenoraModelContainerFactory.makePersistent(profileID: profileID)
             }

@@ -141,8 +141,10 @@ final class AttentionLoopUITests: XCTestCase {
     }
 
     @MainActor
-    func testDefaultCapturePersistsAcrossProductionRelaunch() {
+    func testDefaultCapturePersistsAcrossDiskBackedRelaunch() {
         let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-ui-testing-persistent-store"]
+        app.launchEnvironment["TENORA_PERSISTENCE_TEST_NAMESPACE"] = UUID().uuidString
         app.launch()
 
         XCTAssertTrue(app.buttons["Add task"].waitForExistence(timeout: 5))
