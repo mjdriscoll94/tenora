@@ -290,7 +290,8 @@ final class AttentionLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Not signed in"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Sign in is optional. You can continue using Tenora without an account."].exists)
         XCTAssertTrue(app.buttons["Continue with Apple"].exists)
-        XCTAssertTrue(app.staticTexts["Your tasks, habits, calendar choices, working hours, focus state, and settings remain on this device in this release."].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Signing in identifies you as an adult")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Personal Sync covers tasks, habits, and check-in history")).firstMatch.exists)
     }
 
     @MainActor

@@ -289,6 +289,7 @@
 		80AED55B2474F7981A77AE21 /* HabitEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitEditorView.swift; sourceTree = "<group>"; };
 		80E81327A28AB9CC8468B5B4 /* LocalProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalProfile.swift; sourceTree = "<group>"; };
 		836E8036D961E35CBBDF538C /* WidgetPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPublisher.swift; sourceTree = "<group>"; };
+		83C69DAB3CC46D582AD46F17 /* TenoraShareMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TenoraShareMac.entitlements; sourceTree = "<group>"; };
 		8433CE527CC435A423A25CA0 /* TaskStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStoreTests.swift; sourceTree = "<group>"; };
 		87CFC2D9B8BF88CE5FDA1E55 /* AppleSignInNonce.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInNonce.swift; sourceTree = "<group>"; };
 		8B038186373CD861DF2FABED /* ResumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeView.swift; sourceTree = "<group>"; };
@@ -307,6 +308,7 @@
 		9C62C833A4A9B5283A2A3A0C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9C8F837184BFD98E3459E985 /* TaskRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskRepository.swift; sourceTree = "<group>"; };
 		9E4B056ADA144A6C348E221B /* StoredSyncMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredSyncMetadata.swift; sourceTree = "<group>"; };
+		A0824A4959359CF5FE5C1E19 /* TenoraMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TenoraMac.entitlements; sourceTree = "<group>"; };
 		A32C111D0AB90057D68F77C2 /* StoredTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredTask.swift; sourceTree = "<group>"; };
 		A4E373C9AFD75D3900FB1BC8 /* HouseholdStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HouseholdStoreTests.swift; sourceTree = "<group>"; };
 		A8DEC2E47D1ECE34CF3BD9F1 /* AddTenoraTaskIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTenoraTaskIntent.swift; sourceTree = "<group>"; };
@@ -341,6 +343,7 @@
 		D0A0F9DB53B7840A29FF463F /* TenoraRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TenoraRoute.swift; sourceTree = "<group>"; };
 		D2226ECEA8A388C073F70CA3 /* Tenora.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tenora.entitlements; sourceTree = "<group>"; };
 		D2E2FBC5F97D8EAD28F6C3C2 /* HabitTrackingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitTrackingEngine.swift; sourceTree = "<group>"; };
+		D51FAFF9C1EFAFB13E47C5C3 /* TenoraWidgetsMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TenoraWidgetsMac.entitlements; sourceTree = "<group>"; };
 		D6750EFA39F0A0051D28B1CE /* SupabaseAuthenticationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuthenticationProvider.swift; sourceTree = "<group>"; };
 		D764B39990454B15DBC7C90F /* LostTrackRecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LostTrackRecoveryView.swift; sourceTree = "<group>"; };
 		DBFDE975F7E7FFC38E599335 /* SavedDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedDetailView.swift; sourceTree = "<group>"; };
@@ -620,6 +623,7 @@
 				AA711CC4B1C387B5C61C4F39 /* PrivacyInfo.xcprivacy */,
 				1C02F95BEE72DDF6029B40E2 /* SavedShareViewController.swift */,
 				588B3A33E96E1F384D564971 /* TenoraShare.entitlements */,
+				83C69DAB3CC46D582AD46F17 /* TenoraShareMac.entitlements */,
 			);
 			path = TenoraShare;
 			sourceTree = "<group>";
@@ -808,6 +812,7 @@
 				5CEBD60058A122871403AEA8 /* Info.plist */,
 				477A14FE7DCE18D29CD0FB89 /* PrivacyInfo.xcprivacy */,
 				D2226ECEA8A388C073F70CA3 /* Tenora.entitlements */,
+				A0824A4959359CF5FE5C1E19 /* TenoraMac.entitlements */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -827,6 +832,7 @@
 				7E9B00343DE6EEF68759C7B4 /* PrivacyInfo.xcprivacy */,
 				9775125D4BE592E5B30197F5 /* TenoraWidgets.entitlements */,
 				EC6C3E3B4D480D6870CCBE17 /* TenoraWidgets.swift */,
+				D51FAFF9C1EFAFB13E47C5C3 /* TenoraWidgetsMac.entitlements */,
 			);
 			path = TenoraWidgets;
 			sourceTree = "<group>";
@@ -1384,6 +1390,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TenoraWidgets/TenoraWidgets.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TenoraWidgets/TenoraWidgetsMac.entitlements;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1464,6 +1471,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TenoraShare/TenoraShare.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TenoraShare/TenoraShareMac.entitlements;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1504,6 +1512,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Tenora/Resources/Tenora.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Tenora/Resources/TenoraMac.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
@@ -1547,6 +1556,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Tenora/Resources/Tenora.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Tenora/Resources/TenoraMac.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
@@ -1588,6 +1598,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TenoraWidgets/TenoraWidgets.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TenoraWidgets/TenoraWidgetsMac.entitlements;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraWidgets/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1627,6 +1638,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = TenoraShare/TenoraShare.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TenoraShare/TenoraShareMac.entitlements;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				INFOPLIST_FILE = TenoraShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

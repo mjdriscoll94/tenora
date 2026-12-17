@@ -1233,3 +1233,27 @@ Verification:
 **Disposition:** The production setup UX now matches the intended final behavior. Internal
 content-free validation controls remain Debug-only test tooling and are not part of the
 customer setup flow.
+
+## Build 8 uploaded for iPhone, iPad, and Mac internal testing
+
+**Date:** December 16, 2026
+
+- Archived and uploaded Tenora 1.0.0 build 8 for iPhone and iPad. App Store Connect accepted
+  the package and began processing it.
+- Added the required App Sandbox entitlements to the Mac Catalyst app, widget, and share
+  extension, then archived a universal arm64/x86_64 Mac build. App Store Connect accepted
+  the corrected package and began processing it.
+- Added a reusable, secret-free App Store Connect export configuration so the same upload
+  settings can be reproduced for later builds.
+- Updated the account/privacy UI test to assert the current opt-in Personal Sync language
+  instead of the retired local-only wording.
+- Re-ran the 253-test unit suite with zero failures. The iPhone UI suite covers 23 active
+  scenarios, with 7 platform-specific scenarios skipped by design.
+- Woke the live Supabase project, confirmed Auth health and direct SQL connectivity, and
+  completed the security, performance, and health advisor checks. No critical issue was
+  reported. Password breach protection and intentional authenticated RPC exposure remain
+  documented pre-public-release review items.
+
+**Disposition:** Both platform packages are in App Store Connect processing and are ready
+for the internal TestFlight acceptance matrix once processing completes. This upload does
+not by itself clear build 8 for external testing or public release.
